@@ -566,33 +566,6 @@ body::before {
  * 用 muted 色压一档，让「标签」和「值」在视觉上分得开 —— 值里常有绿色可点链接，别跟标签抢。 */
 .meta-label { color: var(--muted); }
 
-/* ===== 行内标签小图标（方案 A：暂时留退路，已无调用点）=====
- * 2026-10-15 改成文字标签后，labelIcon() 已被删除，下面这段 CSS 与 img/ 里那 8 张标签图标
- * （gold / gift-icon / time-icon / map-tab / weather-icon / health / energy / attack-buff，
- * 合计 3.7 KB）**暂时保留**，万一要退回图标版只需恢复 label() 的实现。
- * 确定不再回头时，连同 scripts/make-label-icons.py 与 download-images.ps1 里那 8 条映射一起清掉。
- *
- * ⚠️ 素材统一按 **16px** 显示，尺寸必须落在 16px 网格上（R23/R83：除不尽会丢行丢列，
- *    而 .icon-img 挂着全局 image-rendering: pixelated，丢列会看得很清楚）：
- *      48×48        ÷3  = 16      —— 多数界面图标与物品贴图
- *      64×68       按宽度 ÷4 → 16×17 —— map-tab，所以这里用 width + height:auto，**不定死方框**
- *      16×16        已是 1:1      —— weather-icon（由 scripts/make-label-icons.py 补白而来）
- *    有意**不用** `object-fit: contain` + 方形框：那样 64×68 会被算成 0.235 倍，正好踩中上面那条。 */
-.label-icon {
-  position: relative;          /* .icon-fallback 是 absolute + inset:0，父级要定位 */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: -3px;
-  margin-right: 2px;
-}
-.label-icon .icon-img { width: 16px; height: auto; display: block; }
-.label-icon .icon-fallback { font-size: 13px; line-height: 1; }
-/* 空状态的大装饰图标：48px 正好是素材的 1:1（R23），不做任何重采样 */
-.label-icon.is-48 { vertical-align: 0; margin-right: 0; }
-.label-icon.is-48 .icon-img { width: 48px; }
-.label-icon.is-48 .icon-fallback { font-size: 40px; }
-
 /* NPC 头像 */
 .npc-icon { width: 64px; height: 64px; }
 .npc-fallback { font-size: 28px; line-height: 1; }
@@ -1343,6 +1316,40 @@ body::before {
   transition: width 0.2s;
 }
 .dash-prog-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+/* ===== 详情页同步勾选条 & 反向送礼助手 ===== */
+.detail-check-bar {
+  margin: 0 0 14px;
+}
+.detail-check-btn {
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  color: var(--wood-deep);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.detail-check-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.detail-check-btn.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.gift-npc-bar {
+  margin-bottom: 8px;
+}
+.gift-npc-grid {
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
 
 /* ===== 静态条目页（预渲染试点，scripts/gen-static-pages.js 生成） =====
  * 这些页面的正文直接复用详情弹窗的片段，所以 .modal-head / .modal-section / .detail-kv

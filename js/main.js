@@ -282,6 +282,7 @@ function moduleIconHtml(m) {
   buildings: "全部",
   weapons: "全部",
   dashSeason: "春", dashWeather: "全部",
+  giftNpcs: [],
 };
 
 /* 卡片统一带上可点击语义（详情弹窗由 #page 上的事件委托处理） */
@@ -1569,6 +1570,10 @@ function checkedCount(cat) {
 function checkBtnHtml(cat, id, done, doneLabel, todoLabel) {
   return `<button type="button" class="check-toggle${done ? " is-done" : ""}" data-check-cat="${esc(cat)}" data-check-id="${esc(id)}" aria-pressed="${done ? "true" : "false"}">${esc(done ? doneLabel : todoLabel)}</button>`;
 }
+function detailCheckBar(cat, id, doneLabel, todoLabel) {
+  const done = isChecked(cat, id);
+  return `<div class="detail-check-bar"><button type="button" class="detail-check-btn${done ? " is-done" : ""}" data-detail-check-cat="${esc(cat)}" data-detail-check-id="${esc(id)}" aria-pressed="${done ? "true" : "false"}">${esc(done ? "已完成：" + doneLabel + "（点击取消）" : todoLabel)}</button></div>`;
+}
 function todoFilterBar(cat, active, onChange, verb) {
   const done = checkedCount(cat);
   const total = (SECTION[cat] && SECTION[cat].data) ? SECTION[cat].data.length : 0;
@@ -2042,28 +2047,38 @@ const REGISTRY = [
     id: "crops", stateKey: ["crops", "cropSort"], spriteFor: "", sprite: "parsnip", icon: "🌾", label: "农作物",
     sub: "各季节作物成熟时间、价格与收益", data: "CROPS", render: renderCrops,
     resetFilter: (s) => { s.crops = "全部"; s.cropSort = "default"; },
-    detail: (c) => detailHead(
-      itemIconHtml(c.id, c.name, CROP_ICONS[c.id] || GENERIC_ICON),
-      c.name,
-      esc(seasonLabel(c.season)) + " · " + (c.regrow > 0 ? "可多次收获" : "单次收获")
-    ) +
-      detailSection("经济数据", kvGrid([
+    detail: (c) => {
+      const opts = currentCropOpts();
+      const calc = cropCalc(c, opts);
+      const isCustom = opts.prof !== "none" || opts.fert !== "none" || opts.proc !== "raw";
+      const sellTitle = calc.processed ? (opts.proc === "keg" ? "小桶售价" : "罐头瓶售价") : (opts.prof === "tiller" ? "农耕人售价" : "售价");
+      const pairs = [
         ["种子价", c.seed + " 金"],
-        ["售价", c.sell + " 金"],
-        ["单收净利", money(c.sell - c.seed)],
-        ["每日净收益", raw(`<b class="${cropProfit(c) < 0 ? "neg-text" : "gold-text"}">${fmt1(cropProfit(c))}</b> 金/天`)],
-        ["成熟天数", cropGrowthText(c)],
+        [sellTitle, calc.unitSell + " 金"],
+      ];
+      if (isCustom) pairs.push(["基础售价", c.sell + " 金"]);
+      pairs.push(
+        ["单收净利", money(calc.unitSell - c.seed)],
+        ["每日净收益", raw(`<b class="${calc.profit < 0 ? "neg-text" : "gold-text"}">${fmt1(calc.profit)}</b> 金/天`)],
+        ["成熟天数", opts.fert !== "none" ? calc.growth + " 天（原 " + cropGrowthText(c) + "）" : cropGrowthText(c)],
         ["再收间隔", c.regrow > 0 ? c.regrow + " 天" : "—"],
-        ["28 天可收", cropHarvests(c) + " 次"],
-        ["季节总收益", money(cropHarvests(c) * c.sell - c.seed)],
-      ])) +
-      detailSection("备注", `<p>${esc(c.note)}</p>`) +
-      giftUsesSection(c.name) +
-      bundleUsesSection(c.name) +
-      cookedBySection(c.name) +
-      craftedBySection(c.name) +
-      seededBySection(c.name) +
-      detailSection("算法说明", `<p class="muted">每日净收益 =（28 天季节内总收获额 − 种子价）÷ 末次收获日（第 ${cropLastDay(c)} 天）。多季作物按单季 28 天估算。</p>`),
+        ["28 天可收", calc.harvests + " 次"],
+        ["季节总收益", money(calc.harvests * calc.unitSell - c.seed)]
+      );
+      return detailHead(
+        itemIconHtml(c.id, c.name, CROP_ICONS[c.id] || GENERIC_ICON),
+        c.name,
+        esc(seasonLabel(c.season)) + " · " + (c.regrow > 0 ? "可多次收获" : "单次收获")
+      ) +
+        detailSection(isCustom ? "经济数据（按当前计算器配置）" : "经济数据", kvGrid(pairs)) +
+        detailSection("备注", `<p>${esc(c.note)}</p>`) +
+        giftUsesSection(c.name) +
+        bundleUsesSection(c.name) +
+        cookedBySection(c.name) +
+        craftedBySection(c.name) +
+        seededBySection(c.name) +
+        detailSection("算法说明", `<p class="muted">每日净收益 =（28 天季节内总收获额 − 种子价）÷ 末次收获日（第 ${calc.lastDay} 天）。多季作物按单季 28 天估算${isCustom ? "；已应用顶部选择的职业/肥料/加工口径（不含肥料成本）" : ""}。</p>`);
+    },
   },
   {
     id: "collect", stateKey: ["collect"], spriteFor: "", sprite: "common-mushroom", icon: "🍄", label: "收集物",
@@ -2096,6 +2111,7 @@ const REGISTRY = [
       f.name,
       esc(f.location) + " · " + esc(seasonLabel(f.season))
     ) +
+      detailCheckBar("fishing", f.id, "已钓", "标记为已钓") +
       detailSection("出没条件", kvGrid([
         ["水域", f.location],
         ["季节", seasonLabel(f.season)],
@@ -2326,6 +2342,7 @@ const REGISTRY = [
       const mats = (c.ingredients || []);
       return detailHead(itemIconHtml(c.id, c.name, GENERIC_ICON), c.name,
         esc(c.cat) + (c.count > 1 ? " · 每次打造产出 " + c.count + " 个" : "")) +
+        detailCheckBar("crafting", c.id, "已造", "标记为已造") +
         detailSection("数值", kvGrid([
           ["分类", c.cat],
           ["售价", (c.sell ? c.sell + " 金" : "—")],
@@ -2350,6 +2367,7 @@ const REGISTRY = [
       const ing = (c.ingredients || []).map(ingredientChip).join(" ");
       return detailHead(itemIconHtml(c.id, c.name, GENERIC_ICON), c.name,
         (c.buffs && c.buffs.length ? "食用有增益" : "食用无增益") + (c.duration ? " · 持续 " + esc(c.duration) : "")) +
+        detailCheckBar("cooking", c.id, "已烹", "标记为已烹") +
         detailSection("数值", kvGrid([
           ["售价", c.sell + " 金"],
           ["回复体力", String(c.edibility)],
@@ -2628,6 +2646,7 @@ const REGISTRY = [
     indexExtra: (a) => [a.desc, a.unlock, a.missed],
     detail: (a) => detailHead(itemIconHtml(a.id, a.name, "🏆", "icon-md"), a.name,
       a.hidden ? "隐藏成就" : "成就") +
+      detailCheckBar("achievements", a.id, "已解锁", "标记为已解锁") +
       detailSection("解锁条件", `<p>${esc(a.desc)}</p>`) +
       (a.unlock ? detailSection("解锁奖励", `<p>${esc(a.unlock)}</p>`) : "") +
       /* 「错过了怎么补」来自页面的第二张表：同一个补法用 rowspan 管住了好几条成就 */
@@ -3433,8 +3452,103 @@ function buildSeasonDashboardHtml(season, weather) {
   detailSection(`当季 NPC 生日（${d.birthdays.length}）`, bdayHtml) +
   detailSection(`当季节日（${d.festivals.length}）`, festHtml);
 }
+const DASH_SEASON_KEY = "xlg.dashSeason.v1";
+const DASH_WEATHER_KEY = "xlg.dashWeather.v1";
+function restoreDashPrefs() {
+  const s = readSetting(DASH_SEASON_KEY);
+  if (s && SEASONS.indexOf(s) >= 0) state.dashSeason = s;
+  const w = readSetting(DASH_WEATHER_KEY);
+  if (w && (w === "全部" || w === "晴天" || w === "雨天")) state.dashWeather = w;
+}
 function openSeasonDashboard() {
   openPanelModal(buildSeasonDashboardHtml(state.dashSeason, state.dashWeather));
+}
+
+/* ============================================================
+ * 反向送礼助手（通用好礼排行 + 多 NPC 共同最爱交集）
+ * ============================================================ */
+function giftHelperData(selectedIds) {
+  const sel = Array.isArray(selectedIds) ? selectedIds.filter(Boolean) : [];
+  const selSet = new Set(sel);
+  const byGift = new Map();
+  for (let i = 0; i < NPCS.length; i++) {
+    const n = NPCS[i];
+    const loves = n.loves || [];
+    for (let j = 0; j < loves.length; j++) {
+      const g = loves[j];
+      if (!byGift.has(g)) byGift.set(g, []);
+      byGift.get(g).push(n);
+    }
+  }
+
+  if (!sel.length) {
+    const popular = [...byGift.entries()]
+      .map(([name, npcs]) => ({ name: name, count: npcs.length, npcs: npcs }))
+      .sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, "zh"))
+      .slice(0, 15);
+    return { mode: "popular", selected: [], common: [], partial: [], popular: popular };
+  }
+
+  const chosen = NPCS.filter((n) => selSet.has(n.id));
+  const hitList = [];
+  for (const [name, npcs] of byGift.entries()) {
+    const matched = npcs.filter((n) => selSet.has(n.id));
+    if (matched.length > 0) hitList.push({ name: name, count: matched.length, npcs: matched });
+  }
+  hitList.sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, "zh"));
+  const common = hitList.filter((x) => x.count === chosen.length);
+  const partial = hitList.slice(0, 12);
+  return { mode: "target", selected: chosen, common: common, partial: partial, popular: [] };
+}
+function buildGiftHelperHtml(selectedIds) {
+  const d = giftHelperData(selectedIds);
+  const selSet = new Set(d.selected.map((n) => n.id));
+  const npcChips = NPCS.map((n) =>
+    `<button type="button" class="filter-chip${selSet.has(n.id) ? " is-active" : ""}" data-gift-npc="${esc(n.id)}">${esc(n.name)}</button>`
+  ).join("");
+  const clearBtn = d.selected.length
+    ? `<button type="button" class="dash-jump-btn" data-gift-clear="1">清空已选（${d.selected.length} 人）</button>`
+    : "";
+
+  let resultHtml = "";
+  if (d.mode === "popular") {
+    resultHtml = detailSection(`最受欢迎通用好礼 Top ${d.popular.length}`,
+      `<div class="dash-list">${d.popular.map((g) => `
+        <div class="dash-item">
+          ${linkChip(g.name)}
+          <span class="badge green">${g.count} 人最爱</span>
+          <span class="dash-sub">${g.npcs.map((n) => `<span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(n.id)}" role="button" tabindex="0">${esc(n.name)}</span>`).join(" ")}</span>
+        </div>`).join("")}</div>`);
+  } else {
+    const commonHtml = d.common.length
+      ? `<div class="dash-list">${d.common.map((g) => `
+          <div class="dash-item">
+            ${linkChip(g.name)}
+            <span class="badge green">全部 ${g.count} 人最爱</span>
+          </div>`).join("")}</div>`
+      : `<p class="muted">所选 ${d.selected.length} 位村民没有完全重合的最爱礼物，下方按覆盖人数推荐。</p>`;
+    const partialHtml = d.partial.length
+      ? `<div class="dash-list">${d.partial.map((g) => `
+          <div class="dash-item">
+            ${linkChip(g.name)}
+            <span class="badge brown">覆盖 ${g.count} / ${d.selected.length} 人</span>
+            <span class="dash-sub">${g.npcs.map((n) => esc(n.name)).join("、")}</span>
+          </div>`).join("")}</div>`
+      : "";
+    resultHtml = detailSection(`共同最爱礼物（${d.common.length}）`, commonHtml) +
+      (!d.common.length && partialHtml ? detailSection("按覆盖人数推荐", partialHtml) : "");
+  }
+
+  return detailHead(
+    itemIconHtml("diamond", "送礼助手", GENERIC_ICON),
+    "反向送礼助手",
+    "不选人时查看全村最通用好礼；勾选多位村民自动筛选共同最爱礼物"
+  ) +
+  detailSection("选择目标村民（可多选）", `<div class="gift-npc-bar">${clearBtn}</div><div class="filter-row gift-npc-grid">${npcChips}</div>`) +
+  resultHtml;
+}
+function openGiftHelper() {
+  openPanelModal(buildGiftHelperHtml(state.giftNpcs));
 }
 
 function openDetail(moduleId, id) {
@@ -3484,6 +3598,7 @@ function heartEventSection(npcName) {
  * 初始化
  * ============================================================ */
 document.addEventListener("DOMContentLoaded", () => {
+  restoreDashPrefs();
   buildNav();
   buildSections();
   MODULES.forEach((m) => m.render());
@@ -3544,25 +3659,53 @@ document.addEventListener("DOMContentLoaded", () => {
     openCard(card);
   });
 
-  /* 顶部工具按钮：本季行动清单 + 全站进度总览 */
+  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 */
   const seasonBtn = $("#openSeasonDash");
   if (seasonBtn) seasonBtn.addEventListener("click", openSeasonDashboard);
+  const giftBtn = $("#openGiftHelper");
+  if (giftBtn) giftBtn.addEventListener("click", openGiftHelper);
   const progBtn = $("#openProgressDash");
   if (progBtn) progBtn.addEventListener("click", openProgressDashboard);
 
-  /* 弹窗内：仪表盘切换 + 收集包勾选 + 交叉跳转（如怪物掉落物 → 对应条目） */
+  /* 弹窗内：仪表盘切换 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
   const content = $("#modalContent");
   content.addEventListener("click", (e) => {
     const ds = e.target.closest("[data-dash-season]");
     if (ds) {
       state.dashSeason = ds.dataset.dashSeason;
+      writeSetting(DASH_SEASON_KEY, state.dashSeason);
       openSeasonDashboard();
       return;
     }
     const dw = e.target.closest("[data-dash-weather]");
     if (dw) {
       state.dashWeather = dw.dataset.dashWeather;
+      writeSetting(DASH_WEATHER_KEY, state.dashWeather);
       openSeasonDashboard();
+      return;
+    }
+    const gn = e.target.closest("[data-gift-npc]");
+    if (gn) {
+      const id = gn.dataset.giftNpc;
+      const idx = state.giftNpcs.indexOf(id);
+      if (idx >= 0) state.giftNpcs.splice(idx, 1);
+      else state.giftNpcs.push(id);
+      openGiftHelper();
+      return;
+    }
+    if (e.target.closest("[data-gift-clear]")) {
+      state.giftNpcs = [];
+      openGiftHelper();
+      return;
+    }
+    const dchk = e.target.closest("[data-detail-check-cat]");
+    if (dchk) {
+      const cat = dchk.dataset.detailCheckCat;
+      const id = dchk.dataset.detailCheckId;
+      if (toggleChecked(cat, id) && SECTION[cat]) {
+        SECTION[cat].render();
+        openDetail(cat, id);
+      }
       return;
     }
     const dj = e.target.closest("[data-dash-jump]");
@@ -3594,9 +3737,39 @@ document.addEventListener("DOMContentLoaded", () => {
     openDetail(link.dataset.gotoModule, link.dataset.gotoId);
   });
 
+  /* 弹窗内可跳转 chip 键盘可达（Enter / Space） */
+  content.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const link = e.target.closest("[data-goto-id]");
+    if (!link) return;
+    if (e.preventDefault) e.preventDefault();
+    gotoItem(link.dataset.gotoModule, link.dataset.gotoId);
+    openDetail(link.dataset.gotoModule, link.dataset.gotoId);
+  });
+
   $("#modalClose").addEventListener("click", closeModal);
   $("#modal").addEventListener("click", (e) => { if (e.target === $("#modal")) closeModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+  document.addEventListener("keydown", (e) => {
+    const modal = $("#modal");
+    if (!modal || modal.hidden) return;
+    if (e.key === "Escape") { closeModal(); return; }
+    /* 焦点陷阱：弹窗打开时 Tab / Shift+Tab 仅在弹窗内部循环，不逃逸到背后页面 */
+    if (e.key === "Tab" && typeof modal.querySelectorAll === "function") {
+      const focusables = Array.from(modal.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter((el) => !el.hidden);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        if (e.preventDefault) e.preventDefault();
+        if (typeof last.focus === "function") last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        if (e.preventDefault) e.preventDefault();
+        if (typeof first.focus === "function") first.focus();
+      }
+    }
+  });
 
   /* 浏览器前进 / 后退，或用户手改 hash：按新地址重新落地。
    * routerGuard 置位期间忽略——那是我们自己写 hash，避免重复跳转。 */

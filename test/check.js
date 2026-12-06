@@ -150,6 +150,7 @@ const src =
   "CHECKLIST_KEY,CHECKLIST_CATS,readChecklist,isChecked,toggleChecked,checkedCount," +
   "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
   "progressOverviewData,buildProgressDashboardHtml," +
+  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2677,10 +2678,39 @@ console.log("\n=== 3. 渲染冒烟 ===");
     springDash.festivals.length > 0 && springDash.topCrops.length === 5 && springHtml.includes("data-goto-id"),
     "本季行动清单完整聚合收集包/钓鱼/生日/节日/高收益作物");
 
+  /* 31.5 详情页联动（作物计算器口径 + 图鉴勾选条）+ 本季偏好持久化 + 反向送礼助手 */
+  const prevProf = data.state.cropProf;
+  const prevProc = data.state.cropProc;
+  data.state.cropProf = "artisan";
+  data.state.cropProc = "keg";
+  const sfDetail = data.DETAIL_RENDERERS.crops("starfruit");
+  data.state.cropProf = prevProf;
+  data.state.cropProc = prevProc;
+  log(sfDetail.includes("3150") && sfDetail.includes("基础售价"),
+    "农作物详情弹窗同步反映计算器职业/加工口径（杨桃小桶工匠 3150 金）");
+
+  const fishDetailChk = data.DETAIL_RENDERERS.fishing("legend");
+  const achDetailChk = data.DETAIL_RENDERERS.achievements(data.ACHIEVEMENTS[0].id);
+  log(fishDetailChk.includes("data-detail-check-cat=\"fishing\"") && achDetailChk.includes("data-detail-check-cat=\"achievements\""),
+    "图鉴详情弹窗内置同步勾选按钮（钓鱼 / 成就等）");
+
+  store.set(data.DASH_SEASON_KEY, "秋");
+  store.set(data.DASH_WEATHER_KEY, "雨天");
+  data.restoreDashPrefs();
+  log(data.state.dashSeason === "秋" && data.state.dashWeather === "雨天",
+    "本季行动清单支持记忆上次选中的季节与天气");
+
+  const popGifts = data.giftHelperData([]);
+  const targetGifts = data.giftHelperData(["abigail", "emily"]);
+  const giftHtml = data.buildGiftHelperHtml(["abigail", "emily"]);
+  log(popGifts.mode === "popular" && popGifts.popular.length > 0 && popGifts.popular[0].count >= 2 &&
+    targetGifts.common.some((g) => g.name === "紫水晶") && giftHtml.includes("共同最爱礼物"),
+    "反向送礼助手支持通用好礼排行与多 NPC 交集（阿比盖尔+艾米丽 → 紫水晶）");
+
   /* 清理测试写入的存储，保持干净 */
   store.clear();
 
-  /* ---------- 30. 文档自一致性（R60 的执行手段） ----------
+  /* ---------- 32. 文档自一致性（R60 的执行手段） ----------
    * 为什么要有这一节：R60 早就写了「文档里的数字是数据」，但在此之前 check.js 里
    * **没有任何一条断言读文档**——规则有、执行手段没有，于是 README 的数字反复腐化
    * （第三十轮一次查出 8 处：模块列表里「树木」重复、工匠制品 26→30 项、11→15 类机器、
@@ -2689,7 +2719,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
    *
    * 只查**能机器核对**的那几类，且正则一律锚定「描述现状」的句式——
    * README 里有历史叙述（如「模块数只有 17 个时就已需 ~1700px」），全文扫数字必然误报（R90）。 */
-  console.log("\n=== 30. 文档自一致性（R60） ===");
+  console.log("\n=== 32. 文档自一致性（R60） ===");
 
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   const readmeLines = readme.split("\n");
