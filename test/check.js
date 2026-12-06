@@ -150,7 +150,7 @@ const src =
   "CHECKLIST_KEY,CHECKLIST_CATS,readChecklist,isChecked,toggleChecked,checkedCount," +
   "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
   "progressOverviewData,buildProgressDashboardHtml," +
-  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX," +
+  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2708,6 +2708,28 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const jellyDetail = data.DETAIL_RENDERERS.artisan("jelly");
   log(batDetail.includes("送礼对象") && batDetail.includes("玛鲁") && jellyDetail.includes("用于收集包"),
     "别名反向索引双向打通（电池组→玛鲁，果酱和腌菜→收集包）");
+
+  /* 31.7 工匠制品技能职业加成（工匠 +40% / 树液采集者 +25% / 熏鱼乘算渔夫·垂钓者 / 例外不加成） */
+  const arById = (id) => data.MODULE_DATA.ARTISAN.find((x) => x.id === id);
+  const trOil = data.artisanCalc(arById("truffle-oil"), { artisan: true });
+  const coffeeCalc = data.artisanCalc(arById("coffee"), { artisan: true });
+  const oilCalc = data.artisanCalc(arById("oil"), { artisan: true });
+  log(trOil.sell === 1491 && coffeeCalc.sell === 150 && coffeeCalc.applied.length === 0 && oilCalc.sell === 100,
+    "工匠 +40% 正确生效且排除例外（松露油 1065→1491；咖啡/油不加成）");
+  const syrupCalc = data.artisanCalc(arById("mystic-syrup"), { artisan: true, tapper: true });
+  const sapCalc = data.artisanCalc(arById("sap"), { artisan: true, tapper: true });
+  log(syrupCalc.sell === 1250 && syrupCalc.applied.length === 1 && sapCalc.sell === 2 && sapCalc.applied.length === 0,
+    "树液采集者 +25% 仅作用于 4 种糖浆/树脂（神秘糖浆 1000→1250；树液不加成）");
+  const smokedCalc = data.artisanCalc(arById("smoked-fish"), { artisan: true, fishProf: "angler" });
+  const jellyCalc = data.artisanCalc(arById("jelly"), { artisan: true });
+  log(smokedCalc.formula === "4.2 × 原料价值" && jellyCalc.formula === "2.8 × 原料价值 + 70",
+    "浮动价公式按职业乘算重算（熏鱼工匠+垂钓者 4.2×；果酱和腌菜 2.8×+70）");
+  const prevArProf = data.state.artisanProf;
+  data.state.artisanProf = true;
+  const arDetailHtml = data.DETAIL_RENDERERS.artisan("truffle-oil");
+  data.state.artisanProf = prevArProf;
+  log(arDetailHtml.includes("技能职业加成") && arDetailHtml.includes("1491"),
+    "工匠制品详情弹窗展示技能加成说明并同步反映加成后售价");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

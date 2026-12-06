@@ -272,7 +272,7 @@ function moduleIconHtml(m) {
   cooking: "全部", cookSort: "default", cookingTodo: false,
   crafting: "全部", craftSort: "default", craftingTodo: false,
   achievementsTodo: false,
-  artisan: "全部",
+  artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
   seeds: "全部", seedSort: "default",
   fruittrees: "全部", treeSort: "default",
   trees: "全部",
@@ -1453,9 +1453,78 @@ function artisanMachines() {
   ARTISAN.forEach((a) => (a.machines || []).forEach((m) => { if (set.indexOf(m) < 0) set.push(m); }));
   return set;
 }
+
+/* 工匠制品技能职业加成模型（星露谷 1.6 精确规则）：
+ *   1. 耕种 10 级 · 工匠（+40%）：适用于多数工匠制品；油/醋/咖啡/针对性鱼饵/树液产物例外不吃。
+ *   2. 采集 10 级 · 树液采集者（+25%）：适用于神秘糖浆/松焦油/枫糖浆/橡树树脂；树液（Sap）不吃。
+ *   3. 钓鱼 5/10 级 · 渔夫（+25%）/ 垂钓者（+50%）：1.6 熏鱼专属，与工匠乘算叠加（最高 4.2×）。 */
+const ARTISAN_TAPPER_IDS = new Set(["mystic-syrup", "pine-tar", "maple-syrup", "oak-resin"]);
+const ARTISAN_NO_PROF_IDS = new Set([
+  "oil", "vinegar", "coffee", "targeted-bait", "sap",
+  "mystic-syrup", "pine-tar", "maple-syrup", "oak-resin",
+]);
+const ARTISAN_FISH_PROFS = [
+  { value: "none", label: "钓鱼职业：无" },
+  { value: "fisher", label: "渔夫（熏鱼 +25%）" },
+  { value: "angler", label: "垂钓者（熏鱼 +50%）" },
+];
+function currentArtisanOpts() {
+  return { artisan: !!state.artisanProf, tapper: !!state.artisanTapper, fishProf: state.artisanFishProf || "none" };
+}
+function fmtCoef(n) {
+  return String(Math.round(n * 100) / 100);
+}
+function scalePriceFormula(note, mult) {
+  if (!note || mult === 1) return note || "";
+  /* 形如 "2 × 原料价值 + 50" 或 "3 × 原料价值" */
+  const m = String(note).match(/^(\d+(?:\.\d+)?)\s*×\s*(.+?)(?:\s*\+\s*(\d+(?:\.\d+)?))?$/);
+  if (!m) return note + "（×" + fmtCoef(mult) + "）";
+  const k = fmtCoef(Number(m[1]) * mult);
+  const tail = m[3] ? " + " + fmtCoef(Number(m[3]) * mult) : "";
+  return `${k} × ${m[2].trim()}${tail}`;
+}
+function artisanCalc(a, opts) {
+  const o = opts || {};
+  const isTapper = ARTISAN_TAPPER_IDS.has(a.id);
+  const canArtisan = !ARTISAN_NO_PROF_IDS.has(a.id);
+  const isSmoked = a.id === "smoked-fish";
+
+  let mult = 1;
+  const applied = [];
+  if (canArtisan && o.artisan) {
+    mult *= 1.4;
+    applied.push("工匠 +40%");
+  }
+  if (isTapper && o.tapper) {
+    mult *= 1.25;
+    applied.push("树液采集者 +25%");
+  }
+  if (isSmoked && o.fishProf === "fisher") {
+    mult *= 1.25;
+    applied.push("渔夫 +25%");
+  } else if (isSmoked && o.fishProf === "angler") {
+    mult *= 1.5;
+    applied.push("垂钓者 +50%");
+  }
+
+  let eligibleText = "不受工匠或树液采集者职业加成影响";
+  if (isSmoked) eligibleText = "受「耕种 10 级 · 工匠（+40%）」与「钓鱼 5/10 级 · 渔夫（+25%）/ 垂钓者（+50%）」乘算影响";
+  else if (canArtisan) eligibleText = "受「耕种 10 级 · 工匠（+40%）」影响";
+  else if (isTapper) eligibleText = "受「采集 10 级 · 树液采集者（+25%）」影响（不受工匠加成）";
+
+  return {
+    mult: mult,
+    sell: a.sell ? Math.floor(a.sell * mult) : null,
+    formula: a.priceNote ? scalePriceFormula(a.priceNote, mult) : "",
+    applied: applied,
+    eligibleText: eligibleText,
+  };
+}
+
 function renderArtisan() {
   const body = $("#body-artisan");
   body.innerHTML = "";
+  const opts = currentArtisanOpts();
   const list = ARTISAN.filter((a) => state.artisan === "全部" || (a.machines || []).indexOf(state.artisan) >= 0);
   const total = updateModuleCount(SECTION.artisan);
   setShown("artisan", list.length, total);
@@ -1467,20 +1536,52 @@ function renderArtisan() {
     state.artisan,
     (v) => { state.artisan = v; renderArtisan(); }
   ));
+
+  const profBar = document.createElement("div");
+  profBar.className = "filter-row";
+  const mkToggle = (text, active, onClick) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "filter-chip" + (active ? " is-active" : "");
+    b.textContent = text;
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  profBar.appendChild(mkToggle("耕种 · 工匠 (+40%)", state.artisanProf, () => { state.artisanProf = !state.artisanProf; renderArtisan(); }));
+  profBar.appendChild(mkToggle("采集 · 树液采集者 (+25%)", state.artisanTapper, () => { state.artisanTapper = !state.artisanTapper; renderArtisan(); }));
+  toolbar.appendChild(controlRow(
+    profBar,
+    sortSelect(ARTISAN_FISH_PROFS, state.artisanFishProf, (v) => {
+      state.artisanFishProf = v;
+      pendingFocus = "artisanFishProf";
+      renderArtisan();
+    }, "artisanFishProf"),
+    hintNode((opts.artisan || opts.tapper || opts.fishProf !== "none") ? "已按星露谷 1.6 职业规则实时换算（油/醋/咖啡/树液不吃工匠）" : "")
+  ));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((a) => `
+  grid.innerHTML = list.map((a) => {
+    const calc = artisanCalc(a, opts);
+    const boosted = calc.applied.length > 0;
+    const priceHtml = a.sell
+      ? `售价 <span class="gold-text">${calc.sell}</span>${boosted ? ` <span class="muted">（基础 ${a.sell}）</span>` : ""}`
+      : `<span class="muted">${boosted ? esc(calc.formula) : "售价随原料浮动"}</span>`;
+    const badgeHtml = boosted
+      ? ` <span class="badge green">${esc(calc.applied.join(" · "))}</span>`
+      : "";
+    return `
     <div ${cardAttrs(a.id)}>
       ${itemIconHtml(a.id, a.name, GENERIC_ICON)}
       <h3>${esc(a.name)}</h3>
       <div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>
       <div class="foot">
-        ${a.sell ? `售价 <span class="gold-text">${a.sell}</span>` : `<span class="muted">售价随原料浮动</span>`}
+        ${priceHtml}${badgeHtml}
         ${(a.mats || []).length ? `<br><span class="muted">原料：${esc((a.mats || []).join(" / "))}</span>` : ""}
       </div>
-    </div>`).join("") || emptyState("该机器暂无产物");
+    </div>`;
+  }).join("") || emptyState("该机器暂无产物");
   body.appendChild(grid);
 }
 
@@ -2308,26 +2409,28 @@ const REGISTRY = [
     sub: "加工品的产出机器、原料与售价", data: "ARTISAN", render: renderArtisan,
     resetFilter: (s) => { s.artisan = "全部"; },
     indexExtra: (a) => (a.machines || []).concat(a.mats || []),
-    detail: (a) => detailHead(itemIconHtml(a.id, a.name, GENERIC_ICON), a.name,
-      (a.machines || []).join(" / ") + " 产出") +
-      detailSection("数值", kvGrid([
-        ["基础售价", a.sell ? a.sell + " 金" : "随原料浮动"],
-        ["计价规则", a.priceNote || (a.producedBy ? "固定售价" : "—")],
+    detail: (a) => {
+      const calc = artisanCalc(a, currentArtisanOpts());
+      const boosted = calc.applied.length > 0;
+      const kv = [
+        [boosted ? "加成后售价" : "基础售价", a.sell ? (calc.sell + " 金" + (boosted ? "（基础 " + a.sell + " 金）" : "")) : "随原料浮动"],
+        ["计价规则", calc.formula || (a.producedBy ? "固定售价" : "—")],
         ["产出机器", (a.machines || []).join("、") || "—"],
         ["所需原料", (a.mats || []).join("、") || "—"],
-      ])) +
-      /* ⚠️ 这一节必须配 !a.sell 守卫：曾经只要 priceNote 存在就渲染，
-       * 而"树液产物"这类**有固定售价**的条目也带说明文字，于是详情里
-       * 出现了"为什么是浮动价：…150 金"这种自相矛盾的内容（第二十八轮踩到）。
-       * 判据：文案是写给某一类数据的，就必须把"哪一类"写成条件，不能只看字段在不在。 */
-      (!a.sell && a.priceNote ? detailSection("为什么是浮动价", `<p>${esc("这类加工品的售价取决于投入原料的价值，因此没有固定售价：" + a.priceNote + "。选贵的原料产出更值钱。")}</p>`) : "") +
-      (a.producedBy ? detailSection("产出方式", `<p>${esc(a.producedBy)}`) : "") +
-      detailSection("用途", `<p>${esc("可用于送礼、完成收集包，或直接出售换取金币。")}</p>`) +
-      giftUsesSection(a.name) +
-      bundleUsesSection(a.name) +
-      detailSection("产出机器", `<div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>` +
-        ((a.machines || []).some((m) => NAME_INDEX.has(m)) ? `<p class="muted">带下划线的机器或树木可点击查看详情。</p>` : "")) +
-      ((a.mats || []).length ? detailSection("所需原料", `<div class="chip-list">${a.mats.map(linkChip).join("")}</div>`) : ""),
+      ];
+      return detailHead(itemIconHtml(a.id, a.name, GENERIC_ICON), a.name,
+        (a.machines || []).join(" / ") + " 产出") +
+        detailSection("数值", kvGrid(kv)) +
+        detailSection("技能职业加成", `<p>${esc(calc.eligibleText)}${boosted ? " · 当前已启用：<b>" + esc(calc.applied.join(" + ")) + "</b>" : ""}</p>`) +
+        (!a.sell && a.priceNote ? detailSection("为什么是浮动价", `<p>${esc("这类加工品的售价取决于投入原料的价值，因此没有固定售价：" + (calc.formula || a.priceNote) + "。选贵的原料产出更值钱。")}</p>`) : "") +
+        (a.producedBy ? detailSection("产出方式", `<p>${esc(a.producedBy)}</p>`) : "") +
+        detailSection("用途", `<p>${esc("可用于送礼、完成收集包，或直接出售换取金币。")}</p>`) +
+        giftUsesSection(a.name) +
+        bundleUsesSection(a.name) +
+        detailSection("产出机器", `<div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>` +
+          ((a.machines || []).some((m) => NAME_INDEX.has(m)) ? `<p class="muted">带下划线的机器或树木可点击查看详情。</p>` : "")) +
+        ((a.mats || []).length ? detailSection("所需原料", `<div class="chip-list">${a.mats.map(linkChip).join("")}</div>`) : "");
+    },
   },
   {
     id: "crafting", stateKey: ["crafting", "craftSort", "craftingTodo"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
