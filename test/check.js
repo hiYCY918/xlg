@@ -398,8 +398,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
    * 它们在中文 Wiki 上根本没有页面）长期无人发现——16 种掉落物没有落点。
    * 改名后有 9 种仍是真缺口，登记如下（R31 口径：可跳转 + 已知缺口 == 全部）。 */
   const MONSTER_DROP_GAPS = [
-    "太阳精华", "虚空精华", "虫肉", "蝙蝠翅膀", "齐钻", "龙牙",   // 打造材料的同批缺口
-    "白藻", "蟹壳", "鱿鱼墨汁",                                   // 尚未被任何模块收录
+    "蟹壳",                                                       // 非独立物品条目
   ];
   {
     const dropSet = new Set();
@@ -484,13 +483,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
    * 它们此前是**假缺口**：站内早有落点，却因索引不查别名而被当成悬空引用。 */
   /* 第二十八轮：松焦油 / 枫糖浆 / 橡树树脂 补进「工匠制品」后由本表移除
    * （它们由树液采集器插在对应树上产出，此前站内没有任何条目）。 */
-  const BUNDLE_ITEM_GAPS = {
-    "太阳精华": "待建：后续模块",
-    "干草": "待建：后续模块",
-    "棕色大鸡蛋": "待建：后续模块",
-    "虚空精华": "待建：后续模块",
-    "蝙蝠翅膀": "待建：后续模块",
-  };
+  const BUNDLE_ITEM_GAPS = {};
   const dangling = new Set();
   for (const b of B) for (const it of (b.items || [])) for (const n of data.bundleItemNames(it)) {
     if (!data.BUNDLE_ITEM_INDEX.has(n)) dangling.add(n);
@@ -809,7 +802,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 8.3 礼物落点的「已知缺口表」：全部必须来自尚未收录的模块，且表不能过期。
    * 收录「料理」模块后，其中的菜肴（沙拉/披萨/粉红蛋糕…）已可跳转，从表中移除。 */
   const GIFT_GAPS = [
-    "可乐", "太阳精华", "宝石", "海洋料理", "秋季蔬菜", "虚空精华",
+    "宝石", "海洋料理", "秋季蔬菜",
   ];
   const giftGapActual = [...giftNames].filter((g) => !data.NAME_INDEX.has(g));
   const giftUntracked = giftGapActual.filter((g) => GIFT_GAPS.indexOf(g) < 0);
@@ -906,9 +899,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
    * 模块补齐后表会自己变小，过期项没删则会直接失败（R31）。 */
   /* 第二十八轮：松焦油 / 枫糖浆 / 树液 / 橡树树脂 补进「工匠制品」后由本表移除。 */
   const CR_GAPS = [
-    "太阳精华",
-    "河凝胶", "洞穴凝胶", "海凝胶", "虚空精华",
-    "虫肉", "蝙蝠翅膀", "鱼", "齐钻", "龙牙",
+    "鱼",
   ];
   const craftMats = new Set(CR.flatMap((r) => (r.ingredients || []).map((i) => i.name)));
   const matHit = [...craftMats].filter((n) => data.NAME_INDEX.has(n));
@@ -1468,7 +1459,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
     .concat(BD.flatMap((b) => (b.tiers || []).flatMap((t) => (t.materials || []).map((m) => m.name)))))];
   /* 建筑材料同样按「可跳转 + 已知缺口」守恒（R31）。
    * 龙牙同时也是打造材料的已知缺口；绿藻尚未被任何模块收录。 */
-  const BD_MAT_GAPS = ["龙牙", "绿藻"];
+  const BD_MAT_GAPS = [];
   const bdMatMiss = bdMats.filter((n) => !data.NAME_INDEX.has(n) && !/[A-Za-z]/.test(n));
   const bdMatUntracked = bdMatMiss.filter((n) => BD_MAT_GAPS.indexOf(n) < 0);
   log(bdMatUntracked.length === 0,
