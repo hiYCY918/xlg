@@ -553,7 +553,7 @@ function renderCombat() {
       <div><span class="badge red">${esc(m.type)}</span></div>
       <div class="meta">${label("生命")}${monsterStat(m.hp)} · ${label("伤害")}${monsterStat(m.damage)}</div>
       <div class="meta">${label("地点")}${esc(m.location)}</div>
-      <div class="foot">掉落：<span class="chip-list">${m.drops.map((d) => `<span class="chip">${esc(d)}</span>`).join("")}</span></div>
+      <div class="foot">掉落：<span class="chip-list">${m.drops.map(linkChip).join("")}</span></div>
     </div>`).join("") || emptyState("没有符合条件的怪物");
   body.appendChild(grid);
 }
@@ -886,7 +886,7 @@ function renderCooking() {
       <h3>${esc(c.name)}</h3>
       <div class="meta">售价 <span class="gold-text">${c.sell}</span> · 回复体力 ${c.edibility}</div>
       ${buffChips(c.buffs)}
-      <div class="meta">材料：${(c.ingredients || []).map((i) => esc(i.name) + (i.qty > 1 ? "×" + i.qty : "")).join("、")}</div>
+      <div class="chip-list">${(c.ingredients || []).map(ingredientChip).join("")}</div>
       <div class="foot"><span class="muted">${c.source ? "菜谱：" + esc(c.source) : "菜谱获取方式见详情"}</span></div>
     </div>`;
   }).join("") || emptyState("没有符合条件的料理");
@@ -1475,7 +1475,7 @@ function renderArtisan() {
     <div ${cardAttrs(a.id)}>
       ${itemIconHtml(a.id, a.name, GENERIC_ICON)}
       <h3>${esc(a.name)}</h3>
-      <div class="chip-list">${(a.machines || []).map((m) => `<span class="chip chip-machine">${esc(m)}</span>`).join("")}</div>
+      <div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>
       <div class="foot">
         ${a.sell ? `售价 <span class="gold-text">${a.sell}</span>` : `<span class="muted">售价随原料浮动</span>`}
         ${(a.mats || []).length ? `<br><span class="muted">原料：${esc((a.mats || []).join(" / "))}</span>` : ""}
@@ -2325,13 +2325,9 @@ const REGISTRY = [
       detailSection("用途", `<p>${esc("可用于送礼、完成收集包，或直接出售换取金币。")}</p>`) +
       giftUsesSection(a.name) +
       bundleUsesSection(a.name) +
-      detailSection("产出机器", `<div class="chip-list">${(a.machines || []).map((m) => {
-        const rec = CRAFTING.find((c) => c.name === m);
-        return rec
-          ? `<span class="chip chip-link" data-goto-module="crafting" data-goto-id="${esc(rec.id)}" role="button" tabindex="0" title="查看${esc(m)}">${esc(m)}</span>`
-          : `<span class="chip chip-machine">${esc(m)}</span>`;
-      }).join("")}</div>` +
-        ((a.machines || []).some((m) => CRAFTING.some((c) => c.name === m)) ? `<p class="muted">带下划线的机器可点击查看打造配方。</p>` : "")),
+      detailSection("产出机器", `<div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>` +
+        ((a.machines || []).some((m) => NAME_INDEX.has(m)) ? `<p class="muted">带下划线的机器或树木可点击查看详情。</p>` : "")) +
+      ((a.mats || []).length ? detailSection("所需原料", `<div class="chip-list">${a.mats.map(linkChip).join("")}</div>`) : ""),
   },
   {
     id: "crafting", stateKey: ["crafting", "craftSort", "craftingTodo"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
@@ -2700,6 +2696,53 @@ function renderDetail(moduleId, id) {
 }
 const DETAIL_RENDERERS = Object.fromEntries(REGISTRY.map((s) => [s.id, (id) => renderDetail(s.id, id)]));
 
+/* 物品名 → 条目索引：由注册表驱动，新增模块自动进入（此前是逐个模块手写，
+ * 加「料理」时就被漏掉，导致菜肴无法作为礼物/原料被跳转——正是 P0 要消灭的漏配模式）。
+ * 支持 `aka` 别名——同一件东西在站内有多个叫法时（如「苹果」↔「苹果树」、「电池」↔「电池组」），
+ * 别名也能被索引到。**别名不覆盖已有的正式名**：注册表靠前的模块优先（R53）。 */
+const NAME_INDEX = (() => {
+  const map = new Map();
+  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
+    if (!map.has(x.name)) map.set(x.name, { module: sec.id, id: x.id });
+  }));
+  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
+    (x.aka || []).forEach((a) => { if (!map.has(a)) map.set(a, { module: sec.id, id: x.id }); });
+  }));
+  return map;
+})();
+
+/* 别名索引：别名 → 正式名（供反向索引与提示使用，确保双向联动不漏别名） */
+const AKA_INDEX = (() => {
+  const map = new Map();
+  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
+    (x.aka || []).forEach((a) => { if (!map.has(a)) map.set(a, x.name); });
+  }));
+  return map;
+})();
+
+function indexWithAlias(map, rawName, item, dedupeKey) {
+  const keys = [rawName];
+  const canon = AKA_INDEX.get(rawName);
+  if (canon && canon !== rawName) keys.push(canon);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (!map.has(k)) map.set(k, []);
+    const arr = map.get(k);
+    if (!dedupeKey || !arr.some((x) => x[dedupeKey] === item[dedupeKey])) arr.push(item);
+  }
+}
+
+function linkChip(name) {
+  const hit = NAME_INDEX.get(name);
+  if (!hit) return `<span class="chip">${esc(name)}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${hit.module}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+}
+function machineChip(name) {
+  const hit = NAME_INDEX.get(name);
+  if (!hit) return `<span class="chip chip-machine">${esc(name)}</span>`;
+  return `<span class="chip chip-machine chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+}
+
 /* 收集包物品 → 站内条目（用于交叉跳转）。
  * 两份来源：①站内已有条目名；②收集包物品自带的「同源 id」（如 wood → mining/木材，
  * 与站内 img/wood.png 同一套命名），后者能接住「词汇不同但同一物品」的情况。 */
@@ -2725,14 +2768,11 @@ const BUNDLE_ITEM_INDEX = (() => {
   return map;
 })();
 
-/* 反向索引：物品名 → 需要它的收集包（详情页「用于收集包」一节用） */
+/* 反向索引：物品名 → 需要它的收集包（详情页「用于收集包」一节用，含别名归并） */
 const BUNDLE_USES = (() => {
   const map = new Map();
   BUNDLES.forEach((b) => (b.items || []).forEach((it) => {
-    bundleItemNames(it).forEach((n) => {
-      if (!map.has(n)) map.set(n, []);
-      map.get(n).push(b);
-    });
+    bundleItemNames(it).forEach((n) => indexWithAlias(map, n, b, "id"));
   }));
   return map;
 })();
@@ -2745,7 +2785,7 @@ function bundleUsesSection(name) {
     `</div>`);
 }
 
-/* 礼物反向索引：物品名 → 最爱它的村民。
+/* 礼物反向索引：物品名 → 最爱它的村民（含别名归并）。
  * 「不可送礼」「（无礼物）」是数据里的占位说明，不是物品名，单独列出不参与跳转。 */
 const GIFT_PLACEHOLDERS = ["不可送礼", "（无礼物）"];
 const GIFT_USES = (() => {
@@ -2754,8 +2794,7 @@ const GIFT_USES = (() => {
   if (!npcSec) return map;
   npcSec.data.forEach((n) => (n.loves || []).forEach((g) => {
     if (GIFT_PLACEHOLDERS.indexOf(g) >= 0) return;
-    if (!map.has(g)) map.set(g, []);
-    if (!map.get(g).some((x) => x.id === n.id)) map.get(g).push(n);
+    indexWithAlias(map, g, n, "id");
   }));
   return map;
 })();
@@ -2775,13 +2814,10 @@ function giftUsesSection(name) {
     `</div>`);
 }
 
-/* 料理反向索引：原料名 → 用得到它的菜肴（详情页「用于料理」一节用） */
+/* 料理反向索引：原料名 → 用得到它的菜肴（详情页「用于料理」一节用，含别名归并） */
 const COOKED_BY = (() => {
   const map = new Map();
-  COOKING.forEach((c) => (c.ingredients || []).forEach((i) => {
-    if (!map.has(i.name)) map.set(i.name, []);
-    if (!map.get(i.name).some((x) => x.id === c.id)) map.get(i.name).push(c);
-  }));
+  COOKING.forEach((c) => (c.ingredients || []).forEach((i) => indexWithAlias(map, i.name, c, "id")));
   return map;
 })();
 function cookedBySection(name) {
@@ -2802,13 +2838,10 @@ function buffChips(buffs) {
   if (!buffs || !buffs.length) return "";
   return `<div class="buff-list">` + buffs.map((b) => `<span class="chip chip-buff">${esc(b)}</span>`).join("") + `</div>`;
 }
-/* 打造反向索引：材料名 → 用得到它的配方（详情页「用于打造」一节用） */
+/* 打造反向索引：材料名 → 用得到它的配方（详情页「用于打造」一节用，含别名归并） */
 const CRAFTED_BY = (() => {
   const map = new Map();
-  CRAFTING.forEach((r) => (r.ingredients || []).forEach((i) => {
-    if (!map.has(i.name)) map.set(i.name, []);
-    if (!map.get(i.name).some((x) => x.id === r.id)) map.get(i.name).push(r);
-  }));
+  CRAFTING.forEach((r) => (r.ingredients || []).forEach((i) => indexWithAlias(map, i.name, r, "id")));
   return map;
 })();
 function craftedBySection(name) {
@@ -3186,37 +3219,6 @@ function raw(html) { return { __raw: html }; }
 /* 金额展示：负数统一标红警示（如向日葵种子价高于售价） */
 function money(n) {
   return n < 0 ? raw(`<b class="neg-text">${n} 金</b>`) : n + " 金";
-}
-
-/* 物品名 → 条目索引：由注册表驱动，新增模块自动进入（此前是逐个模块手写，
- * 加「料理」时就被漏掉，导致菜肴无法作为礼物/原料被跳转——正是 P0 要消灭的漏配模式）。
- * 第二轮：支持 `aka` 别名——同一件东西在站内有多个叫法时（如「苹果」↔「苹果树」），
- * 别名也能被索引到。**别名不覆盖已有的正式名**：注册表靠前的模块优先，
- * 这正是 R53「冲突时以已有模块为准」的落地（芒果已由 CROPS 收录，果树模块就不登记该别名）。 */
-const NAME_INDEX = (() => {
-  const map = new Map();
-  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
-    if (!map.has(x.name)) map.set(x.name, { module: sec.id, id: x.id });
-  }));
-  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
-    (x.aka || []).forEach((a) => { if (!map.has(a)) map.set(a, { module: sec.id, id: x.id }); });
-  }));
-  return map;
-})();
-
-/* 别名索引：别名 → 正式名（界面上要写清「苹果 → 苹果树」，避免用户以为点错了） */
-const AKA_INDEX = (() => {
-  const map = new Map();
-  REGISTRY.forEach((sec) => sec.data.forEach((x) => {
-    (x.aka || []).forEach((a) => { if (!map.has(a)) map.set(a, x.name); });
-  }));
-  return map;
-})();
-
-function linkChip(name) {
-  const hit = NAME_INDEX.get(name);
-  if (!hit) return `<span class="chip">${esc(name)}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${hit.module}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
 }
 
 function detailHead(iconHtml, name, sub) {
@@ -3653,6 +3655,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   page.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
+    const chip = e.target.closest("[data-goto-id]");
+    if (chip) {
+      if (e.preventDefault) e.preventDefault();
+      openDetail(chip.dataset.gotoModule, chip.dataset.gotoId);
+      setRouteHash(chip.dataset.gotoModule, chip.dataset.gotoId, "push");
+      return;
+    }
     const card = e.target.closest("[data-id]");
     if (!card || !card.classList.contains("clickable")) return;
     e.preventDefault();

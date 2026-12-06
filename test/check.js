@@ -150,7 +150,7 @@ const src =
   "CHECKLIST_KEY,CHECKLIST_CATS,readChecklist,isChecked,toggleChecked,checkedCount," +
   "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
   "progressOverviewData,buildProgressDashboardHtml," +
-  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state," +
+  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -487,7 +487,6 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const BUNDLE_ITEM_GAPS = {
     "太阳精华": "待建：后续模块",
     "干草": "待建：后续模块",
-    "果酱": "待建：后续模块",
     "棕色大鸡蛋": "待建：后续模块",
     "虚空精华": "待建：后续模块",
     "蝙蝠翅膀": "待建：后续模块",
@@ -781,10 +780,14 @@ console.log("\n=== 3. 渲染冒烟 ===");
     "礼物反向索引覆盖全部 " + giftNames.size + " 个真实礼物名" +
     (giftMissing.length ? "：缺 " + giftMissing.slice(0, 6).join(",") : ""));
 
-  /* 反向索引与 NPC 数据必须互洽（索引里有的，NPC 必须真的喜欢） */
+  /* 反向索引与 NPC 数据必须互洽（索引里有的，NPC 必须直接喜欢或其别名指向该正式名） */
   const giftInconsist = [];
   for (const [g, list] of data.GIFT_USES) {
-    for (const n of list) if ((n.loves || []).indexOf(g) < 0) giftInconsist.push(g + "→" + n.name);
+    for (const n of list) {
+      if (!(n.loves || []).some((lv) => lv === g || data.AKA_INDEX.get(lv) === g)) {
+        giftInconsist.push(g + "→" + n.name);
+      }
+    }
   }
   log(giftInconsist.length === 0, "反向索引与 NPC 礼物数据一致" +
     (giftInconsist.length ? "：不符 " + giftInconsist.slice(0, 4).join(",") : ""));
@@ -806,10 +809,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 8.3 礼物落点的「已知缺口表」：全部必须来自尚未收录的模块，且表不能过期。
    * 收录「料理」模块后，其中的菜肴（沙拉/披萨/粉红蛋糕…）已可跳转，从表中移除。 */
   const GIFT_GAPS = [
-    "仙子玫瑰", "冷冻泪", "可乐", "墨鱼", "夏季紫丁香", "太阳精华", "宝石",
-    "油炸鱿鱼", "泡菜", "海洋料理", "炖豆", "电池", "秋季蔬菜",
-    "罂粟", "羊奶酪", "羊毛", "葡萄酒", "蓝莓派", "蕨菜炖饭", "虚空精华",
-    "辣鳗鱼",
+    "可乐", "太阳精华", "宝石", "海洋料理", "秋季蔬菜", "虚空精华",
   ];
   const giftGapActual = [...giftNames].filter((g) => !data.NAME_INDEX.has(g));
   const giftUntracked = giftGapActual.filter((g) => GIFT_GAPS.indexOf(g) < 0);
@@ -908,7 +908,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const CR_GAPS = [
     "太阳精华",
     "河凝胶", "洞穴凝胶", "海凝胶", "虚空精华",
-    "虫肉", "蝙蝠翅膀", "鱼", "鱼饵（物品）|鱼饵", "齐钻", "龙牙",
+    "虫肉", "蝙蝠翅膀", "鱼", "齐钻", "龙牙",
   ];
   const craftMats = new Set(CR.flatMap((r) => (r.ingredients || []).map((i) => i.name)));
   const matHit = [...craftMats].filter((n) => data.NAME_INDEX.has(n));
@@ -2706,6 +2706,17 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(popGifts.mode === "popular" && popGifts.popular.length > 0 && popGifts.popular[0].count >= 2 &&
     targetGifts.common.some((g) => g.name === "紫水晶") && giftHtml.includes("共同最爱礼物"),
     "反向送礼助手支持通用好礼排行与多 NPC 交集（阿比盖尔+艾米丽 → 紫水晶）");
+
+  /* 31.6 卡片级芯片跳转 + 别名双向反向索引 */
+  const combatHtml = registry.get("#body-combat").children.map((c) => c.innerHTML).join("");
+  const artisanHtml = registry.get("#body-artisan").children.map((c) => c.innerHTML).join("");
+  const cookingHtml = registry.get("#body-cooking").children.map((c) => c.innerHTML).join("");
+  log(combatHtml.includes("chip-link") && artisanHtml.includes("chip-machine chip-link") && cookingHtml.includes("chip-link"),
+    "战斗掉落 / 工匠机器 / 料理原料卡片底下的索引框均可直接点击跳转");
+  const batDetail = data.DETAIL_RENDERERS.mining("battery-pack");
+  const jellyDetail = data.DETAIL_RENDERERS.artisan("jelly");
+  log(batDetail.includes("送礼对象") && batDetail.includes("玛鲁") && jellyDetail.includes("用于收集包"),
+    "别名反向索引双向打通（电池组→玛鲁，果酱和腌菜→收集包）");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
