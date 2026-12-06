@@ -147,7 +147,31 @@ body::before {
   letter-spacing: 3px;
 }
 
-.topbar-search { margin-left: auto; position: relative; }
+.topbar-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar-btn {
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  color: var(--wood-deep);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s, border-color 0.16s, color 0.16s;
+}
+.topbar-btn:hover {
+  background: #f6ecd7;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.topbar-search { position: relative; }
 .topbar-search input {
   width: 100%;
   max-width: 420px;
@@ -189,15 +213,23 @@ body::before {
   border-bottom: 1px solid var(--border);
 }
 .search-item:last-child { border-bottom: none; }
-.search-item:hover { background: #f6ecd7; }
+.search-item:hover,
+.search-item.is-active { background: #f6ecd7; }
 .search-item .mod-tag {
   font-size: 12px;
   color: var(--wood);
   background: #f0e3c8;
   padding: 1px 8px;
   border-radius: 4px;
+  flex: 0 0 auto;
 }
 .search-item .name { font-weight: 600; }
+.search-item .search-id {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: monospace;
+}
 .search-empty { padding: 14px 16px; color: var(--muted); font-size: 13px; }
 
 /* ===== 左侧模块侧栏 =====
@@ -1194,12 +1226,123 @@ body::before {
 
 @media (max-width: 860px) {
   .topbar-inner { flex-wrap: wrap; }
+  .topbar-actions { margin-left: 0; }
   .topbar-search { width: 100%; margin-left: 0; }
   .topbar-search input { max-width: none; }
   .detail-kv { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .control-row { gap: 8px; }
 }
+
+/* ===== 图鉴进度勾选按钮（钓鱼 / 料理 / 打造 / 成就） ===== */
+.card { position: relative; }
+.card.is-checked {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, #f3fae8 0%, var(--card) 55%);
+}
+.check-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.check-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.check-toggle.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ===== 本季清单 & 全站进度仪表盘 ===== */
+.dash-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.dash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dash-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.dash-item.is-done { opacity: 0.65; }
+.dash-date {
+  font-weight: 700;
+  color: var(--wood-deep);
+  background: #f0e3c8;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.dash-sub { color: var(--muted); font-size: 12.5px; }
+.dash-prog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dash-prog-row {
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.dash-prog-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.dash-prog-name { font-weight: 700; color: var(--wood-deep); }
+.dash-prog-num { margin-left: auto; font-size: 13px; color: var(--muted); }
+.dash-jump-btn {
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  color: var(--wood-deep);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dash-jump-btn:hover { border-color: var(--accent); color: var(--accent); }
+.dash-bar {
+  height: 8px;
+  background: #e9dcc2;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dash-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.2s;
+}
+.dash-prog-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
 
 /* ===== 静态条目页（预渲染试点，scripts/gen-static-pages.js 生成） =====
  * 这些页面的正文直接复用详情弹窗的片段，所以 .modal-head / .modal-section / .detail-kv

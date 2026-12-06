@@ -147,6 +147,9 @@ const src =
   "TREES,TREE_FILTERS,seedChip,ensureNavVisible," +
   "progressSnapshot,progressToJson,normalizeImported,mergeProgress,applyProgressText," +
   "downloadProgressFile,copyProgressToClipboard,progressActions,PROGRESS_VERSION,MUSEUM_KEY," +
+  "CHECKLIST_KEY,CHECKLIST_CATS,readChecklist,isChecked,toggleChecked,checkedCount," +
+  "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
+  "progressOverviewData,buildProgressDashboardHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2612,6 +2615,70 @@ console.log("\n=== 3. 渲染冒烟 ===");
     "背景用 position: fixed 的伪元素（不是 background-attachment: fixed，后者滚动慢 4 倍）");
   log(/html\s*\{[^}]*background:\s*var\(--bg\)/.test(bgCss) && /body\s*\{[^}]*background:\s*transparent/.test(bgCss),
     "底色在 html、body 透明（否则 z-index:-1 的伪元素被 body 自己的底色盖住）");
+
+  /* ---------- 31. 伴随助手（搜索升级 / 本季清单 / 图鉴进度 / 作物计算器） ---------- */
+  console.log("\n=== 31. 伴随助手（搜索升级 / 本季清单 / 图鉴进度 / 作物计算器） ===");
+
+  /* 31.1 搜索升级：英文 id 命中 + 空格分词命中 + 精确匹配排首位 */
+  const sIdx = data.buildIndex();
+  const hitParsnip = data.searchIndexEntries(sIdx, "parsnip");
+  log(hitParsnip.length > 0 && hitParsnip[0].module === "crops" && hitParsnip[0].id === "parsnip",
+    "搜索支持英文 id 直达（parsnip → 农作物/防风草）");
+  const hitSpace = data.searchIndexEntries(sIdx, "ancient fruit");
+  log(hitSpace.length > 0 && hitSpace[0].id === "ancient-fruit",
+    "搜索支持英文空格分词（ancient fruit → 上古水果）");
+  const hitExact = data.searchIndexEntries(sIdx, "防风草");
+  log(hitExact.length > 0 && hitExact[0].module === "crops" && hitExact[0].id === "parsnip",
+    "搜索按匹配度排序（搜「防风草」精确名称排首位）");
+
+  /* 31.2 增强作物计算器：默认口径不变，职业/肥料/加工按星露谷机制重算 */
+  const parsnipObj = data.CROPS.find((c) => c.id === "parsnip");
+  const starfruitObj = data.CROPS.find((c) => c.id === "starfruit");
+  const calcBase = data.cropCalc(parsnipObj);
+  log(Math.abs(calcBase.profit - 3.75) < 0.001 && calcBase.unitSell === 35,
+    "作物计算器默认口径与既有基准完全一致（防风草 3.75 金/天）");
+  const calcTiller = data.cropCalc(parsnipObj, { prof: "tiller", fert: "deluxe", proc: "raw" });
+  log(calcTiller.growth === 3 && calcTiller.unitSell === 38 && calcTiller.profit > calcBase.profit,
+    "作物计算器农耕人 + 高级生长激素正确生效（防风草 3 天、售价 38）");
+  const calcKeg = data.cropCalc(starfruitObj, { prof: "artisan", fert: "none", proc: "keg" });
+  log(calcKeg.unitSell === 3150 && calcKeg.processed === true,
+    "作物计算器小桶 + 工匠按 3×1.4 计算水果（杨桃 750 → 3150）");
+
+  /* 31.3 图鉴进度扩展（4 类勾选 + v2 导出/导入 + v1 向后兼容） */
+  store.clear();
+  log(data.toggleChecked("fishing", "legend") && data.isChecked("fishing", "legend") && data.checkedCount("fishing") === 1,
+    "图鉴勾选写入与计数正常（钓鱼 legend）");
+  log(!data.toggleChecked("invalid_cat", "foo"),
+    "图鉴勾选拒绝未知分类");
+  data.toggleChecked("cooking", data.COOKING[0].id);
+  data.toggleChecked("crafting", data.CRAFTING[0].id);
+  data.toggleChecked("achievements", data.ACHIEVEMENTS[0].id);
+  const v2Json = data.progressToJson();
+  const v2Obj = JSON.parse(v2Json);
+  log(v2Obj.version === 2 && v2Obj.checklist && v2Obj.checklist.fishing && v2Obj.checklist.fishing.legend === true,
+    "进度导出升级为 v2 并包含 checklist");
+  store.clear();
+  const rtV2 = data.applyProgressText(v2Json);
+  log(rtV2.ok && rtV2.added.addedChecks === 4 && data.isChecked("fishing", "legend") && data.checkedCount("achievements") === 1,
+    "v2 进度 round-trip 完整恢复 4 类图鉴勾选");
+  store.clear();
+  const compatV1 = data.applyProgressText(JSON.stringify({ version: 1, bundle: { "spring-foraging-bundle": [0] }, museum: { "矮人卷轴 I": true } }));
+  log(compatV1.ok && compatV1.added.addedSlots === 1 && compatV1.added.addedDonations === 1,
+    "向后兼容 v1 旧格式进度文件导入");
+
+  /* 31.4 全站进度总览 + 本季行动清单仪表盘 */
+  const ov = data.progressOverviewData();
+  const ovHtml = data.buildProgressDashboardHtml();
+  log(ov.rows.length === 6 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
+    "全站进度总览聚合 6 大系统并正常渲染");
+  const springDash = data.seasonDashboardData("春", "雨天");
+  const springHtml = data.buildSeasonDashboardHtml("春", "雨天");
+  log(springDash.bundleTodos.length > 0 && springDash.fish.length > 0 && springDash.birthdays.length > 0 &&
+    springDash.festivals.length > 0 && springDash.topCrops.length === 5 && springHtml.includes("data-goto-id"),
+    "本季行动清单完整聚合收集包/钓鱼/生日/节日/高收益作物");
+
+  /* 清理测试写入的存储，保持干净 */
+  store.clear();
 
   /* ---------- 30. 文档自一致性（R60 的执行手段） ----------
    * 为什么要有这一节：R60 早就写了「文档里的数字是数据」，但在此之前 check.js 里

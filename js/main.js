@@ -62,13 +62,66 @@ function cropHarvests(c) {
   }
   return 1;
 }
-function cropLastDay(c) {
-  return cropGrowthDays(c) + (cropHarvests(c) - 1) * (c.regrow > 0 ? c.regrow : 0);
+function cropLastDay(c, growthOverride) {
+  const g = growthOverride != null ? growthOverride : cropGrowthDays(c);
+  const h = cropHarvestsWithGrowth(c, g);
+  return g + (h - 1) * (c.regrow > 0 ? c.regrow : 0);
+}
+function cropHarvestsWithGrowth(c, g) {
+  if (c.regrow > 0) {
+    const extra = Math.floor((SEASON_DAYS - g) / c.regrow);
+    return 1 + (extra > 0 ? extra : 0);
+  }
+  return 1;
 }
 function cropProfit(c) {
   const last = cropLastDay(c);
   if (!(last > 0)) return 0;
   return (cropHarvests(c) * c.sell - c.seed) / last;
+}
+
+/* 增强农作物收益计算器（职业 / 生长肥料 / 加工方式）
+ * 默认不传参数时与 cropProfit(c) 口径完全一致，保证既有基准值不变。 */
+const CROP_FERT_RATE = { none: 0, speed: 0.10, deluxe: 0.25, hyper: 0.33 };
+const CROP_FRUIT_IDS = new Set([
+  "strawberry", "blueberry", "melon", "hotpepper", "cranberry", "rhubarb",
+  "starfruit", "grape-crop", "powder-melon", "mango", "pineapple", "qi-fruit", "ancient-fruit",
+]);
+const CROP_NO_PROC_IDS = new Set([
+  "sweet-gem-berry", "tulip", "blue-jazz", "poppy", "summer-spangle", "fairy-rose", "sunflower",
+]);
+function cropUnitSell(c, prof, proc) {
+  if (proc === "raw" || CROP_NO_PROC_IDS.has(c.id)) {
+    const mult = prof === "tiller" ? 1.1 : 1;
+    return { sell: Math.floor(c.sell * mult), processed: false };
+  }
+  let base = c.sell;
+  if (proc === "keg") {
+    if (c.id === "hops") base = 300;
+    else if (c.id === "wheat") base = 200;
+    else if (c.id === "tea-leaves") base = 100;
+    else if (c.id === "coffee-bean") base = 30;
+    else if (CROP_FRUIT_IDS.has(c.id)) base = Math.floor(c.sell * 3);
+    else base = Math.floor(c.sell * 2.25);
+  } else if (proc === "jar") {
+    base = c.sell * 2 + 50;
+  }
+  const mult = prof === "artisan" ? 1.4 : 1;
+  return { sell: Math.floor(base * mult), processed: true };
+}
+function cropCalc(c, opts) {
+  const o = opts || {};
+  const prof = o.prof || "none";
+  const fert = o.fert || "none";
+  const proc = o.proc || "raw";
+  const baseG = cropGrowthDays(c);
+  const rate = CROP_FERT_RATE[fert] || 0;
+  const g = rate > 0 ? Math.max(1, Math.floor(baseG * (1 - rate))) : baseG;
+  const harvests = cropHarvestsWithGrowth(c, g);
+  const lastDay = cropLastDay(c, g);
+  const u = cropUnitSell(c, prof, proc);
+  const profit = lastDay > 0 ? (harvests * u.sell - c.seed) / lastDay : 0;
+  return { growth: g, harvests: harvests, lastDay: lastDay, unitSell: u.sell, processed: u.processed, profit: profit };
 }
 function fmt1(n) {
   return (Math.round(n * 10) / 10).toFixed(1);
@@ -209,15 +262,16 @@ function moduleIconHtml(m) {
 /* ============================================================
  * 各模块渲染
  * ============================================================ */const state = {
-  crops: "全部", cropSort: "default",
+  crops: "全部", cropSort: "default", cropProf: "none", cropFert: "none", cropProc: "raw",
   collect: "全部",
-  fishingLoc: "全部", fishingSeason: "全部",
+  fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false,
   mining: "全部", combat: "全部",
   npc: "全部",
   quests: "全部", events: "全部",
   bundles: "全部",
-  cooking: "全部", cookSort: "default",
-  crafting: "全部", craftSort: "default",
+  cooking: "全部", cookSort: "default", cookingTodo: false,
+  crafting: "全部", craftSort: "default", craftingTodo: false,
+  achievementsTodo: false,
   artisan: "全部",
   seeds: "全部", seedSort: "default",
   fruittrees: "全部", treeSort: "default",
@@ -227,11 +281,12 @@ function moduleIconHtml(m) {
   tools: "全部",
   buildings: "全部",
   weapons: "全部",
+  dashSeason: "春", dashWeather: "全部",
 };
 
 /* 卡片统一带上可点击语义（详情弹窗由 #page 上的事件委托处理） */
-function cardAttrs(id) {
-  return `class="card clickable" data-id="${esc(id)}" role="button" tabindex="0"`;
+function cardAttrs(id, extraClass) {
+  return `class="card clickable${extraClass ? " " + extraClass : ""}" data-id="${esc(id)}" role="button" tabindex="0"`;
 }
 
 /* ---- 农作物 ---- */
@@ -245,12 +300,32 @@ const CROP_SORTS = [
   { value: "sell", label: "售价 ↓" },
   { value: "seed", label: "种子价 ↑" },
 ];
-function sortCrops(list, mode) {
+const CROP_PROFS = [
+  { value: "none", label: "职业：无加成" },
+  { value: "tiller", label: "农耕人（作物 +10%）" },
+  { value: "artisan", label: "工匠（加工品 +40%）" },
+];
+const CROP_FERTS = [
+  { value: "none", label: "肥料：无" },
+  { value: "speed", label: "生长激素（-10%）" },
+  { value: "deluxe", label: "高级生长激素（-25%）" },
+  { value: "hyper", label: "顶级生长激素（-33%）" },
+];
+const CROP_PROCS = [
+  { value: "raw", label: "出售：直接卖" },
+  { value: "keg", label: "加工：小桶酿造" },
+  { value: "jar", label: "加工：罐头瓶腌制" },
+];
+function currentCropOpts() {
+  return { prof: state.cropProf, fert: state.cropFert, proc: state.cropProc };
+}
+function sortCrops(list, mode, opts) {
   const arr = list.slice();
+  const o = opts || currentCropOpts();
   const by = {
-    profit: (a, b) => cropProfit(b) - cropProfit(a),
-    growth: (a, b) => cropGrowthDays(a) - cropGrowthDays(b),
-    sell: (a, b) => b.sell - a.sell,
+    profit: (a, b) => cropCalc(b, o).profit - cropCalc(a, o).profit,
+    growth: (a, b) => cropCalc(a, o).growth - cropCalc(b, o).growth,
+    sell: (a, b) => cropCalc(b, o).unitSell - cropCalc(a, o).unitSell,
     seed: (a, b) => a.seed - b.seed,
   }[mode];
   return by ? arr.sort(by) : arr;
@@ -259,9 +334,12 @@ function sortCrops(list, mode) {
 function renderCrops() {
   const body = $("#body-crops");
   body.innerHTML = "";
+  const opts = currentCropOpts();
+  const isCustom = opts.prof !== "none" || opts.fert !== "none" || opts.proc !== "raw";
   const list = sortCrops(
     CROPS.filter((c) => state.crops === "全部" || c.season.includes(state.crops)),
-    state.cropSort
+    state.cropSort,
+    opts
   );
   const total = updateModuleCount(SECTION.crops);
   setShown("crops", list.length, total);
@@ -279,7 +357,22 @@ function renderCrops() {
       pendingFocus = "cropSort";
       renderCrops();
     }, "cropSort"),
-    hintNode(state.cropSort === "profit" ? "按 28 天季节的每日净收益排序" : "")
+    sortSelect(CROP_PROFS, state.cropProf, (v) => {
+      state.cropProf = v;
+      pendingFocus = "cropProf";
+      renderCrops();
+    }, "cropProf"),
+    sortSelect(CROP_FERTS, state.cropFert, (v) => {
+      state.cropFert = v;
+      pendingFocus = "cropFert";
+      renderCrops();
+    }, "cropFert"),
+    sortSelect(CROP_PROCS, state.cropProc, (v) => {
+      state.cropProc = v;
+      pendingFocus = "cropProc";
+      renderCrops();
+    }, "cropProc"),
+    hintNode(isCustom ? "已按所选职业/肥料/加工口径重算每日净收益（不含肥料成本）" : (state.cropSort === "profit" ? "按 28 天季节的每日净收益排序" : ""))
   ));
   body.appendChild(toolbar);
 
@@ -287,18 +380,23 @@ function renderCrops() {
   grid.className = "grid";
 
   grid.innerHTML = list.map((c) => {
-    const harvests = cropHarvests(c);
-    const profit = cropProfit(c);
+    const calc = cropCalc(c, opts);
+    const harvests = calc.harvests;
+    const profit = calc.profit;
+    const growDisp = opts.fert !== "none" ? `${calc.growth} 天` : cropGrowthText(c);
     const growText = c.regrow > 0
-      ? `成熟 ${cropGrowthText(c)} · 每 ${c.regrow} 天再收`
-      : `成熟 ${cropGrowthText(c)}`;
+      ? `成熟 ${growDisp} · 每 ${c.regrow} 天再收`
+      : `成熟 ${growDisp}`;
+    const sellLabel = calc.processed
+      ? (opts.proc === "keg" ? "小桶" : "罐头")
+      : "售价";
     return `
       <div ${cardAttrs(c.id)}>
         ${itemIconHtml(c.id, c.name, CROP_ICONS[c.id] || GENERIC_ICON)}
         <h3>${esc(c.name)}</h3>
         <div>${seasonBadges(c.season)}</div>
         <div class="meta">${growText}</div>
-        <div class="meta">种子 <span class="gold-text">${c.seed}</span> · 售价 <span class="gold-text">${c.sell}</span></div>
+        <div class="meta">种子 <span class="gold-text">${c.seed}</span> · ${sellLabel} <span class="gold-text">${calc.unitSell}</span></div>
         <div class="foot">
           <div class="profit-row">
             <span class="profit-num${profit < 0 ? " is-negative" : ""}">${fmt1(profit)}</span>
@@ -350,7 +448,8 @@ function renderFishing() {
   const list = FISH.filter((f) => {
     const okLoc = state.fishingLoc === "全部" || f.locCat === state.fishingLoc;
     const okSea = state.fishingSeason === "全部" || f.season.includes(state.fishingSeason);
-    return okLoc && okSea;
+    const okTodo = !state.fishingTodo || !isChecked("fishing", f.id);
+    return okLoc && okSea && okTodo;
   });
   const total = updateModuleCount(SECTION.fishing);
   setShown("fishing", list.length, total);
@@ -367,21 +466,26 @@ function renderFishing() {
       [{ value: "全部", label: "全部季节" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
       state.fishingSeason,
       (v) => { state.fishingSeason = v; renderFishing(); }
-    )
+    ),
+    todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓")
   );
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((f) => `
-    <div ${cardAttrs(f.id)}>
+  grid.innerHTML = list.map((f) => {
+    const done = isChecked("fishing", f.id);
+    return `
+    <div ${cardAttrs(f.id, done ? "is-checked" : "")}>
+      ${checkBtnHtml("fishing", f.id, done, "已钓", "标记已钓")}
       ${itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON)}
       <h3>${esc(f.name)}</h3>
       <div><span class="badge brown">${esc(f.location)}</span> ${seasonBadges(f.season)}</div>
       <div class="meta">${label("时间")}${esc(f.time)} · ${label("天气")}${esc(f.weather)}</div>
       <div class="meta">难度 ${stars(f.difficulty)}</div>
       <div class="foot">售价 <span class="gold-text">${f.sell}</span><br><span class="muted">${esc(f.use)}</span></div>
-    </div>`).join("") || emptyState("没有符合条件的鱼");
+    </div>`;
+  }).join("") || emptyState("没有符合条件的鱼");
   body.appendChild(grid);
 }
 
@@ -742,7 +846,11 @@ function renderCooking() {
   const body = $("#body-cooking");
   body.innerHTML = "";
   const list = sortCooking(
-    COOKING.filter((c) => state.cooking === "全部" || (state.cooking === "有增益" ? (c.buffs || []).length > 0 : !(c.buffs || []).length)),
+    COOKING.filter((c) => {
+      const okBuff = state.cooking === "全部" || (state.cooking === "有增益" ? (c.buffs || []).length > 0 : !(c.buffs || []).length);
+      const okTodo = !state.cookingTodo || !isChecked("cooking", c.id);
+      return okBuff && okTodo;
+    }),
     state.cookSort
   );
   const total = updateModuleCount(SECTION.cooking);
@@ -755,6 +863,7 @@ function renderCooking() {
     state.cooking,
     (v) => { state.cooking = v; renderCooking(); }
   ));
+  toolbar.appendChild(todoFilterBar("cooking", state.cookingTodo, (v) => { state.cookingTodo = v; renderCooking(); }, "已烹"));
   toolbar.appendChild(controlRow(
     sortSelect(COOK_SORTS, state.cookSort, (v) => {
       state.cookSort = v;
@@ -767,15 +876,19 @@ function renderCooking() {
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((c) => `
-    <div ${cardAttrs(c.id)}>
+  grid.innerHTML = list.map((c) => {
+    const done = isChecked("cooking", c.id);
+    return `
+    <div ${cardAttrs(c.id, done ? "is-checked" : "")}>
+      ${checkBtnHtml("cooking", c.id, done, "已烹", "标记已烹")}
       ${itemIconHtml(c.id, c.name, GENERIC_ICON)}
       <h3>${esc(c.name)}</h3>
       <div class="meta">售价 <span class="gold-text">${c.sell}</span> · 回复体力 ${c.edibility}</div>
       ${buffChips(c.buffs)}
       <div class="meta">材料：${(c.ingredients || []).map((i) => esc(i.name) + (i.qty > 1 ? "×" + i.qty : "")).join("、")}</div>
       <div class="foot"><span class="muted">${c.source ? "菜谱：" + esc(c.source) : "菜谱获取方式见详情"}</span></div>
-    </div>`).join("") || emptyState("没有符合条件的料理");
+    </div>`;
+  }).join("") || emptyState("没有符合条件的料理");
   body.appendChild(grid);
 }
 
@@ -1286,7 +1399,11 @@ function renderCrafting() {
   const body = $("#body-crafting");
   body.innerHTML = "";
   const list = sortCrafting(
-    CRAFTING.filter((c) => state.crafting === "全部" || c.cat === state.crafting),
+    CRAFTING.filter((c) => {
+      const okCat = state.crafting === "全部" || c.cat === state.crafting;
+      const okTodo = !state.craftingTodo || !isChecked("crafting", c.id);
+      return okCat && okTodo;
+    }),
     state.craftSort
   );
   const total = updateModuleCount(SECTION.crafting);
@@ -1299,6 +1416,7 @@ function renderCrafting() {
     state.crafting,
     (v) => { state.crafting = v; renderCrafting(); }
   ));
+  toolbar.appendChild(todoFilterBar("crafting", state.craftingTodo, (v) => { state.craftingTodo = v; renderCrafting(); }, "已造"));
   toolbar.appendChild(controlRow(
     sortSelect(CRAFT_SORTS, state.craftSort, (v) => {
       state.craftSort = v;
@@ -1311,15 +1429,19 @@ function renderCrafting() {
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((c) => `
-    <div ${cardAttrs(c.id)}>
+  grid.innerHTML = list.map((c) => {
+    const done = isChecked("crafting", c.id);
+    return `
+    <div ${cardAttrs(c.id, done ? "is-checked" : "")}>
+      ${checkBtnHtml("crafting", c.id, done, "已造", "标记已造")}
       ${itemIconHtml(c.id, c.name, GENERIC_ICON)}
       <h3>${esc(c.name)}${craftOut(c)} <span class="badge brown">${esc(c.cat)}</span></h3>
       ${(c.ingredients || []).length
         ? `<div class="chip-list">${c.ingredients.map(craftMaterialChip).join("")}</div>`
         : `<div class="meta">无材料</div>`}
       <div class="foot">${c.sell ? `售价 <span class="gold-text">${c.sell}</span> · ` : ""}<span class="muted">配方：${esc(c.source || "—")}</span></div>
-    </div>`).join("") || emptyState("该分类暂无配方");
+    </div>`;
+  }).join("") || emptyState("该分类暂无配方");
   body.appendChild(grid);
 }
 
@@ -1395,9 +1517,71 @@ const MUSEUM_REWARDS = [
 ];
 
 /* ============================================================
- * 进度导出 / 导入（收集包 + 博物馆）
+ * 图鉴收集进度（钓鱼 / 料理 / 打造 / 成就）
+ * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
+ * ============================================================ */
+const CHECKLIST_KEY = "xlg.checklist.v1";
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements"];
+function readChecklist() {
+  try {
+    const raw = localStorage.getItem(CHECKLIST_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return {};
+    const out = {};
+    for (const cat of CHECKLIST_CATS) {
+      if (obj[cat] && typeof obj[cat] === "object" && !Array.isArray(obj[cat])) {
+        const sub = {};
+        for (const id of Object.keys(obj[cat])) if (obj[cat][id] === true) sub[id] = true;
+        if (Object.keys(sub).length) out[cat] = sub;
+      }
+    }
+    return out;
+  } catch (err) { return {}; }
+}
+function writeChecklist(obj) {
+  try { localStorage.setItem(CHECKLIST_KEY, JSON.stringify(obj)); } catch (err) { /* 忽略 */ }
+}
+function isChecked(cat, id) {
+  const all = readChecklist();
+  return !!(all[cat] && all[cat][id] === true);
+}
+function toggleChecked(cat, id) {
+  if (CHECKLIST_CATS.indexOf(cat) < 0 || !id) return false;
+  const all = readChecklist();
+  if (!all[cat]) all[cat] = {};
+  if (all[cat][id]) {
+    delete all[cat][id];
+    if (!Object.keys(all[cat]).length) delete all[cat];
+  } else {
+    all[cat][id] = true;
+  }
+  writeChecklist(all);
+  return true;
+}
+function checkedCount(cat) {
+  const all = readChecklist();
+  const sub = all[cat] || {};
+  const arr = (SECTION[cat] && SECTION[cat].data) || [];
+  let n = 0;
+  for (let i = 0; i < arr.length; i++) if (sub[arr[i].id] === true) n++;
+  return n;
+}
+function checkBtnHtml(cat, id, done, doneLabel, todoLabel) {
+  return `<button type="button" class="check-toggle${done ? " is-done" : ""}" data-check-cat="${esc(cat)}" data-check-id="${esc(id)}" aria-pressed="${done ? "true" : "false"}">${esc(done ? doneLabel : todoLabel)}</button>`;
+}
+function todoFilterBar(cat, active, onChange, verb) {
+  const done = checkedCount(cat);
+  const total = (SECTION[cat] && SECTION[cat].data) ? SECTION[cat].data.length : 0;
+  return chipBar([
+    { value: false, label: `${verb} ${done} / ${total}` },
+    { value: true, label: "只看未完成" },
+  ], active, onChange);
+}
+
+/* ============================================================
+ * 进度导出 / 导入（收集包 + 博物馆 + 图鉴收集）
  *
- * 为什么必须有：这两项勾选是本站最有黏性的功能，而进度只活在本机 localStorage 里——
+ * 为什么必须有：勾选是本站最有黏性的功能，而进度只活在本机 localStorage 里——
  * 换设备、清缓存、换浏览器就全没了。等于把用户留在站上的唯一资产锁在一个浏览器里。
  *
  * 三个刻意的取舍：
@@ -1406,7 +1590,7 @@ const MUSEUM_REWARDS = [
  *   2. 导入是**并集**合并，不做覆盖。覆盖会在用户没意识到的情况下删掉本机已有进度。
  *   3. 校验失败一律**返回说明、不抛异常、不写存储**（R2）。半截写入比拒绝导入糟糕得多。
  * ============================================================ */
-const PROGRESS_VERSION = 1;
+const PROGRESS_VERSION = 2;
 
 function progressSnapshot() {
   return {
@@ -1414,6 +1598,7 @@ function progressSnapshot() {
     exportedAt: new Date().toISOString(),
     bundle: readBundleProgress(),
     museum: readMuseum(),
+    checklist: readChecklist(),
   };
 }
 function progressToJson() {
@@ -1421,9 +1606,8 @@ function progressToJson() {
 }
 
 /* 校验并归一化外部数据。bundle 只收「包 id → 非负整数下标数组」，
- * museum 只收「名字 → true」；其余一律丢弃而不是报错——
- * 多出来的字段是别人版本的东西，没必要因此拒绝整份进度。
- * 复用 slotIndexList：它已经把字符串下标、"3.5"、负数、重复项一次性归一化干净。 */
+ * museum 只收「名字 → true」，checklist 只收允许的 4 类「id → true」；
+ * 其余一律丢弃而不是报错，且完全兼容 v1（不含 checklist）的旧进度文件。 */
 function normalizeImported(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, reason: "内容不是一个 JSON 对象" };
@@ -1437,8 +1621,9 @@ function normalizeImported(raw) {
   }
   const hasBundle = !!raw.bundle && typeof raw.bundle === "object" && !Array.isArray(raw.bundle);
   const hasMuseum = !!raw.museum && typeof raw.museum === "object" && !Array.isArray(raw.museum);
-  if (!hasBundle && !hasMuseum) {
-    return { ok: false, reason: "既没有 bundle 也没有 museum 字段" };
+  const hasChecklist = !!raw.checklist && typeof raw.checklist === "object" && !Array.isArray(raw.checklist);
+  if (!hasBundle && !hasMuseum && !hasChecklist) {
+    return { ok: false, reason: "既没有 bundle、museum，也没有 checklist 字段" };
   }
   const bundle = {};
   if (hasBundle) {
@@ -1451,14 +1636,24 @@ function normalizeImported(raw) {
   if (hasMuseum) {
     for (const k of Object.keys(raw.museum)) if (raw.museum[k] === true) museum[k] = true;
   }
-  return { ok: true, reason: "", bundle: bundle, museum: museum };
+  const checklist = {};
+  if (hasChecklist) {
+    for (const cat of CHECKLIST_CATS) {
+      const src = raw.checklist[cat];
+      if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+      const sub = {};
+      for (const id of Object.keys(src)) if (src[id] === true) sub[id] = true;
+      if (Object.keys(sub).length) checklist[cat] = sub;
+    }
+  }
+  return { ok: true, reason: "", bundle: bundle, museum: museum, checklist: checklist };
 }
 
 /* 并集合并并落盘。返回新增加了多少，便于给用户一句确切的回执。 */
-function mergeProgress(bundle, museum) {
+function mergeProgress(bundle, museum, checklist) {
   const cur = readBundleProgress();
   let addedSlots = 0;
-  for (const id of Object.keys(bundle)) {
+  for (const id of Object.keys(bundle || {})) {
     const merged = slotIndexList(cur[id]);
     for (const i of bundle[id]) if (merged.indexOf(i) < 0) { merged.push(i); addedSlots++; }
     merged.sort((a, b) => a - b);
@@ -1468,11 +1663,25 @@ function mergeProgress(bundle, museum) {
 
   const m = readMuseum();
   let addedDonations = 0;
-  for (const name of Object.keys(museum)) {
+  for (const name of Object.keys(museum || {})) {
     if (m[name] !== true) { m[name] = true; addedDonations++; }
   }
   writeMuseum(m);
-  return { addedSlots: addedSlots, addedDonations: addedDonations };
+
+  const ck = readChecklist();
+  let addedChecks = 0;
+  for (const cat of Object.keys(checklist || {})) {
+    if (CHECKLIST_CATS.indexOf(cat) < 0) continue;
+    if (!ck[cat]) ck[cat] = {};
+    for (const id of Object.keys(checklist[cat])) {
+      if (checklist[cat][id] === true && ck[cat][id] !== true) {
+        ck[cat][id] = true;
+        addedChecks++;
+      }
+    }
+  }
+  writeChecklist(ck);
+  return { addedSlots: addedSlots, addedDonations: addedDonations, addedChecks: addedChecks };
 }
 
 /* 从文本导入。**任何**输入都只返回 {ok, reason}，不抛异常、失败时不碰存储。 */
@@ -1488,7 +1697,7 @@ function applyProgressText(text) {
   }
   const norm = normalizeImported(raw);
   if (!norm.ok) return norm;
-  const added = mergeProgress(norm.bundle, norm.museum);
+  const added = mergeProgress(norm.bundle, norm.museum, norm.checklist);
   return { ok: true, reason: "", added: added };
 }
 
@@ -1608,7 +1817,7 @@ function progressActions(onDone) {
       return;
     }
     ta.value = "";
-    say("导入完成：新增 " + res.added.addedSlots + " 个收集包格、" + res.added.addedDonations + " 件捐赠");
+    say("导入完成：新增 " + res.added.addedSlots + " 个收集包格、" + res.added.addedDonations + " 件捐赠、" + res.added.addedChecks + " 项图鉴进度");
     if (typeof onDone === "function") onDone();
   }
 
@@ -1790,17 +1999,28 @@ function renderLocations() {
 function renderAchievements() {
   const body = $("#body-achievements");
   body.innerHTML = "";
+  const list = ACHIEVEMENTS.filter((a) => !state.achievementsTodo || !isChecked("achievements", a.id));
   const total = updateModuleCount(SECTION.achievements);
-  setShown("achievements", ACHIEVEMENTS.length, total);
+  setShown("achievements", list.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(todoFilterBar("achievements", state.achievementsTodo, (v) => { state.achievementsTodo = v; renderAchievements(); }, "已解锁"));
+  body.appendChild(toolbar);
+
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = ACHIEVEMENTS.map((a) => `
-      <div ${cardAttrs(a.id)}>
+  grid.innerHTML = list.map((a) => {
+    const done = isChecked("achievements", a.id);
+    return `
+      <div ${cardAttrs(a.id, done ? "is-checked" : "")}>
+        ${checkBtnHtml("achievements", a.id, done, "已解锁", "标记已解锁")}
         ${itemIconHtml(a.id, a.name, "🏆", "icon-md")}
         <h3>${esc(a.name)}${a.hidden ? ' <span class="badge gold">隐藏</span>' : ""}</h3>
         <p class="desc">${esc(a.desc)}</p>
         <div class="foot"><span class="muted">${a.unlock ? "解锁 " + esc(a.unlock) : "无解锁奖励"}</span></div>
-      </div>`).join("") || emptyState("暂无成就数据");
+      </div>`;
+  }).join("") || emptyState("暂无未解锁成就");
   body.appendChild(grid);
 }
 
@@ -1867,9 +2087,9 @@ const REGISTRY = [
       seededBySection(c.name),
   },
   {
-    id: "fishing", stateKey: ["fishingLoc", "fishingSeason"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
+    id: "fishing", stateKey: ["fishingLoc", "fishingSeason", "fishingTodo"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
     sub: "鱼类出现的水域、季节与时间", data: "FISH", render: renderFishing,
-    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; },
+    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; },
     indexExtra: (f) => [f.use, f.location],
     detail: (f) => detailHead(
       itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON),
@@ -2098,9 +2318,9 @@ const REGISTRY = [
         ((a.machines || []).some((m) => CRAFTING.some((c) => c.name === m)) ? `<p class="muted">带下划线的机器可点击查看打造配方。</p>` : "")),
   },
   {
-    id: "crafting", stateKey: ["crafting", "craftSort"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
+    id: "crafting", stateKey: ["crafting", "craftSort", "craftingTodo"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
     sub: "制造配方的所需材料与获取方式", data: "CRAFTING", render: renderCrafting,
-    resetFilter: (s) => { s.crafting = "全部"; s.craftSort = "default"; },
+    resetFilter: (s) => { s.crafting = "全部"; s.craftSort = "default"; s.craftingTodo = false; },
     indexExtra: (c) => [c.cat, c.source].concat((c.ingredients || []).map((i) => i.name)),
     detail: (c) => {
       const mats = (c.ingredients || []);
@@ -2122,9 +2342,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "cooking", stateKey: ["cooking", "cookSort"], spriteFor: "", sprite: "cookout-kit", icon: "🍳", label: "料理",
+    id: "cooking", stateKey: ["cooking", "cookSort", "cookingTodo"], spriteFor: "", sprite: "cookout-kit", icon: "🍳", label: "料理",
     sub: "菜肴的原料、回复体力和食用增益", data: "COOKING", render: renderCooking,
-    resetFilter: (s) => { s.cooking = "全部"; s.cookSort = "default"; },
+    resetFilter: (s) => { s.cooking = "全部"; s.cookSort = "default"; s.cookingTodo = false; },
     indexExtra: (c) => [c.source].concat(c.buffs || []).concat((c.ingredients || []).map((i) => i.name)),
     detail: (c) => {
       const ing = (c.ingredients || []).map(ingredientChip).join(" ");
@@ -2401,8 +2621,9 @@ const REGISTRY = [
         : ""),
   },
   {
-    id: "achievements", stateKey: [], spriteFor: "", sprite: "perfection", icon: "🏆", label: "成就",
+    id: "achievements", stateKey: ["achievementsTodo"], spriteFor: "", sprite: "perfection", icon: "🏆", label: "成就",
     sub: "成就的解锁条件、奖励物品，以及错过之后怎么补", data: "ACHIEVEMENTS", render: renderAchievements,
+    resetFilter: (s) => { s.achievementsTodo = false; },
     /* 解锁条件与「补法」都进搜索索引：玩家常按「赚取」「结婚」这类**条件**找成就 */
     indexExtra: (a) => [a.desc, a.unlock, a.missed],
     detail: (a) => detailHead(itemIconHtml(a.id, a.name, "🏆", "icon-md"), a.name,
@@ -2794,7 +3015,10 @@ function resetModuleFilter(moduleId) {
  * 让「按用途找东西」这类攻略站最常见的查法可用。 */
 function indexTerms(item) {
   if (!item) return [];
-  return [item.name, item.use, item.note, item.desc, item.objective, item.location, item.type]
+  const idStr = item.id ? String(item.id) : "";
+  const idWords = idStr ? idStr.replace(/-/g, " ") : "";
+  return [item.name, idStr, idWords, item.use, item.note, item.desc, item.objective, item.location, item.type]
+    .concat(Array.isArray(item.aka) ? item.aka : [])
     .concat(Array.isArray(item.season) ? item.season : [])
     .concat(item.drops || [])
     .concat(item.loves || [])
@@ -2804,15 +3028,36 @@ function buildIndex() {
   const out = [];
   REGISTRY.forEach((sec) => {
     sec.data.forEach((item) => {
+      const idLower = String(item.id || "").toLowerCase();
+      const nameLower = String(item.name || "").toLowerCase();
       out.push({
         module: sec.id,
         id: item.id,
         name: item.name,
-        kw: indexTerms(item).concat(sec.indexExtra(item) || []).filter(Boolean).join(" "),
+        nameLower: nameLower,
+        idLower: idLower,
+        idSpace: idLower.replace(/-/g, " "),
+        kw: indexTerms(item).concat(sec.indexExtra(item) || []).filter(Boolean).join(" ").toLowerCase(),
       });
     });
   });
   return out;
+}
+function searchIndexEntries(index, kw) {
+  const q = String(kw || "").trim().toLowerCase();
+  if (!q) return [];
+  const scored = [];
+  for (let i = 0; i < index.length; i++) {
+    const e = index[i];
+    if (!e.kw.includes(q)) continue;
+    let score = 1;
+    if (e.nameLower === q || e.idLower === q || e.idSpace === q) score = 4;
+    else if (e.nameLower.startsWith(q) || e.idLower.startsWith(q) || e.idSpace.startsWith(q)) score = 3;
+    else if (e.nameLower.includes(q) || e.idLower.includes(q) || e.idSpace.includes(q)) score = 2;
+    scored.push({ entry: e, score: score, order: i });
+  }
+  scored.sort((a, b) => (b.score - a.score) || (a.order - b.order));
+  return scored.map((x) => x.entry);
 }
 const MODULE_LABEL = Object.fromEntries(REGISTRY.map((s) => [s.id, s.label]));
 
@@ -2822,41 +3067,68 @@ function initGlobalSearch() {
   const drop = $("#searchDrop");
   if (!input || !drop) return;
 
+  let curHits = [];
+  let activeIdx = 0;
+
   function searchHits(kw) {
-    const q = String(kw || "").trim().toLowerCase();
-    if (!q) return [];
-    return index.filter((e) => e.kw.toLowerCase().includes(q));
+    return searchIndexEntries(index, kw);
   }
 
   function renderDrop(kw) {
     const q = String(kw || "").trim().toLowerCase();
-    if (!q) { drop.hidden = true; drop.innerHTML = ""; return; }
-    const hits = searchHits(kw).slice(0, 8);
-    if (!hits.length) {
+    if (!q) { curHits = []; activeIdx = 0; drop.hidden = true; drop.innerHTML = ""; return; }
+    curHits = searchHits(kw).slice(0, 8);
+    if (activeIdx >= curHits.length) activeIdx = 0;
+    if (!curHits.length) {
       drop.innerHTML = `<div class="search-empty">没有匹配「${esc(q)}」的结果</div>`;
     } else {
-      drop.innerHTML = hits.map((h) => `
-        <div class="search-item" data-module="${h.module}" data-id="${esc(h.id)}">
+      drop.innerHTML = curHits.map((h, i) => `
+        <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-idx="${i}">
           <span class="mod-tag">${esc(MODULE_LABEL[h.module])}</span>
           <span class="name">${esc(h.name)}</span>
+          <span class="search-id">${esc(h.id)}</span>
         </div>`).join("");
     }
     drop.hidden = false;
   }
 
-  input.addEventListener("input", () => renderDrop(input.value));
+  function pickHit(hit) {
+    if (!hit) return;
+    gotoItem(hit.module, hit.id);
+    curHits = [];
+    activeIdx = 0;
+    drop.hidden = true;
+    input.value = "";
+    input.blur();
+  }
+
+  input.addEventListener("input", () => { activeIdx = 0; renderDrop(input.value); });
   input.addEventListener("focus", () => renderDrop(input.value));
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { drop.hidden = true; input.blur(); return; }
-    /* 回车直达第一条结果：搜索后不必再用鼠标去点下拉项 */
+    if (e.key === "ArrowDown") {
+      if (!curHits.length) curHits = searchHits(input.value).slice(0, 8);
+      if (!curHits.length) return;
+      if (e.preventDefault) e.preventDefault();
+      activeIdx = (activeIdx + 1) % curHits.length;
+      renderDrop(input.value);
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      if (!curHits.length) curHits = searchHits(input.value).slice(0, 8);
+      if (!curHits.length) return;
+      if (e.preventDefault) e.preventDefault();
+      activeIdx = (activeIdx - 1 + curHits.length) % curHits.length;
+      renderDrop(input.value);
+      return;
+    }
+    /* 回车直达当前高亮结果（默认第一条）：搜索后不必再用鼠标去点下拉项 */
     if (e.key === "Enter") {
-      const hit = searchHits(input.value)[0];
+      const hits = curHits.length ? curHits : searchHits(input.value);
+      const hit = hits[activeIdx] || hits[0];
       if (!hit) return;
       if (e.preventDefault) e.preventDefault();
-      gotoItem(hit.module, hit.id);
-      drop.hidden = true;
-      input.value = "";
-      input.blur();
+      pickHit(hit);
     }
   });
 
@@ -2864,14 +3136,26 @@ function initGlobalSearch() {
     const item = e.target.closest(".search-item");
     if (!item) return;
     e.preventDefault();
-    gotoItem(item.dataset.module, item.dataset.id);
-    drop.hidden = true;
-    input.value = "";
-    input.blur();
+    pickHit({ module: item.dataset.module, id: item.dataset.id });
   });
 
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".topbar-search")) drop.hidden = true;
+  });
+
+  /* 全局快捷键：按 / 或 Ctrl+K / Cmd+K 快速聚焦搜索框 */
+  document.addEventListener("keydown", (e) => {
+    const isSlash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
+    const isCmdK = (e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey);
+    if (!isSlash && !isCmdK) return;
+    const ae = document.activeElement;
+    const tag = ae && ae.tagName ? String(ae.tagName).toUpperCase() : "";
+    if (isSlash && (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT")) return;
+    const modal = $("#modal");
+    if (isSlash && modal && !modal.hidden) return;
+    if (e.preventDefault) e.preventDefault();
+    if (typeof input.focus === "function") input.focus();
+    if (typeof input.select === "function") input.select();
   });
 }
 
@@ -2931,6 +3215,228 @@ function kvGrid(pairs) {
 
 
 let lastFocused = null;
+function openPanelModal(html) {
+  const content = $("#modalContent");
+  const modal = $("#modal");
+  if (!content || !modal) return null;
+  content.innerHTML = html;
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  if (document.activeElement) lastFocused = document.activeElement;
+  const btn = $("#modalClose");
+  if (btn && typeof btn.focus === "function") btn.focus();
+  return content;
+}
+
+/* ============================================================
+ * 全站进度总览面板（6 大收集系统一屏查看 + 一键导入/导出）
+ * ============================================================ */
+function progressOverviewData() {
+  const doneBundles = doneBundleCount();
+  const donated = museumDonatedCount();
+  const nextReward = MUSEUM_REWARDS.find((r) => donated < r.need) || null;
+  return {
+    rows: [
+      { id: "bundles",      label: "社区中心收集包", done: doneBundles,                  total: BUNDLES.length,      unit: "包" },
+      { id: "artifacts",    label: "博物馆捐赠",     done: donated,                      total: MUSEUM_NAMES.length, unit: "件", note: nextReward ? `再捐 ${nextReward.need - donated} 件：${nextReward.reward}` : "已达成全部博物馆里程碑" },
+      { id: "fishing",      label: "钓鱼图鉴",       done: checkedCount("fishing"),      total: FISH.length,         unit: "种" },
+      { id: "cooking",      label: "料理图鉴",       done: checkedCount("cooking"),      total: COOKING.length,      unit: "道" },
+      { id: "crafting",     label: "打造图鉴",       done: checkedCount("crafting"),     total: CRAFTING.length,     unit: "项" },
+      { id: "achievements", label: "成就进度",       done: checkedCount("achievements"), total: ACHIEVEMENTS.length, unit: "项" },
+    ],
+  };
+}
+function buildProgressDashboardHtml() {
+  const ov = progressOverviewData();
+  const rowsHtml = ov.rows.map((r) => {
+    const pct = r.total > 0 ? Math.round((r.done / r.total) * 100) : 0;
+    return `
+      <div class="dash-prog-row">
+        <div class="dash-prog-top">
+          <span class="dash-prog-name">${esc(r.label)}</span>
+          <span class="dash-prog-num">${r.done} / ${r.total} ${esc(r.unit)}（${pct}%）</span>
+          <button type="button" class="dash-jump-btn" data-dash-jump="${esc(r.id)}">前往查看</button>
+        </div>
+        <div class="dash-bar"><div class="dash-bar-fill" style="width:${pct}%"></div></div>
+        ${r.note ? `<div class="dash-prog-note">${esc(r.note)}</div>` : ""}
+      </div>`;
+  }).join("");
+  return detailHead(
+    itemIconHtml("perfection", "我的进度", GENERIC_ICON),
+    "我的全站进度",
+    "社区中心、博物馆与 4 类图鉴进度自动存于本机，支持 JSON 跨设备备份"
+  ) +
+  detailSection("收集与完美度总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
+  detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);
+}
+function openProgressDashboard() {
+  const content = openPanelModal(buildProgressDashboardHtml());
+  if (!content) return;
+  const ioHost = content.querySelector("#dashProgressIo");
+  if (ioHost) {
+    const acts = progressActions(() => {
+      renderBundles();
+      renderArtifacts();
+      renderFishing();
+      renderCooking();
+      renderCrafting();
+      renderAchievements();
+      openProgressDashboard();
+    });
+    ioHost.appendChild(acts.buttons);
+    ioHost.appendChild(acts.panel);
+  }
+}
+
+/* ============================================================
+ * 本季行动清单仪表盘（聚合收集包 / 钓鱼 / 生日 / 节日 / 作物收益）
+ * ============================================================ */
+function npcBirthDayNum(b) {
+  const m = String(b || "").match(/\d+/);
+  return m ? Number(m[0]) : 99;
+}
+function fishMatchesWeather(fish, weather) {
+  if (weather === "全部") return true;
+  const w = String(fish.weather || "");
+  if (weather === "雨天") return w.includes("雨") || w.includes("不限") || w.includes("任意");
+  if (weather === "晴天") return w.includes("晴") || w.includes("不限") || w.includes("任意");
+  return true;
+}
+function seasonDashboardData(season, weather) {
+  const s = SEASONS.indexOf(season) >= 0 ? season : "春";
+  const w = weather || "全部";
+  const bProg = readBundleProgress();
+
+  /* 1. 本季未捐的收集包物品（仅列出与该季节相关的未完成槽位） */
+  const bundleTodos = [];
+  const seenKey = new Set();
+  for (let i = 0; i < BUNDLES.length; i++) {
+    const b = BUNDLES[i];
+    if (isBundleDone(b)) continue;
+    const checked = new Set(slotIndexList(bProg[b.id]));
+    const items = b.items || [];
+    for (let j = 0; j < items.length; j++) {
+      if (checked.has(j)) continue;
+      const nm = items[j].name;
+      const hit = NAME_INDEX.get(nm);
+      if (!hit) continue;
+      const sec = SECTION[hit.module];
+      const obj = sec && sec.data ? sec.data.find((x) => x.id === hit.id) : null;
+      if (!obj || !Array.isArray(obj.season) || !obj.season.includes(s)) continue;
+      const isSeasonalOnly = obj.season.length < 4;
+      if (!isSeasonalOnly) continue;
+      const key = b.id + "::" + nm;
+      if (seenKey.has(key)) continue;
+      seenKey.add(key);
+      bundleTodos.push({ name: nm, bundleId: b.id, bundleName: b.name, room: b.room, module: hit.module, id: hit.id });
+    }
+  }
+
+  /* 2. 当季可钓之鱼（雨天时把「仅雨天」排在前面） */
+  const fish = FISH.filter((f) => Array.isArray(f.season) && f.season.includes(s) && fishMatchesWeather(f, w))
+    .slice()
+    .sort((a, b) => {
+      if (w === "雨天") {
+        const ar = String(a.weather || "").includes("雨") && !String(a.weather || "").includes("不限") ? 1 : 0;
+        const br = String(b.weather || "").includes("雨") && !String(b.weather || "").includes("不限") ? 1 : 0;
+        if (br !== ar) return br - ar;
+      }
+      return (isChecked("fishing", a.id) ? 1 : 0) - (isChecked("fishing", b.id) ? 1 : 0);
+    });
+
+  /* 3. 当季 NPC 生日（按日期升序） */
+  const birthdays = NPCS.filter((n) => String(n.birthday || "").startsWith(s))
+    .slice()
+    .sort((a, b) => npcBirthDayNum(a.birthday) - npcBirthDayNum(b.birthday));
+
+  /* 4. 当季节日（按日期升序） */
+  const festivals = FESTIVALS.filter((f) => f.season === s)
+    .slice()
+    .sort((a, b) => (a.day || 0) - (b.day || 0));
+
+  /* 5. 当季高收益作物 Top 5（复用当前作物计算器口径） */
+  const opts = currentCropOpts();
+  const topCrops = CROPS.filter((c) => Array.isArray(c.season) && c.season.includes(s))
+    .map((c) => ({ crop: c, calc: cropCalc(c, opts) }))
+    .sort((a, b) => b.calc.profit - a.calc.profit)
+    .slice(0, 5);
+
+  return { season: s, weather: w, bundleTodos: bundleTodos, fish: fish, birthdays: birthdays, festivals: festivals, topCrops: topCrops };
+}
+function buildSeasonDashboardHtml(season, weather) {
+  const d = seasonDashboardData(season, weather);
+  const seasonBtns = SEASONS.map((s) =>
+    `<button type="button" class="filter-chip${s === d.season ? " is-active" : ""}" data-dash-season="${s}">${s}季</button>`
+  ).join("");
+  const weatherBtns = ["全部", "晴天", "雨天"].map((w) =>
+    `<button type="button" class="filter-chip${w === d.weather ? " is-active" : ""}" data-dash-weather="${w}">${w === "全部" ? "全部天气" : w}</button>`
+  ).join("");
+
+  const bundleHtml = d.bundleTodos.length
+    ? `<div class="dash-list">${d.bundleTodos.map((it) => `
+        <div class="dash-item">
+          ${linkChip(it.name)}
+          <span class="dash-sub">属于 <span class="chip chip-link" data-goto-module="bundles" data-goto-id="${esc(it.bundleId)}" role="button" tabindex="0">${esc(it.bundleName)}</span>（${esc(it.room)}）</span>
+        </div>`).join("")}</div>`
+    : `<p class="muted">${d.season}季限定收集包物品已全部完成。</p>`;
+
+  const fishHtml = d.fish.length
+    ? `<div class="dash-list">${d.fish.slice(0, 14).map((f) => {
+        const done = isChecked("fishing", f.id);
+        const rainOnly = String(f.weather || "").includes("雨") && !String(f.weather || "").includes("不限");
+        return `
+        <div class="dash-item${done ? " is-done" : ""}">
+          <span class="chip chip-link" data-goto-module="fishing" data-goto-id="${esc(f.id)}" role="button" tabindex="0">${esc(f.name)}</span>
+          ${rainOnly ? '<span class="badge blue">仅雨天</span>' : ""}
+          ${done ? '<span class="badge green">已钓</span>' : ""}
+          <span class="dash-sub">${esc(f.location)} · ${esc(f.time)} · ${esc(f.weather)}</span>
+        </div>`;
+      }).join("")}${d.fish.length > 14 ? `<p class="muted">共 ${d.fish.length} 种，已展示前 14 种（未钓优先），可前往钓鱼模块看完整列表。</p>` : ""}</div>`
+    : `<p class="muted">该条件下暂无可钓鱼类。</p>`;
+
+  const bdayHtml = d.birthdays.length
+    ? `<div class="dash-list">${d.birthdays.map((n) => `
+        <div class="dash-item">
+          <span class="dash-date">${esc(n.birthday)}</span>
+          <span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(n.id)}" role="button" tabindex="0">${esc(n.name)}</span>
+          <span class="dash-sub">最爱：${(n.loves || []).slice(0, 3).map(linkChip).join(" ")}</span>
+        </div>`).join("")}</div>`
+    : `<p class="muted">本季暂无村民生日。</p>`;
+
+  const festHtml = d.festivals.length
+    ? `<div class="dash-list">${d.festivals.map((f) => `
+        <div class="dash-item">
+          <span class="dash-date">${esc(f.season)} ${f.day}</span>
+          <span class="chip chip-link" data-goto-module="festivals" data-goto-id="${esc(f.id)}" role="button" tabindex="0">${esc(f.name)}</span>
+          <span class="dash-sub">${esc(f.location)} · ${esc(f.time)}</span>
+        </div>`).join("")}</div>`
+    : `<p class="muted">本季暂无节日。</p>`;
+
+  const cropHtml = d.topCrops.length
+    ? `<div class="dash-list">${d.topCrops.map((x) => `
+        <div class="dash-item">
+          <span class="chip chip-link" data-goto-module="crops" data-goto-id="${esc(x.crop.id)}" role="button" tabindex="0">${esc(x.crop.name)}</span>
+          <span class="dash-sub"><b class="gold-text">${fmt1(x.calc.profit)}</b> 金/天 · 成熟 ${x.calc.growth} 天${x.crop.regrow > 0 ? "（可复收）" : ""}</span>
+        </div>`).join("")}</div>`
+    : `<p class="muted">本季暂无作物。</p>`;
+
+  const seasonSprite = { 春: "parsnip", 夏: "melon", 秋: "pumpkin", 冬: "powder-melon" }[d.season] || "parsnip";
+  return detailHead(
+    itemIconHtml(seasonSprite, `${d.season}季行动清单`, GENERIC_ICON),
+    `${d.season}季行动清单`,
+    "联动本机收集包与钓鱼进度，点击任意条目可直接跳至详情"
+  ) +
+  `<div class="dash-controls"><div class="filter-row">${seasonBtns}</div><div class="filter-row">${weatherBtns}</div></div>` +
+  detailSection(`本季限定待捐收集包（${d.bundleTodos.length}）`, bundleHtml) +
+  detailSection(`当季可钓之鱼（${d.fish.length}）`, fishHtml) +
+  detailSection(`当季高收益作物 Top ${d.topCrops.length}`, cropHtml) +
+  detailSection(`当季 NPC 生日（${d.birthdays.length}）`, bdayHtml) +
+  detailSection(`当季节日（${d.festivals.length}）`, festHtml);
+}
+function openSeasonDashboard() {
+  openPanelModal(buildSeasonDashboardHtml(state.dashSeason, state.dashWeather));
+}
+
 function openDetail(moduleId, id) {
   const renderer = DETAIL_RENDERERS[moduleId];
   if (!renderer) return;
@@ -3002,6 +3508,14 @@ document.addEventListener("DOMContentLoaded", () => {
     setRouteHash(sec.dataset.module, card.dataset.id, "push");
   }
   page.addEventListener("click", (e) => {
+    /* 图鉴进度勾选按钮优先于卡片点击，避免勾选时顺手弹出详情 */
+    const chk = e.target.closest("[data-check-cat]");
+    if (chk) {
+      if (e.stopPropagation) e.stopPropagation();
+      const cat = chk.dataset.checkCat;
+      if (toggleChecked(cat, chk.dataset.checkId) && SECTION[cat]) SECTION[cat].render();
+      return;
+    }
     /* 收集包的捐赠勾选框优先于卡片点击处理，否则勾选会顺手弹出详情 */
     const box = e.target.closest("[data-bundle]");
     if (box) {
@@ -3030,9 +3544,38 @@ document.addEventListener("DOMContentLoaded", () => {
     openCard(card);
   });
 
-  /* 弹窗内：收集包勾选 + 交叉跳转（如怪物掉落物 → 对应条目） */
+  /* 顶部工具按钮：本季行动清单 + 全站进度总览 */
+  const seasonBtn = $("#openSeasonDash");
+  if (seasonBtn) seasonBtn.addEventListener("click", openSeasonDashboard);
+  const progBtn = $("#openProgressDash");
+  if (progBtn) progBtn.addEventListener("click", openProgressDashboard);
+
+  /* 弹窗内：仪表盘切换 + 收集包勾选 + 交叉跳转（如怪物掉落物 → 对应条目） */
   const content = $("#modalContent");
   content.addEventListener("click", (e) => {
+    const ds = e.target.closest("[data-dash-season]");
+    if (ds) {
+      state.dashSeason = ds.dataset.dashSeason;
+      openSeasonDashboard();
+      return;
+    }
+    const dw = e.target.closest("[data-dash-weather]");
+    if (dw) {
+      state.dashWeather = dw.dataset.dashWeather;
+      openSeasonDashboard();
+      return;
+    }
+    const dj = e.target.closest("[data-dash-jump]");
+    if (dj) {
+      const mod = dj.dataset.dashJump;
+      closeModal();
+      if (SECTION[mod]) {
+        switchModule(mod);
+        writeSetting(LAST_MODULE_KEY, mod);
+        setRouteHash(mod, null, "push");
+      }
+      return;
+    }
     /* 弹窗里的勾选改的是同一份进度，因此要连带刷新背后的模块卡片 */
     const box = e.target.closest("[data-bundle-detail]");
     if (box) {
