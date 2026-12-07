@@ -1388,6 +1388,124 @@ body::before {
   padding: 4px 2px;
 }
 
+/* ===== 4 档品质售价速查（普通 / 银 / 金 / 铱星） ===== */
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.q-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.q-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.q-normal  { background: #efe4cc; color: var(--wood); }
+.q-silver  { background: #e3e8ee; color: #4e5d6c; }
+.q-gold    { background: #fbe9b8; color: #8c6208; }
+.q-iridium { background: #ebd9f7; color: #6a329f; }
+@media (max-width: 520px) {
+  .quality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ===== 夜间主题（暖暗木色，护眼不刺眼） ===== */
+html[data-theme="dark"] {
+  --bg: #1c1713;
+  --panel: #27201a;
+  --card: #302720;
+  --text: #f0e4d0;
+  --muted: #b7a48c;
+  --wood: #dfb98a;
+  --wood-deep: #f5e2c4;
+  --border: #4a3b2e;
+  --border-strong: #685340;
+  --accent: #7ec252;
+  --accent-soft: #96cf6e;
+  --gold: #f0b940;
+}
+html[data-theme="dark"] body::before {
+  background-image:
+    linear-gradient(rgba(28, 23, 19, 0.86), rgba(28, 23, 19, 0.86)),
+    url("../img/bg/background.jpg");
+}
+html[data-theme="dark"] .site-head {
+  background: linear-gradient(180deg, #2b221b, #211a14);
+}
+html[data-theme="dark"] .topbar-btn:hover,
+html[data-theme="dark"] .search-item:hover,
+html[data-theme="dark"] .search-item.is-active {
+  background: #3d3127;
+}
+html[data-theme="dark"] .search-item .mod-tag,
+html[data-theme="dark"] .dash-date {
+  background: #3d3127;
+  color: var(--wood);
+}
+html[data-theme="dark"] .chip {
+  background: linear-gradient(180deg, #3c3127, #31271f);
+  border-color: #5c4938;
+  color: #e6d4ba;
+}
+html[data-theme="dark"] .chip-link {
+  background: linear-gradient(180deg, #293c21, #22321b);
+  border-color: #588a3c;
+  color: #b7e892;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .chip-machine.chip-link {
+  background: linear-gradient(180deg, #243342, #1d2a36);
+  border-color: #4f708f;
+  color: #b4d4f0;
+}
+html[data-theme="dark"] .card.is-checked {
+  background: linear-gradient(180deg, #283622 0%, var(--card) 55%);
+}
+html[data-theme="dark"] .dash-bar {
+  background: #44362a;
+}
+html[data-theme="dark"] .q-normal  { background: #43372b; color: #dfd0b8; }
+html[data-theme="dark"] .q-silver  { background: #363e47; color: #cfd8e3; }
+html[data-theme="dark"] .q-gold    { background: #4c3d1e; color: #f6ce67; }
+html[data-theme="dark"] .q-iridium { background: #3e294e; color: #d8aef8; }
+
+/* ===== 打印样式（收集包 / 博物馆清单清晰打印） ===== */
+@media print {
+  body::before,
+  .site-head,
+  .nav,
+  .toolbar,
+  .footer,
+  .check-toggle,
+  .detail-check-bar,
+  .progress-actions,
+  .bundle-actions {
+    display: none !important;
+  }
+  html, body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .layout { display: block !important; }
+  .page { max-width: none !important; padding: 0 !important; }
+  .card, .bundle-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #999 !important;
+    background: #fff !important;
+  }
+}
+
 /* ===== 静态条目页（预渲染试点，scripts/gen-static-pages.js 生成） =====
  * 这些页面的正文直接复用详情弹窗的片段，所以 .modal-head / .modal-section / .detail-kv
  * 全部沿用；这里只补"页面外壳"这一层（顶栏、面包屑、列表）。

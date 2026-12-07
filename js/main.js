@@ -109,6 +109,118 @@ function cropUnitSell(c, prof, proc) {
   const mult = prof === "artisan" ? 1.4 : 1;
   return { sell: Math.floor(base * mult), processed: true };
 }
+/* ============================================================
+ * 全局技能职业配置（持久化至 localStorage，全站 6 大模块联动算价）
+ * + 4 档品质价格速查（普通 / 银 1.25× / 金 1.5× / 铱 2×）
+ * ============================================================ */
+const PROFS_KEY = "xlg.professions.v1";
+const THEME_KEY = "xlg.theme.v1";
+const PRODUCT_NO_RANCHER_IDS = new Set(["slime", "slime-ball", "roe"]);
+const CASK_ARTISAN_IDS = new Set(["wine", "cheese", "goat-cheese", "beer", "pale-ale", "mead"]);
+
+function readProfs() {
+  try {
+    const raw = localStorage.getItem(PROFS_KEY);
+    const o = raw ? JSON.parse(raw) : null;
+    if (!o || typeof o !== "object") return {};
+    return {
+      tiller: !!o.tiller,
+      rancher: !!o.rancher,
+      artisan: !!o.artisan,
+      fishProf: (o.fishProf === "fisher" || o.fishProf === "angler") ? o.fishProf : "none",
+      blacksmith: !!o.blacksmith,
+      gemologist: !!o.gemologist,
+      tapper: !!o.tapper,
+    };
+  } catch (err) { return {}; }
+}
+function saveProfsFromState() {
+  const obj = {
+    tiller: state.cropProf === "tiller",
+    rancher: !!state.profRancher,
+    artisan: !!state.artisanProf || state.cropProf === "artisan",
+    fishProf: state.artisanFishProf || "none",
+    blacksmith: !!state.profBlacksmith,
+    gemologist: !!state.profGemologist,
+    tapper: !!state.artisanTapper,
+  };
+  try { localStorage.setItem(PROFS_KEY, JSON.stringify(obj)); } catch (err) { /* 忽略 */ }
+}
+function restoreProfs() {
+  const p = readProfs();
+  if (p.artisan) state.cropProf = "artisan";
+  else if (p.tiller) state.cropProf = "tiller";
+  state.artisanProf = !!p.artisan;
+  state.artisanTapper = !!p.tapper;
+  state.artisanFishProf = p.fishProf || "none";
+  state.profRancher = !!p.rancher;
+  state.profBlacksmith = !!p.blacksmith;
+  state.profGemologist = !!p.gemologist;
+}
+function fishSellCalc(f, fishProf) {
+  const fp = fishProf !== undefined ? fishProf : (state.artisanFishProf || "none");
+  if (fp === "angler") return { sell: Math.floor(f.sell * 1.5), mult: 1.5, badge: "垂钓者 +50%" };
+  if (fp === "fisher") return { sell: Math.floor(f.sell * 1.25), mult: 1.25, badge: "渔夫 +25%" };
+  return { sell: f.sell, mult: 1, badge: "" };
+}
+function mineralSellCalc(m, opts) {
+  const o = opts || { blacksmith: state.profBlacksmith, gemologist: state.profGemologist };
+  if (m.sell > 0 && m.type === "矿锭" && o.blacksmith) {
+    return { sell: Math.floor(m.sell * 1.5), mult: 1.5, badge: "铁匠 +50%" };
+  }
+  if (m.sell > 0 && (m.type === "宝石" || m.type === "矿物") && o.gemologist) {
+    return { sell: Math.floor(m.sell * 1.3), mult: 1.3, badge: "宝石学家 +30%" };
+  }
+  return { sell: m.sell, mult: 1, badge: "" };
+}
+function productSellCalc(p, rancher) {
+  const r = rancher !== undefined ? rancher : !!state.profRancher;
+  if (p.sell != null && r && !PRODUCT_NO_RANCHER_IDS.has(p.id)) {
+    return { sell: Math.floor(p.sell * 1.2), mult: 1.2, badge: "畜牧人 +20%" };
+  }
+  return { sell: p.sell, mult: 1, badge: "" };
+}
+function qualityPrices(baseSell, mult) {
+  const m = mult || 1;
+  return {
+    normal: Math.floor(baseSell * m),
+    silver: Math.floor(Math.floor(baseSell * 1.25) * m),
+    gold: Math.floor(Math.floor(baseSell * 1.5) * m),
+    iridium: Math.floor(Math.floor(baseSell * 2) * m),
+  };
+}
+function qualityPriceSection(baseSell, mult, title) {
+  if (!(baseSell > 0)) return "";
+  const q = qualityPrices(baseSell, mult);
+  return detailSection(title || "品质售价对照", `
+    <div class="quality-grid">
+      <div class="q-cell"><span class="q-tag q-normal">普通</span><b>${q.normal} 金</b></div>
+      <div class="q-cell"><span class="q-tag q-silver">银星</span><b>${q.silver} 金</b></div>
+      <div class="q-cell"><span class="q-tag q-gold">金星</span><b>${q.gold} 金</b></div>
+      <div class="q-cell"><span class="q-tag q-iridium">铱星</span><b>${q.iridium} 金</b></div>
+    </div>`);
+}
+function applyTheme(mode) {
+  const m = mode === "dark" ? "dark" : "light";
+  state.theme = m;
+  if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
+    document.documentElement.dataset.theme = m;
+  }
+  const btn = $("#themeToggle");
+  if (btn) btn.textContent = m === "dark" ? "日间" : "夜间";
+}
+function restoreTheme() {
+  const saved = readSetting(THEME_KEY);
+  applyTheme(saved === "dark" ? "dark" : "light");
+}
+function rerenderPricedModules() {
+  renderCrops();
+  renderArtisan();
+  renderFishing();
+  renderMining();
+  renderProducts();
+}
+
 function cropCalc(c, opts) {
   const o = opts || {};
   const prof = o.prof || "none";
@@ -273,6 +385,8 @@ function moduleIconHtml(m) {
   crafting: "全部", craftSort: "default", craftingTodo: false,
   achievementsTodo: false,
   artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
+  profRancher: false, profBlacksmith: false, profGemologist: false,
+  theme: "light",
   seeds: "全部", seedSort: "default",
   fruittrees: "全部", treeSort: "default",
   trees: "全部",
@@ -360,8 +474,11 @@ function renderCrops() {
     }, "cropSort"),
     sortSelect(CROP_PROFS, state.cropProf, (v) => {
       state.cropProf = v;
+      if (v === "artisan") state.artisanProf = true;
+      else if (v === "tiller") state.artisanProf = false;
+      saveProfsFromState();
       pendingFocus = "cropProf";
-      renderCrops();
+      rerenderPricedModules();
     }, "cropProf"),
     sortSelect(CROP_FERTS, state.cropFert, (v) => {
       state.cropFert = v;
@@ -476,6 +593,7 @@ function renderFishing() {
   grid.className = "grid";
   grid.innerHTML = list.map((f) => {
     const done = isChecked("fishing", f.id);
+    const fc = fishSellCalc(f);
     return `
     <div ${cardAttrs(f.id, done ? "is-checked" : "")}>
       ${checkBtnHtml("fishing", f.id, done, "已钓", "标记已钓")}
@@ -484,7 +602,7 @@ function renderFishing() {
       <div><span class="badge brown">${esc(f.location)}</span> ${seasonBadges(f.season)}</div>
       <div class="meta">${label("时间")}${esc(f.time)} · ${label("天气")}${esc(f.weather)}</div>
       <div class="meta">难度 ${stars(f.difficulty)}</div>
-      <div class="foot">售价 <span class="gold-text">${f.sell}</span><br><span class="muted">${esc(f.use)}</span></div>
+      <div class="foot">售价 <span class="gold-text">${fc.sell}</span>${fc.badge ? ` <span class="badge green">${esc(fc.badge)}</span>` : ""}<br><span class="muted">${esc(f.use)}</span></div>
     </div>`;
   }).join("") || emptyState("没有符合条件的鱼");
   body.appendChild(grid);
@@ -510,14 +628,17 @@ function renderMining() {
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((m) => `
+  grid.innerHTML = list.map((m) => {
+    const mc = mineralSellCalc(m);
+    return `
     <div ${cardAttrs(m.id)}>
       ${itemIconHtml(m.id, m.name, MINERAL_ICON)}
       <h3>${esc(m.name)}</h3>
       <div><span class="badge brown">${esc(m.type)}</span></div>
       <div class="meta">${label("出没")}${esc(m.level)}</div>
-      <div class="foot">售价 <span class="gold-text">${m.sell}</span><br><span class="muted">${esc(m.use)}</span></div>
-    </div>`).join("") || emptyState("没有符合条件的矿物");
+      <div class="foot">售价 <span class="gold-text">${mc.sell}</span>${mc.badge ? ` <span class="badge green">${esc(mc.badge)}</span>` : ""}<br><span class="muted">${esc(m.use)}</span></div>
+    </div>`;
+  }).join("") || emptyState("没有符合条件的矿物");
   body.appendChild(grid);
 }
 
@@ -1166,7 +1287,10 @@ function renderProducts() {
 }
 /* 售价不一定是数字：鱼籽是「30 +（鱼的基础售价 × 0.5）」这样的公式 */
 function cardSellLine(p) {
-  if (p.sell != null) return `${label("售价")}<span class="coin">${p.sell}</span>`;
+  if (p.sell != null) {
+    const pc = productSellCalc(p);
+    return `${label("售价")}<span class="coin">${pc.sell}</span>${pc.badge ? ` <span class="badge green">${esc(pc.badge)}</span>` : ""}`;
+  }
   if (p.sellText) return `${label("售价")}${esc(p.sellText)}`;
   return `不可出售`;
 }
@@ -1547,14 +1671,25 @@ function renderArtisan() {
     b.addEventListener("click", onClick);
     return b;
   };
-  profBar.appendChild(mkToggle("耕种 · 工匠 (+40%)", state.artisanProf, () => { state.artisanProf = !state.artisanProf; renderArtisan(); }));
-  profBar.appendChild(mkToggle("采集 · 树液采集者 (+25%)", state.artisanTapper, () => { state.artisanTapper = !state.artisanTapper; renderArtisan(); }));
+  profBar.appendChild(mkToggle("耕种 · 工匠 (+40%)", state.artisanProf, () => {
+    state.artisanProf = !state.artisanProf;
+    if (state.artisanProf) state.cropProf = "artisan";
+    else if (state.cropProf === "artisan") state.cropProf = "none";
+    saveProfsFromState();
+    rerenderPricedModules();
+  }));
+  profBar.appendChild(mkToggle("采集 · 树液采集者 (+25%)", state.artisanTapper, () => {
+    state.artisanTapper = !state.artisanTapper;
+    saveProfsFromState();
+    renderArtisan();
+  }));
   toolbar.appendChild(controlRow(
     profBar,
     sortSelect(ARTISAN_FISH_PROFS, state.artisanFishProf, (v) => {
       state.artisanFishProf = v;
+      saveProfsFromState();
       pendingFocus = "artisanFishProf";
-      renderArtisan();
+      rerenderPricedModules();
     }, "artisanFishProf"),
     hintNode((opts.artisan || opts.tapper || opts.fishProf !== "none") ? "已按星露谷 1.6 职业规则实时换算（油/醋/咖啡/树液不吃工匠）" : "")
   ));
@@ -2172,6 +2307,7 @@ const REGISTRY = [
         esc(seasonLabel(c.season)) + " · " + (c.regrow > 0 ? "可多次收获" : "单次收获")
       ) +
         detailSection(isCustom ? "经济数据（按当前计算器配置）" : "经济数据", kvGrid(pairs)) +
+        qualityPriceSection(c.sell, opts.prof === "tiller" ? 1.1 : 1, opts.prof === "tiller" ? "品质售价对照（含农耕人 +10%）" : "品质售价对照") +
         detailSection("备注", `<p>${esc(c.note)}</p>`) +
         giftUsesSection(c.name) +
         bundleUsesSection(c.name) +
@@ -2196,6 +2332,7 @@ const REGISTRY = [
         ["采集地点", c.location],
         ["售价", c.sell + " 金"],
       ])) +
+      qualityPriceSection(c.sell, 1) +
       detailSection("用途", `<p>${esc(c.use)}</p>`) +
       giftUsesSection(c.name) +
       bundleUsesSection(c.name) +
@@ -2207,41 +2344,50 @@ const REGISTRY = [
     sub: "鱼类出现的水域、季节与时间", data: "FISH", render: renderFishing,
     resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; },
     indexExtra: (f) => [f.use, f.location],
-    detail: (f) => detailHead(
-      itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON),
-      f.name,
-      esc(f.location) + " · " + esc(seasonLabel(f.season))
-    ) +
-      detailCheckBar("fishing", f.id, "已钓", "标记为已钓") +
-      detailSection("出没条件", kvGrid([
-        ["水域", f.location],
-        ["季节", seasonLabel(f.season)],
-        ["时间", f.time],
-        ["天气", f.weather],
-        ["难度", raw(stars(f.difficulty) + ` <span class="muted">(${f.difficulty})</span>`)],
-      ])) +
-      detailSection("经济", kvGrid([["售价", f.sell + " 金"]])) +
-      detailSection("用途", `<p>${esc(f.use)}</p>`) +
-      giftUsesSection(f.name) +
-      bundleUsesSection(f.name) +
-      cookedBySection(f.name) +
-      craftedBySection(f.name),
+    detail: (f) => {
+      const fc = fishSellCalc(f);
+      return detailHead(
+        itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON),
+        f.name,
+        esc(f.location) + " · " + esc(seasonLabel(f.season))
+      ) +
+        detailCheckBar("fishing", f.id, "已钓", "标记为已钓") +
+        detailSection("出没条件", kvGrid([
+          ["水域", f.location],
+          ["季节", seasonLabel(f.season)],
+          ["时间", f.time],
+          ["天气", f.weather],
+          ["难度", raw(stars(f.difficulty) + ` <span class="muted">(${f.difficulty})</span>`)],
+        ])) +
+        detailSection("经济", kvGrid([
+          [fc.badge ? "加成后售价" : "售价", fc.sell + " 金" + (fc.badge ? "（基础 " + f.sell + " 金 · " + fc.badge + "）" : "")],
+        ])) +
+        qualityPriceSection(f.sell, fc.mult, fc.badge ? "品质售价对照（含" + fc.badge + "）" : "品质售价对照") +
+        detailSection("用途", `<p>${esc(f.use)}</p>`) +
+        giftUsesSection(f.name) +
+        bundleUsesSection(f.name) +
+        cookedBySection(f.name) +
+        craftedBySection(f.name);
+    },
   },
   {
     id: "mining", stateKey: ["mining"], spriteFor: "", sprite: "diamond", icon: "⛏️", label: "采矿与材料",
     sub: "矿石、宝石、基础资源与怪物战利品的分布与获取", data: "MINERALS", render: renderMining,
     indexExtra: (m) => [m.use, m.type, m.level],
-    detail: (m) => detailHead(itemIconHtml(m.id, m.name, MINERAL_ICON), m.name, esc(m.type)) +
-      detailSection("分布", kvGrid([
-        ["类型", m.type],
-        ["出现层级", m.level],
-        ["售价", m.sell + " 金"],
-      ])) +
-      detailSection("用途", `<p>${esc(m.use)}</p>`) +
-      giftUsesSection(m.name) +
-      bundleUsesSection(m.name) +
-      cookedBySection(m.name) +
-      craftedBySection(m.name),
+    detail: (m) => {
+      const mc = mineralSellCalc(m);
+      return detailHead(itemIconHtml(m.id, m.name, MINERAL_ICON), m.name, esc(m.type)) +
+        detailSection("分布", kvGrid([
+          ["类型", m.type],
+          ["出现层级", m.level],
+          [mc.badge ? "加成后售价" : "售价", mc.sell + " 金" + (mc.badge ? "（基础 " + m.sell + " 金 · " + mc.badge + "）" : "")],
+        ])) +
+        detailSection("用途", `<p>${esc(m.use)}</p>`) +
+        giftUsesSection(m.name) +
+        bundleUsesSection(m.name) +
+        cookedBySection(m.name) +
+        craftedBySection(m.name);
+    },
   },
   {
     id: "combat", stateKey: ["combat"], spriteFor: "", sprite: "green-slime", icon: "⚔️", label: "战斗",
@@ -2418,9 +2564,25 @@ const REGISTRY = [
         ["产出机器", (a.machines || []).join("、") || "—"],
         ["所需原料", (a.mats || []).join("、") || "—"],
       ];
+      let caskSection = "";
+      if (CASK_ARTISAN_IDS.has(a.id)) {
+        if (a.sell) {
+          caskSection = qualityPriceSection(a.sell, calc.mult, "木桶陈酿品质售价" + (boosted ? "（含工匠 +40%）" : ""));
+        } else if (a.id === "wine") {
+          const baseK = 3 * calc.mult;
+          caskSection = detailSection("木桶陈酿倍率" + (boosted ? "（含工匠 +40%）" : ""), `
+            <div class="quality-grid">
+              <div class="q-cell"><span class="q-tag q-normal">普通</span><b>${fmtCoef(baseK)} × 原料</b></div>
+              <div class="q-cell"><span class="q-tag q-silver">银星</span><b>${fmtCoef(baseK * 1.25)} × 原料</b></div>
+              <div class="q-cell"><span class="q-tag q-gold">金星</span><b>${fmtCoef(baseK * 1.5)} × 原料</b></div>
+              <div class="q-cell"><span class="q-tag q-iridium">铱星</span><b>${fmtCoef(baseK * 2)} × 原料</b></div>
+            </div>`);
+        }
+      }
       return detailHead(itemIconHtml(a.id, a.name, GENERIC_ICON), a.name,
         (a.machines || []).join(" / ") + " 产出") +
         detailSection("数值", kvGrid(kv)) +
+        caskSection +
         detailSection("技能职业加成", `<p>${esc(calc.eligibleText)}${boosted ? " · 当前已启用：<b>" + esc(calc.applied.join(" + ")) + "</b>" : ""}</p>`) +
         (!a.sell && a.priceNote ? detailSection("为什么是浮动价", `<p>${esc("这类加工品的售价取决于投入原料的价值，因此没有固定售价：" + (calc.formula || a.priceNote) + "。选贵的原料产出更值钱。")}</p>`) : "") +
         (a.producedBy ? detailSection("产出方式", `<p>${esc(a.producedBy)}</p>`) : "") +
@@ -2575,14 +2737,16 @@ const REGISTRY = [
     detail: (p) => {
       const from = PRODUCT_BY.get(p.name) || [];
       const kinds = productKinds(p);
+      const pc = productSellCalc(p);
       return detailHead(itemIconHtml(p.id, p.name, GENERIC_ICON), p.name,
         (from.length ? "由 " + from.map((a) => a.name).join(" / ") + " 产出" : "来源：" + p.source)) +
         detailSection("数值", kvGrid([
-          ["售价", p.sell != null ? p.sell + " 金" : (p.sellText || "不可出售")],
+          [pc.badge ? "加成后售价" : "售价", pc.sell != null ? (pc.sell + " 金" + (pc.badge ? "（基础 " + p.sell + " 金 · " + pc.badge + "）" : "")) : (p.sellText || "不可出售")],
           ["回复体力", p.edibility != null ? String(p.edibility) : "不可食用"],
           ["品质分级", p.quality ? "有（普通 / 银 / 金 / 铱星）" : "无"],
           ["所属", kinds.join(" / ")],
         ])) +
+        (p.quality && p.sell != null ? qualityPriceSection(p.sell, pc.mult, pc.badge ? "品质售价对照（含" + pc.badge + "）" : "品质售价对照") : "") +
         /* 反向索引：由这些动物产出（与种子模块的 SEEDED_BY 同一套做法） */
         (from.length ? detailSection("由这些动物产出",
           `<p>${from.map((a) => nameChip(a.name)).join(" ")}</p>`) : "") +
@@ -3413,12 +3577,29 @@ function buildProgressDashboardHtml() {
         ${r.note ? `<div class="dash-prog-note">${esc(r.note)}</div>` : ""}
       </div>`;
   }).join("");
+  const profChips = [
+    { key: "tiller",     label: "农耕人（作物 +10%）",     on: state.cropProf === "tiller" },
+    { key: "rancher",    label: "畜牧人（动物制品 +20%）", on: !!state.profRancher },
+    { key: "artisan",    label: "工匠（加工品 +40%）",     on: !!state.artisanProf },
+    { key: "blacksmith", label: "铁匠（矿锭 +50%）",       on: !!state.profBlacksmith },
+    { key: "gemologist", label: "宝石学家（宝石/矿物 +30%）", on: !!state.profGemologist },
+    { key: "tapper",     label: "树液采集者（糖浆/树脂 +25%）", on: !!state.artisanTapper },
+  ].map((p) => `<button type="button" class="filter-chip${p.on ? " is-active" : ""}" data-prof-toggle="${p.key}">${esc(p.label)}</button>`).join("");
+  const fishChips = [
+    { val: "none",   label: "钓鱼职业：无" },
+    { val: "fisher", label: "渔夫（鱼/熏鱼 +25%）" },
+    { val: "angler", label: "垂钓者（鱼/熏鱼 +50%）" },
+  ].map((f) => `<button type="button" class="filter-chip${(state.artisanFishProf || "none") === f.val ? " is-active" : ""}" data-prof-fish="${f.val}">${esc(f.label)}</button>`).join("");
+
   return detailHead(
     itemIconHtml("perfection", "我的进度", GENERIC_ICON),
     "我的全站进度",
     "社区中心、博物馆与 4 类图鉴进度自动存于本机，支持 JSON 跨设备备份"
   ) +
   detailSection("收集与完美度总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
+  detailSection("我的技能职业（全局联动算价）",
+    `<div class="dash-controls"><div class="filter-row">${profChips}</div><div class="filter-row">${fishChips}</div></div>` +
+    `<p class="muted">勾选一次后，农作物、工匠制品、钓鱼、采矿与材料、动物制品的售价与品质对照自动联动换算。</p>`) +
   detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);
 }
 function openProgressDashboard() {
@@ -3731,6 +3912,8 @@ function heartEventSection(npcName) {
  * 初始化
  * ============================================================ */
 document.addEventListener("DOMContentLoaded", () => {
+  restoreTheme();
+  restoreProfs();
   restoreDashPrefs();
   buildNav();
   buildSections();
@@ -3799,17 +3982,48 @@ document.addEventListener("DOMContentLoaded", () => {
     openCard(card);
   });
 
-  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 */
+  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 + 夜间主题 */
   const seasonBtn = $("#openSeasonDash");
   if (seasonBtn) seasonBtn.addEventListener("click", openSeasonDashboard);
   const giftBtn = $("#openGiftHelper");
   if (giftBtn) giftBtn.addEventListener("click", openGiftHelper);
   const progBtn = $("#openProgressDash");
   if (progBtn) progBtn.addEventListener("click", openProgressDashboard);
+  const themeBtn = $("#themeToggle");
+  if (themeBtn) themeBtn.addEventListener("click", () => {
+    const next = state.theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    writeSetting(THEME_KEY, next);
+  });
 
-  /* 弹窗内：仪表盘切换 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
+  /* 弹窗内：仪表盘切换 + 全局职业开关 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
   const content = $("#modalContent");
   content.addEventListener("click", (e) => {
+    const pt = e.target.closest("[data-prof-toggle]");
+    if (pt) {
+      const k = pt.dataset.profToggle;
+      if (k === "tiller") state.cropProf = state.cropProf === "tiller" ? (state.artisanProf ? "artisan" : "none") : "tiller";
+      else if (k === "rancher") state.profRancher = !state.profRancher;
+      else if (k === "artisan") {
+        state.artisanProf = !state.artisanProf;
+        if (state.artisanProf) state.cropProf = "artisan";
+        else if (state.cropProf === "artisan") state.cropProf = "none";
+      } else if (k === "blacksmith") state.profBlacksmith = !state.profBlacksmith;
+      else if (k === "gemologist") state.profGemologist = !state.profGemologist;
+      else if (k === "tapper") state.artisanTapper = !state.artisanTapper;
+      saveProfsFromState();
+      rerenderPricedModules();
+      openProgressDashboard();
+      return;
+    }
+    const pf = e.target.closest("[data-prof-fish]");
+    if (pf) {
+      state.artisanFishProf = pf.dataset.profFish;
+      saveProfsFromState();
+      rerenderPricedModules();
+      openProgressDashboard();
+      return;
+    }
     const ds = e.target.closest("[data-dash-season]");
     if (ds) {
       state.dashSeason = ds.dataset.dashSeason;

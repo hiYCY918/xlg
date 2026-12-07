@@ -151,6 +151,7 @@ const src =
   "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
   "progressOverviewData,buildProgressDashboardHtml," +
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
+  "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2742,6 +2743,49 @@ console.log("\n=== 3. 渲染冒烟 ===");
   data.state.artisanProf = prevArProf;
   log(arDetailHtml.includes("技能职业加成") && arDetailHtml.includes("1491"),
     "工匠制品详情弹窗展示技能加成说明并同步反映加成后售价");
+
+  /* 31.8 P1 体验闭环（全局职业联动 / 4 档品质售价对照 / 夜间主题 & 打印样式） */
+  const legFish = data.MODULE_DATA.FISH.find((x) => x.id === "legend");
+  const irBar = data.MODULE_DATA.MINERALS.find((x) => x.id === "iridium-bar");
+  const diaMin = data.MODULE_DATA.MINERALS.find((x) => x.id === "diamond");
+  const eggProd = data.MODULE_DATA.ANIMAL_PRODUCTS.find((x) => x.id === "large-egg");
+  const slimeProd = data.MODULE_DATA.ANIMAL_PRODUCTS.find((x) => x.id === "slime");
+  log(data.fishSellCalc(legFish, "angler").sell === Math.floor(legFish.sell * 1.5) &&
+    data.mineralSellCalc(irBar, { blacksmith: true }).sell === 1500 &&
+    data.mineralSellCalc(diaMin, { gemologist: true }).sell === Math.floor(diaMin.sell * 1.3) &&
+    data.productSellCalc(eggProd, true).sell === Math.floor(eggProd.sell * 1.2) &&
+    data.productSellCalc(slimeProd, true).sell === slimeProd.sell,
+    "全局职业联动算价准确（垂钓者 +50% / 铁匠 +50% / 宝石学家 +30% / 畜牧人 +20% 且排除史莱姆泥）");
+
+  store.clear();
+  data.state.profRancher = true;
+  data.state.profBlacksmith = true;
+  data.state.artisanFishProf = "fisher";
+  data.saveProfsFromState();
+  data.state.profRancher = false;
+  data.state.profBlacksmith = false;
+  data.state.artisanFishProf = "none";
+  data.restoreProfs();
+  log(data.state.profRancher === true && data.state.profBlacksmith === true && data.state.artisanFishProf === "fisher",
+    "全局职业配置支持 localStorage 持久化与恢复");
+  data.state.profRancher = false;
+  data.state.profBlacksmith = false;
+  data.state.artisanFishProf = "none";
+
+  const qp = data.qualityPrices(100, 1.5);
+  const wineDet = data.DETAIL_RENDERERS.artisan("wine");
+  const cropDetQ = data.DETAIL_RENDERERS.crops("parsnip");
+  log(qp.normal === 150 && qp.silver === 187 && qp.gold === 225 && qp.iridium === 300 &&
+    wineDet.includes("quality-grid") && cropDetQ.includes("quality-grid"),
+    "4 档品质售价（普通/银/金/铱星）计算与详情页渲染正常");
+
+  store.set(data.THEME_KEY, "dark");
+  data.restoreTheme();
+  const darkOk = data.state.theme === "dark";
+  data.applyTheme("light");
+  const cssP1 = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
+  log(darkOk && cssP1.includes('html[data-theme="dark"]') && cssP1.includes("@media print"),
+    "夜间主题切换持久化及 @media print 打印样式齐备");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
