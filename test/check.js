@@ -152,6 +152,7 @@ const src =
   "progressOverviewData,buildProgressDashboardHtml," +
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
+  "CALENDAR,calendarSeasonDays,buildSettingsModalHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2786,6 +2787,18 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const cssP1 = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
   log(darkOk && cssP1.includes('html[data-theme="dark"]') && cssP1.includes("@media print"),
     "夜间主题切换持久化及 @media print 打印样式齐备");
+
+  /* 31.9 设置弹窗（含日间/夜间切换）+ 季节日历模块（4×7 月历） */
+  const setHtml = data.buildSettingsModalHtml();
+  log(setHtml.includes('data-set-theme="dark"') && setHtml.includes('data-prof-toggle="artisan"') && setHtml.includes("settingsProgressIo"),
+    "设置弹窗整合外观主题、全局技能职业与进度备份");
+  const springCal = data.calendarSeasonDays("春");
+  const calGridHtml = registry.get("#body-calendar").children.map((c) => c.innerHTML).join("");
+  const day13 = springCal.find((d) => d.day === 13);
+  const day14 = springCal.find((d) => d.day === 14);
+  log(springCal.length === 28 && day13.festivals.some((f) => f.id === "egg-festival") &&
+    day14.birthdays.some((n) => n.id === "haley") && calGridHtml.includes("cal-grid"),
+    "季节日历正确生成 28 天网格并聚合节日与村民生日（春 13 复活节 / 春 14 海莉）");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

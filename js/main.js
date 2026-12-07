@@ -206,8 +206,6 @@ function applyTheme(mode) {
   if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
     document.documentElement.dataset.theme = m;
   }
-  const btn = $("#themeToggle");
-  if (btn) btn.textContent = m === "dark" ? "日间" : "夜间";
 }
 function restoreTheme() {
   const saved = readSetting(THEME_KEY);
@@ -396,6 +394,7 @@ function moduleIconHtml(m) {
   buildings: "全部",
   weapons: "全部",
   dashSeason: "春", dashWeather: "全部",
+  calSeason: "春", calRoutine: true,
   giftNpcs: [],
 };
 
@@ -744,6 +743,93 @@ function renderNpc() {
       </div>`;
   }).join("") || emptyState("没有找到匹配的 NPC");
   body.appendChild(grid);
+}
+
+/* ---- 季节日历（4×7 网格月历，聚合村民生日 + 节日 + 固定日程） ---- */
+const CAL_WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const CAL_SEASON_KEY = "xlg.calSeason.v1";
+function calendarSeasonDays(season) {
+  const s = SEASONS.indexOf(season) >= 0 ? season : "春";
+  const bdayByDay = new Map();
+  NPCS.forEach((n) => {
+    const b = String(n.birthday || "");
+    if (!b.startsWith(s)) return;
+    const m = b.match(/\d+/);
+    if (!m) return;
+    const d = Number(m[0]);
+    if (!bdayByDay.has(d)) bdayByDay.set(d, []);
+    bdayByDay.get(d).push(n);
+  });
+  const festByDay = new Map();
+  FESTIVALS.forEach((f) => {
+    if (f.season !== s || !f.day) return;
+    if (!festByDay.has(f.day)) festByDay.set(f.day, []);
+    festByDay.get(f.day).push(f);
+  });
+  const days = [];
+  for (let d = 1; d <= 28; d++) {
+    const wd = (d - 1) % 7;
+    const routines = [];
+    if (wd === 4 || wd === 6) routines.push("旅行货车");
+    if (wd === 6) routines.push("酱料女皇");
+    else if (wd === 2) routines.push("酱料重播");
+    days.push({
+      day: d,
+      weekday: CAL_WEEKDAYS[wd],
+      festivals: festByDay.get(d) || [],
+      birthdays: bdayByDay.get(d) || [],
+      routines: routines,
+    });
+  }
+  return days;
+}
+function renderCalendar() {
+  const body = $("#body-calendar");
+  body.innerHTML = "";
+  const s = SEASONS.indexOf(state.calSeason) >= 0 ? state.calSeason : "春";
+  const days = calendarSeasonDays(s);
+  const total = updateModuleCount(SECTION.calendar);
+  setShown("calendar", total, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar(
+    SEASONS.map((x) => ({ value: x, label: x + "季" })),
+    s,
+    (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); renderCalendar(); }
+  ));
+  toolbar.appendChild(chipBar(
+    [{ value: true, label: "显示固定日程（货车/酱料女皇）" }, { value: false, label: "仅看生日与节日" }],
+    !!state.calRoutine,
+    (v) => { state.calRoutine = v; renderCalendar(); }
+  ));
+  body.appendChild(toolbar);
+
+  const wrap = document.createElement("div");
+  wrap.className = "cal-wrap";
+  const headHtml = `<div class="cal-weekdays">${CAL_WEEKDAYS.map((w) => `<div class="cal-wd">${w}</div>`).join("")}</div>`;
+  const cellsHtml = days.map((it) => {
+    const festHtml = it.festivals.map((f) =>
+      `<div class="cal-tag cal-fest" data-goto-module="festivals" data-goto-id="${esc(f.id)}" role="button" tabindex="0" title="${esc(f.location + " · " + f.time)}">${esc(f.name)}</div>`
+    ).join("");
+    const bdayHtml = it.birthdays.map((n) =>
+      `<div class="cal-tag cal-bday" data-goto-module="npc" data-goto-id="${esc(n.id)}" role="button" tabindex="0" title="最爱：${esc((n.loves || []).join("、"))}">` +
+      `<img class="cal-avatar" src="img/npc-${esc(n.id)}.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">` +
+      `<span>${esc(n.name)}</span></div>`
+    ).join("");
+    const routineHtml = state.calRoutine && it.routines.length
+      ? `<div class="cal-routines">${it.routines.map((r) => `<span class="cal-routine">${esc(r)}</span>`).join("")}</div>`
+      : "";
+    const hasEvent = it.festivals.length > 0 || it.birthdays.length > 0;
+    return `
+      <div class="cal-cell${it.festivals.length ? " is-fest" : ""}${hasEvent ? " has-event" : ""}">
+        <div class="cal-day-num">${it.day}</div>
+        <div class="cal-events">${festHtml}${bdayHtml}</div>
+        ${routineHtml}
+      </div>`;
+  }).join("");
+  wrap.innerHTML = headHtml + `<div class="cal-grid">${cellsHtml}</div>`;
+  body.appendChild(wrap);
 }
 
 /* ---- 节日 ---- */
@@ -2915,13 +3001,31 @@ const REGISTRY = [
       /* 「错过了怎么补」来自页面的第二张表：同一个补法用 rowspan 管住了好几条成就 */
       (a.missed ? detailSection("错过了怎么补", `<p>${esc(a.missed)}</p>`) : ""),
   },
+  {
+    id: "calendar", stateKey: ["calSeason", "calRoutine"], sprite: "time-icon", icon: "📅", label: "日历",
+    sub: "四季 28 天村民生日、节日与每周固定日程月历", data: "CALENDAR", render: renderCalendar,
+    resetFilter: (s) => { s.calSeason = "春"; s.calRoutine = true; },
+    indexExtra: (c) => [c.season, c.desc],
+    detail: (c) => {
+      const days = calendarSeasonDays(c.season);
+      const fests = days.flatMap((d) => d.festivals.map((f) => ({ day: d.day, f })));
+      const bdays = days.flatMap((d) => d.birthdays.map((n) => ({ day: d.day, n })));
+      return detailHead(itemIconHtml("time-icon", c.name, GENERIC_ICON), c.name, c.season + "季 28 天总览") +
+        detailSection("本季节日（" + fests.length + "）", fests.length
+          ? `<div class="dash-list">${fests.map((x) => `<div class="dash-item"><span class="dash-date">${c.season} ${x.day}</span><span class="chip chip-link" data-goto-module="festivals" data-goto-id="${esc(x.f.id)}" role="button" tabindex="0">${esc(x.f.name)}</span><span class="dash-sub">${esc(x.f.location)} · ${esc(x.f.time)}</span></div>`).join("")}</div>`
+          : `<p class="muted">本季暂无节日</p>`) +
+        detailSection("本季村民生日（" + bdays.length + "）", bdays.length
+          ? `<div class="dash-list">${bdays.map((x) => `<div class="dash-item"><span class="dash-date">${c.season} ${x.day}</span><span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(x.n.id)}" role="button" tabindex="0">${esc(x.n.name)}</span><span class="dash-sub">最爱：${(x.n.loves || []).slice(0, 3).map(linkChip).join(" ")}</span></div>`).join("")}</div>`
+          : `<p class="muted">本季暂无村民生日</p>`);
+    },
+  },
 ];
 
 /* 数据数组名 → 数组（在浏览器里等价于全局 const，自检时由数据侧驱动遍历） */
 const MODULE_DATA = {
   CROPS, COLLECTIBLES, FISH, MINERALS, MONSTERS, QUESTS, NPCS, FESTIVALS, EVENTS,
   BUNDLES, BUNDLE_ROOMS, COOKING, CRAFTING, ARTISAN, ARTIFACTS, MUSEUM_MINERALS, SEEDS, FRUIT_TREES, TREES, ANIMALS,
-  ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS,
+  ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS, CALENDAR,
 };
 /* 打造的分类清单：从数据派生，新增分类自动出现在筛选栏（避免「内容存在但不可达」） */
 const CRAFT_CATS = [...new Set(CRAFTING.map((c) => c.cat))];
@@ -3148,7 +3252,7 @@ const NAV_GROUPS = [
   { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings"] },
   { id: "craft",   label: "生产加工",   modules: ["artisan", "crafting", "cooking", "tools"] },
   { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "locations"] },
-  { id: "social",  label: "社交与剧情", modules: ["npc", "events", "festivals", "quests"] },
+  { id: "social",  label: "社交与剧情", modules: ["calendar", "npc", "events", "festivals", "quests"] },
   { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "achievements"] },
 ];
 
@@ -3562,6 +3666,61 @@ function progressOverviewData() {
     ],
   };
 }
+let activePanelKind = "";
+
+function profControlsHtml() {
+  const profChips = [
+    { key: "tiller",     label: "农耕人（作物 +10%）",     on: state.cropProf === "tiller" },
+    { key: "rancher",    label: "畜牧人（动物制品 +20%）", on: !!state.profRancher },
+    { key: "artisan",    label: "工匠（加工品 +40%）",     on: !!state.artisanProf },
+    { key: "blacksmith", label: "铁匠（矿锭 +50%）",       on: !!state.profBlacksmith },
+    { key: "gemologist", label: "宝石学家（宝石/矿物 +30%）", on: !!state.profGemologist },
+    { key: "tapper",     label: "树液采集者（糖浆/树脂 +25%）", on: !!state.artisanTapper },
+  ].map((p) => `<button type="button" class="filter-chip${p.on ? " is-active" : ""}" data-prof-toggle="${p.key}">${esc(p.label)}</button>`).join("");
+  const fishChips = [
+    { val: "none",   label: "钓鱼职业：无" },
+    { val: "fisher", label: "渔夫（鱼/熏鱼 +25%）" },
+    { val: "angler", label: "垂钓者（鱼/熏鱼 +50%）" },
+  ].map((f) => `<button type="button" class="filter-chip${(state.artisanFishProf || "none") === f.val ? " is-active" : ""}" data-prof-fish="${f.val}">${esc(f.label)}</button>`).join("");
+  return `<div class="dash-controls"><div class="filter-row">${profChips}</div><div class="filter-row">${fishChips}</div></div>` +
+    `<p class="muted">勾选一次后，农作物、工匠制品、钓鱼、采矿与材料、动物制品的售价与品质对照自动联动换算。</p>`;
+}
+
+function buildSettingsModalHtml() {
+  const isDark = state.theme === "dark";
+  return detailHead(
+    itemIconHtml("furnace", "站点设置", GENERIC_ICON),
+    "站点设置",
+    "外观主题、全局技能职业与进度备份均保存在本机浏览器"
+  ) +
+  detailSection("外观主题", `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
+      <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
+    </div>`) +
+  detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
+  detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
+}
+function openSettingsModal() {
+  activePanelKind = "settings";
+  const content = openPanelModal(buildSettingsModalHtml());
+  if (!content) return;
+  const ioHost = content.querySelector("#settingsProgressIo");
+  if (ioHost) {
+    const acts = progressActions(() => {
+      renderBundles();
+      renderArtifacts();
+      renderFishing();
+      renderCooking();
+      renderCrafting();
+      renderAchievements();
+      openSettingsModal();
+    });
+    ioHost.appendChild(acts.buttons);
+    ioHost.appendChild(acts.panel);
+  }
+}
+
 function buildProgressDashboardHtml() {
   const ov = progressOverviewData();
   const rowsHtml = ov.rows.map((r) => {
@@ -3577,19 +3736,6 @@ function buildProgressDashboardHtml() {
         ${r.note ? `<div class="dash-prog-note">${esc(r.note)}</div>` : ""}
       </div>`;
   }).join("");
-  const profChips = [
-    { key: "tiller",     label: "农耕人（作物 +10%）",     on: state.cropProf === "tiller" },
-    { key: "rancher",    label: "畜牧人（动物制品 +20%）", on: !!state.profRancher },
-    { key: "artisan",    label: "工匠（加工品 +40%）",     on: !!state.artisanProf },
-    { key: "blacksmith", label: "铁匠（矿锭 +50%）",       on: !!state.profBlacksmith },
-    { key: "gemologist", label: "宝石学家（宝石/矿物 +30%）", on: !!state.profGemologist },
-    { key: "tapper",     label: "树液采集者（糖浆/树脂 +25%）", on: !!state.artisanTapper },
-  ].map((p) => `<button type="button" class="filter-chip${p.on ? " is-active" : ""}" data-prof-toggle="${p.key}">${esc(p.label)}</button>`).join("");
-  const fishChips = [
-    { val: "none",   label: "钓鱼职业：无" },
-    { val: "fisher", label: "渔夫（鱼/熏鱼 +25%）" },
-    { val: "angler", label: "垂钓者（鱼/熏鱼 +50%）" },
-  ].map((f) => `<button type="button" class="filter-chip${(state.artisanFishProf || "none") === f.val ? " is-active" : ""}" data-prof-fish="${f.val}">${esc(f.label)}</button>`).join("");
 
   return detailHead(
     itemIconHtml("perfection", "我的进度", GENERIC_ICON),
@@ -3597,12 +3743,11 @@ function buildProgressDashboardHtml() {
     "社区中心、博物馆与 4 类图鉴进度自动存于本机，支持 JSON 跨设备备份"
   ) +
   detailSection("收集与完美度总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
-  detailSection("我的技能职业（全局联动算价）",
-    `<div class="dash-controls"><div class="filter-row">${profChips}</div><div class="filter-row">${fishChips}</div></div>` +
-    `<p class="muted">勾选一次后，农作物、工匠制品、钓鱼、采矿与材料、动物制品的售价与品质对照自动联动换算。</p>`) +
+  detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
   detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);
 }
 function openProgressDashboard() {
+  activePanelKind = "progress";
   const content = openPanelModal(buildProgressDashboardHtml());
   if (!content) return;
   const ioHost = content.querySelector("#dashProgressIo");
@@ -3773,6 +3918,8 @@ function restoreDashPrefs() {
   if (s && SEASONS.indexOf(s) >= 0) state.dashSeason = s;
   const w = readSetting(DASH_WEATHER_KEY);
   if (w && (w === "全部" || w === "晴天" || w === "雨天")) state.dashWeather = w;
+  const cs = readSetting(CAL_SEASON_KEY);
+  if (cs && SEASONS.indexOf(cs) >= 0) state.calSeason = cs;
 }
 function openSeasonDashboard() {
   openPanelModal(buildSeasonDashboardHtml(state.dashSeason, state.dashWeather));
@@ -3982,23 +4129,27 @@ document.addEventListener("DOMContentLoaded", () => {
     openCard(card);
   });
 
-  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 + 夜间主题 */
+  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 + 设置 */
   const seasonBtn = $("#openSeasonDash");
   if (seasonBtn) seasonBtn.addEventListener("click", openSeasonDashboard);
   const giftBtn = $("#openGiftHelper");
   if (giftBtn) giftBtn.addEventListener("click", openGiftHelper);
   const progBtn = $("#openProgressDash");
   if (progBtn) progBtn.addEventListener("click", openProgressDashboard);
-  const themeBtn = $("#themeToggle");
-  if (themeBtn) themeBtn.addEventListener("click", () => {
-    const next = state.theme === "dark" ? "light" : "dark";
-    applyTheme(next);
-    writeSetting(THEME_KEY, next);
-  });
+  const settingsBtn = $("#openSettings");
+  if (settingsBtn) settingsBtn.addEventListener("click", openSettingsModal);
 
-  /* 弹窗内：仪表盘切换 + 全局职业开关 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
+  /* 弹窗内：设置切换 + 仪表盘切换 + 全局职业开关 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
   const content = $("#modalContent");
   content.addEventListener("click", (e) => {
+    const st = e.target.closest("[data-set-theme]");
+    if (st) {
+      const next = st.dataset.setTheme === "dark" ? "dark" : "light";
+      applyTheme(next);
+      writeSetting(THEME_KEY, next);
+      openSettingsModal();
+      return;
+    }
     const pt = e.target.closest("[data-prof-toggle]");
     if (pt) {
       const k = pt.dataset.profToggle;
@@ -4013,7 +4164,8 @@ document.addEventListener("DOMContentLoaded", () => {
       else if (k === "tapper") state.artisanTapper = !state.artisanTapper;
       saveProfsFromState();
       rerenderPricedModules();
-      openProgressDashboard();
+      if (activePanelKind === "settings") openSettingsModal();
+      else openProgressDashboard();
       return;
     }
     const pf = e.target.closest("[data-prof-fish]");
@@ -4021,7 +4173,8 @@ document.addEventListener("DOMContentLoaded", () => {
       state.artisanFishProf = pf.dataset.profFish;
       saveProfsFromState();
       rerenderPricedModules();
-      openProgressDashboard();
+      if (activePanelKind === "settings") openSettingsModal();
+      else openProgressDashboard();
       return;
     }
     const ds = e.target.closest("[data-dash-season]");

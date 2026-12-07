@@ -209,6 +209,7 @@ const SYSTEMS = [];
     SEASONS: "是季节常量表，不是条目数组",
     BUNDLES: "收集包：条目本身就是清单，Wiki 侧没有可比的分类全集",
     BUNDLE_ROOMS: "同上",
+    CALENDAR: "季节日历：派生月历视图，复用 NPCS 生日与 FESTIVALS 节日，Wiki 侧无分类全集",
   };
   const DECLARED = [...DATA_SRC.matchAll(/^const ([A-Z_][A-Z0-9_]*) = \[/gm)].map((m) => m[1]);
   const MISSING = DECLARED.filter((n) => EXPOSED.indexOf(n) < 0 && !NOT_EXPOSED[n]);

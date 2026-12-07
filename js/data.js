@@ -2840,3 +2840,11 @@ const TREES = [
 
 /* 博物馆可捐赠的矿物名（与 MINERALS 同名，用于进度统计与反查） */
 const MUSEUM_MINERALS = MINERALS.map((m) => m.name);
+
+/* ---------- 季节日历（派生视图的 4 季入口，复用 NPCS 生日与 FESTIVALS 节日） ---------- */
+const CALENDAR = [
+  { id: "cal-spring", name: "春季日历", season: "春", desc: "春季 28 天村民生日、复活节、花舞节与每周固定日程" },
+  { id: "cal-summer", name: "夏季日历", season: "夏", desc: "夏季 28 天村民生日、夏威夷宴会、月光水母起舞与每周固定日程" },
+  { id: "cal-fall",   name: "秋季日历", season: "秋", desc: "秋季 28 天村民生日、星露谷展览会、万灵节与每周固定日程" },
+  { id: "cal-winter", name: "冬季日历", season: "冬", desc: "冬季 28 天村民生日、冰雪节、夜市、冬日星盛宴与每周固定日程" },
+];
