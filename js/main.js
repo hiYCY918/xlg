@@ -3691,14 +3691,13 @@ function buildSettingsModalHtml() {
   return detailHead(
     itemIconHtml("furnace", "站点设置", GENERIC_ICON),
     "站点设置",
-    "外观主题、全局技能职业与进度备份均保存在本机浏览器"
+    "外观主题与进度备份均保存在本机浏览器"
   ) +
   detailSection("外观主题", `
     <div class="filter-row">
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
     </div>`) +
-  detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
   detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
 }
 function openSettingsModal() {

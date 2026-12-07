@@ -2788,10 +2788,10 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(darkOk && cssP1.includes('html[data-theme="dark"]') && cssP1.includes("@media print"),
     "夜间主题切换持久化及 @media print 打印样式齐备");
 
-  /* 31.9 设置弹窗（含日间/夜间切换）+ 季节日历模块（4×7 月历） */
+  /* 31.9 设置弹窗（含日间/夜间切换，不含职业）+ 季节日历模块（4×7 月历） */
   const setHtml = data.buildSettingsModalHtml();
-  log(setHtml.includes('data-set-theme="dark"') && setHtml.includes('data-prof-toggle="artisan"') && setHtml.includes("settingsProgressIo"),
-    "设置弹窗整合外观主题、全局技能职业与进度备份");
+  log(setHtml.includes('data-set-theme="dark"') && !setHtml.includes("data-prof-toggle") && setHtml.includes("settingsProgressIo"),
+    "设置弹窗整合外观主题与进度备份（职业配置保留在我的进度中）");
   const springCal = data.calendarSeasonDays("春");
   const calGridHtml = registry.get("#body-calendar").children.map((c) => c.innerHTML).join("");
   const day13 = springCal.find((d) => d.day === 13);

@@ -1419,65 +1419,108 @@ body::before {
   .quality-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ===== 夜间主题（暖暗木色，护眼不刺眼） ===== */
+/* ===== 夜间主题（高对比度暖暗木色，护眼清晰） ===== */
 html[data-theme="dark"] {
-  --bg: #1c1713;
-  --panel: #27201a;
-  --card: #302720;
-  --text: #f0e4d0;
-  --muted: #b7a48c;
-  --wood: #dfb98a;
-  --wood-deep: #f5e2c4;
-  --border: #4a3b2e;
-  --border-strong: #685340;
-  --accent: #7ec252;
-  --accent-soft: #96cf6e;
-  --gold: #f0b940;
+  --bg: #181411;
+  --bg-deep: #13100d;
+  --panel: #251f1a;
+  --card: #2d2620;
+  --parchment: #2f2821;
+  --parchment-deep: #251f1a;
+  --frame: #6b543f;
+  --frame-dark: #4f3d2d;
+  --slot: #4a392a;
+  --slot-hi: rgba(255, 255, 255, 0.14);
+  --slot-lo: rgba(0, 0, 0, 0.45);
+  --text: #f7efe2;
+  --muted: #cab8a0;
+  --wood: #ecd6b7;
+  --wood-deep: #fff6e6;
+  --border: #4a3d31;
+  --border-strong: #6b5744;
+  --accent: #8ad15a;
+  --accent-soft: #a2df78;
+  --gold: #f6c44f;
+  --red: #f08070;
+  --danger: #f08070;
+  --success: #8ad15a;
 }
 html[data-theme="dark"] body::before {
   background-image:
-    linear-gradient(rgba(28, 23, 19, 0.86), rgba(28, 23, 19, 0.86)),
+    linear-gradient(rgba(20, 16, 13, 0.88), rgba(20, 16, 13, 0.88)),
     url("../img/bg/background.jpg");
 }
 html[data-theme="dark"] .site-head {
-  background: linear-gradient(180deg, #2b221b, #211a14);
+  background: linear-gradient(180deg, #2b221b, #201914);
 }
 html[data-theme="dark"] .topbar-btn:hover,
 html[data-theme="dark"] .search-item:hover,
 html[data-theme="dark"] .search-item.is-active {
-  background: #3d3127;
+  background: #3d3228;
 }
 html[data-theme="dark"] .search-item .mod-tag,
 html[data-theme="dark"] .dash-date {
-  background: #3d3127;
-  color: var(--wood);
+  background: #3d3228;
+  color: #f2dfc2;
+}
+html[data-theme="dark"] .gold-text,
+html[data-theme="dark"] .profit-num {
+  color: #f8ca59;
+}
+html[data-theme="dark"] .profit-num.is-negative,
+html[data-theme="dark"] .neg-text {
+  color: #ff8e7e;
+}
+html[data-theme="dark"] .badge.spring { background: rgba(138,209,90,0.2);  color: #b7eb8f; border-color: rgba(138,209,90,0.45); }
+html[data-theme="dark"] .badge.summer { background: rgba(246,196,79,0.2);  color: #ffd666; border-color: rgba(246,196,79,0.45); }
+html[data-theme="dark"] .badge.fall   { background: rgba(235,140,78,0.22); color: #ffb584; border-color: rgba(235,140,78,0.45); }
+html[data-theme="dark"] .badge.winter { background: rgba(125,180,224,0.22);color: #a8d4f7; border-color: rgba(125,180,224,0.45); }
+html[data-theme="dark"] .badge.all    { background: rgba(202,184,160,0.18);color: #e4d5c0; border-color: rgba(202,184,160,0.38); }
+html[data-theme="dark"] .badge.green  { background: rgba(138,209,90,0.2);  color: #b7eb8f; border-color: rgba(138,209,90,0.45); }
+html[data-theme="dark"] .badge.gold   { background: rgba(246,196,79,0.2);  color: #ffd666; border-color: rgba(246,196,79,0.45); }
+html[data-theme="dark"] .badge.red    { background: rgba(240,128,112,0.22);color: #ffa396; border-color: rgba(240,128,112,0.45); }
+html[data-theme="dark"] .badge.brown  { background: rgba(214,176,132,0.18);color: #edd5b4; border-color: rgba(214,176,132,0.4); }
+html[data-theme="dark"] .badge.blue   { background: rgba(125,180,224,0.22);color: #a8d4f7; border-color: rgba(125,180,224,0.45); }
+html[data-theme="dark"] .sort-select option {
+  background: #251f1a;
+  color: #f7efe2;
 }
 html[data-theme="dark"] .chip {
-  background: linear-gradient(180deg, #3c3127, #31271f);
-  border-color: #5c4938;
-  color: #e6d4ba;
+  background: linear-gradient(180deg, #3c3228, #312820);
+  border-color: #63503e;
+  color: #f2e4ce;
+}
+html[data-theme="dark"] .chip-buff {
+  background: linear-gradient(180deg, #4b3d1e, #3c3016);
+  border-color: #9e7b2b;
+  color: #ffe082;
+}
+html[data-theme="dark"] .chip-machine {
+  background: linear-gradient(180deg, #2c3c4c, #23303d);
+  border-color: #54728f;
+  color: #c5dff5;
 }
 html[data-theme="dark"] .chip-link {
-  background: linear-gradient(180deg, #293c21, #22321b);
-  border-color: #588a3c;
-  color: #b7e892;
+  background: linear-gradient(180deg, #293e20, #213219);
+  border-color: #639a43;
+  color: #c7f2a4;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 html[data-theme="dark"] .chip-machine.chip-link {
-  background: linear-gradient(180deg, #243342, #1d2a36);
-  border-color: #4f708f;
-  color: #b4d4f0;
+  background: linear-gradient(180deg, #25384a, #1d2c3b);
+  border-color: #597ea1;
+  color: #c5dff5;
 }
 html[data-theme="dark"] .card.is-checked {
-  background: linear-gradient(180deg, #283622 0%, var(--card) 55%);
+  background: linear-gradient(180deg, #273720 0%, var(--card) 55%);
 }
 html[data-theme="dark"] .dash-bar {
-  background: #44362a;
+  background: #46392d;
 }
-html[data-theme="dark"] .q-normal  { background: #43372b; color: #dfd0b8; }
-html[data-theme="dark"] .q-silver  { background: #363e47; color: #cfd8e3; }
-html[data-theme="dark"] .q-gold    { background: #4c3d1e; color: #f6ce67; }
-html[data-theme="dark"] .q-iridium { background: #3e294e; color: #d8aef8; }
+html[data-theme="dark"] .q-normal  { background: #43372b; color: #f0e3cf; }
+html[data-theme="dark"] .q-silver  { background: #363e47; color: #dbe4ef; }
+html[data-theme="dark"] .q-gold    { background: #4c3d1e; color: #ffd978; }
+html[data-theme="dark"] .q-iridium { background: #3e294e; color: #e2beff; }
 
 /* ===== 季节月历（4×7 网格，星露谷皮埃尔门口日历风格） ===== */
 .cal-wrap {
