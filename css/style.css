@@ -1453,6 +1453,35 @@ html[data-theme="dark"] body::before {
 html[data-theme="dark"] .site-head {
   background: linear-gradient(180deg, #2b221b, #201914);
 }
+html[data-theme="dark"] .nav {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 42px, rgba(0, 0, 0, 0.24) 42px 44px),
+    linear-gradient(180deg, #32261d, #221a14);
+  background-attachment: local, scroll;
+}
+html[data-theme="dark"] .nav-title {
+  color: #fff3de;
+}
+html[data-theme="dark"] .nav-group-title {
+  color: #e6c693;
+}
+html[data-theme="dark"] .nav-item {
+  color: #f3e7d3;
+}
+html[data-theme="dark"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff;
+}
+html[data-theme="dark"] .nav-item .nav-count {
+  color: rgba(243, 231, 211, 0.65);
+}
+html[data-theme="dark"] .nav-item.is-active {
+  background: linear-gradient(180deg, #6ea844, #528430);
+  color: #fff;
+}
+html[data-theme="dark"] .nav-item.is-active .nav-count {
+  color: rgba(255, 255, 255, 0.9);
+}
 html[data-theme="dark"] .topbar-btn:hover,
 html[data-theme="dark"] .search-item:hover,
 html[data-theme="dark"] .search-item.is-active {
