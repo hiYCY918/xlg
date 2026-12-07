@@ -2228,8 +2228,8 @@ const REGISTRY = [
       craftedBySection(f.name),
   },
   {
-    id: "mining", stateKey: ["mining"], spriteFor: "", sprite: "diamond", icon: "⛏️", label: "采矿",
-    sub: "矿石与宝石的分布层级", data: "MINERALS", render: renderMining,
+    id: "mining", stateKey: ["mining"], spriteFor: "", sprite: "diamond", icon: "⛏️", label: "采矿与材料",
+    sub: "矿石、宝石、基础资源与怪物战利品的分布与获取", data: "MINERALS", render: renderMining,
     indexExtra: (m) => [m.use, m.type, m.level],
     detail: (m) => detailHead(itemIconHtml(m.id, m.name, MINERAL_ICON), m.name, esc(m.type)) +
       detailSection("分布", kvGrid([
@@ -2978,6 +2978,16 @@ function seedCropChip(s) {
   return linkChip(s.crop);
 }
 
+/* 左侧导航 5 大语义分组：不改 REGISTRY 顺序（保留 NAME_INDEX 同名优先级，R53），
+ * 只在侧栏按游玩场景归组展示，降低 26 个模块平铺时的扫读成本。 */
+const NAV_GROUPS = [
+  { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings"] },
+  { id: "craft",   label: "生产加工",   modules: ["artisan", "crafting", "cooking", "tools"] },
+  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "locations"] },
+  { id: "social",  label: "社交与剧情", modules: ["npc", "events", "festivals", "quests"] },
+  { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "achievements"] },
+];
+
 function buildNav() {
   const nav = $("#nav");
   /* 侧栏小标题：窄屏的图标条模式里由 CSS 隐藏 */
@@ -2986,20 +2996,38 @@ function buildNav() {
   title.textContent = "模 块";
   nav.appendChild(title);
 
-  MODULES.forEach((m) => {
+  const modMap = new Map(MODULES.map((m) => [m.id, m]));
+  const rendered = new Set();
+
+  function appendModBtn(m) {
     const b = document.createElement("button");
     b.className = "nav-item";
     b.dataset.module = m.id;
     const sec = REGISTRY.find((s) => s.id === m.id);
     const count = (sec && MODULE_DATA[sec.dataRef] ? MODULE_DATA[sec.dataRef].length : 0);
-    /* title 在图标条模式（≤1023px，名称与计数被 CSS 隐藏）下是唯一的可读标签 */
+    /* title 在图标条模式（≤1120px，名称与计数被 CSS 隐藏）下是唯一的可读标签 */
     b.title = m.label + "（" + count + " 条）";
     b.innerHTML = moduleIconHtml(m) +
       `<span class="nav-label">${esc(m.label)}</span>` +
       `<span class="nav-count">${count}</span>`;
     b.addEventListener("click", () => gotoItem(m.id, null));
     nav.appendChild(b);
+    rendered.add(m.id);
+  }
+
+  NAV_GROUPS.forEach((g) => {
+    const grpMods = g.modules.map((id) => modMap.get(id)).filter(Boolean);
+    if (!grpMods.length) return;
+    const head = document.createElement("div");
+    head.className = "nav-group-title";
+    head.dataset.group = g.id;
+    head.textContent = g.label;
+    nav.appendChild(head);
+    grpMods.forEach(appendModBtn);
   });
+
+  /* 兜底：若将来新增模块忘了加入 NAV_GROUPS，仍追加到末尾保证可达 */
+  MODULES.forEach((m) => { if (!rendered.has(m.id)) appendModBtn(m); });
 }
 
 function buildSections() {

@@ -345,6 +345,21 @@ body::before {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07);
   user-select: none;
 }
+/* 侧栏分组小标题：高度与 .nav-item 同为 42px（+ 2px 间距 = 44px），
+ * 严格落在木板缝整格周期上，不会打乱下方所有条目的对齐。 */
+.nav-group-title {
+  height: 42px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: rgba(255, 224, 168, 0.78);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
 /* 选中态做成游戏里的「标签页」：内高光 + 底部压边。
  * ⚠️ 竖排里**不加 translateY(-1px)**：那 1px 上浮会让选中项压到上方的木板缝上，
  * 与"条目和缝对齐"直接冲突。横排（≤640）时再把它加回来——那里本来就是标签页形态。 */
@@ -1178,7 +1193,7 @@ body::before {
   /* 上内边距归零：标题藏起来后，第一个条目直接从 0 开始，
    * 才能继续与 44px 一格的木板缝对齐（否则整体错开 14px） */
   .nav { padding: 0 8px 14px; align-items: center; }
-  .nav-title { display: none; }
+  .nav-title, .nav-group-title { display: none; }
   /* 只留图标；名称与计数藏起来（title 属性仍然可读） */
   .nav-label, .nav-item .nav-count { display: none; }
   /* 高度保持 42px（行距 44 不能变，否则木板缝又对不上） */

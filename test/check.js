@@ -150,7 +150,7 @@ const src =
   "CHECKLIST_KEY,CHECKLIST_CATS,readChecklist,isChecked,toggleChecked,checkedCount," +
   "searchIndexEntries,cropCalc,seasonDashboardData,buildSeasonDashboardHtml," +
   "progressOverviewData,buildProgressDashboardHtml," +
-  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc," +
+  "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -1693,6 +1693,18 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 背景默认贴在元素的盒子上、不随内容滚动；侧栏能独立滚动，不加 local 一滚就错位 */
   log(/background-attachment: local/.test(cssSrc),
     "木板缝那层用 background-attachment: local（侧栏自身滚动时缝跟着内容走）");
+
+  /* 侧栏 5 大语义分组：必须覆盖全部 26 个模块且无重复，分组标题高度与条目一致（对齐木板缝） */
+  const grpIds = data.NAV_GROUPS.flatMap((g) => g.modules);
+  const grpDup = [...new Set(grpIds.filter((v, i) => grpIds.indexOf(v) !== i))];
+  const navModIds = data.MODULES.map((m) => m.id);
+  const grpMiss = navModIds.filter((id) => grpIds.indexOf(id) < 0);
+  log(data.NAV_GROUPS.length === 5 && grpDup.length === 0 && grpMiss.length === 0 && grpIds.length === navModIds.length,
+    "侧栏 5 大分组覆盖全部 " + navModIds.length + " 个模块且无重复" +
+    (grpDup.length ? "：重复 " + grpDup.join(",") : "") + (grpMiss.length ? "：漏 " + grpMiss.join(",") : ""));
+  const grpTitleH = num(/\.nav-group-title \{[\s\S]*?height: (\d+)px;/, cssSrc);
+  log(grpTitleH !== null && grpTitleH === itemH && /\.nav-group-title \{[\s\S]*?flex:\s*0 0 auto;/.test(cssSrc),
+    "侧栏分组标题高度 == 条目高且不压缩，保持木板缝对齐（" + grpTitleH + " == " + itemH + "）");
 
   /* ---------- 22. 视觉资源 ---------- */
   console.log("\n=== 22. 视觉资源（模块图标贴图） ===");
