@@ -2333,7 +2333,7 @@ function renderLocations() {
  * 49 个成就，每个一张**平台图标**（Steam 插图，64×64，1:1 落在 .icon-md 图标位）。
  * 不用「游戏内图标」的原因：那个只有 12 种星星徽章、多条共用，而且有 10 条在 Wiki 上本来就是空的。
  * unlock 是解锁的奖励物品（多为帽子），**帽子模块本站没做**，所以它是纯文本而不是可跳转 chip。 */
-/* ---- 1.6 力量书（19 本永久被动书籍） ---- */
+/* ---- 1.6 书籍（19 本书摊永久被动书籍） ---- */
 function renderBooks() {
   const body = $("#body-books");
   body.innerHTML = "";
@@ -2353,13 +2353,13 @@ function renderBooks() {
     return `
       <div ${cardAttrs(b.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("books", b.id, done, "已读", "标记已读")}
-        ${itemIconHtml("bookseller", b.name, GENERIC_ICON)}
+        ${itemIconHtml(b.id, b.name, GENERIC_ICON)}
         <h3>${esc(b.name)}</h3>
-        <div><span class="badge green">力量书</span> <span class="badge brown">${esc(b.sub)}</span></div>
+        <div><span class="badge green">书籍</span> <span class="badge brown">${esc(b.sub)}</span></div>
         <div class="meta">${label("获取")}${esc(b.source)}</div>
         <div class="foot"><span class="muted">${esc(b.effect)}</span></div>
       </div>`;
-  }).join("") || emptyState("全部力量书均已阅读");
+  }).join("") || emptyState("全部书籍均已阅读");
   body.appendChild(grid);
 }
 
@@ -2401,7 +2401,7 @@ function renderWalnuts() {
     return `
       <div ${cardAttrs(w.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("walnuts", w.id, done, "已收", "标记已收")}
-        ${itemIconHtml("ginger-island", w.name, GENERIC_ICON)}
+        ${itemIconHtml("golden-walnut", w.name, GENERIC_ICON)}
         <h3>${esc(w.name)}</h3>
         <div><span class="badge brown">${esc(w.region)}</span> <span class="badge gold">${w.qty} 颗</span></div>
         <div class="meta">${label("获取")}${esc(w.source)}</div>
@@ -2422,7 +2422,7 @@ function renderFarmMaps() {
   grid.className = "grid";
   grid.innerHTML = FARM_MAPS.map((f) => `
     <div ${cardAttrs(f.id)}>
-      ${itemIconHtml("farm", f.name, GENERIC_ICON)}
+      ${itemIconHtml(f.id, f.name, GENERIC_ICON, "icon-lg")}
       <h3>${esc(f.name)}</h3>
       <div><span class="badge blue">农场地图</span> <span class="badge brown">${esc(f.sub)}</span></div>
       <div class="meta">${label("特色")}${esc(f.source)}</div>
@@ -3128,32 +3128,32 @@ const REGISTRY = [
     },
   },
   {
-    id: "books", stateKey: ["booksTodo"], sprite: "dwarf-scroll-i", icon: "📖", label: "力量书",
-    sub: "1.6 书摊 19 本永久力量书的获取渠道与被动效果（支持勾选已读）", data: "BOOKS", render: renderBooks,
+    id: "books", stateKey: ["booksTodo"], spriteFor: "", sprite: "book-price-catalogue", icon: "📖", label: "书籍",
+    sub: "1.6 书摊 19 本永久被动书籍的获取渠道与效果（支持勾选已读）", data: "BOOKS", render: renderBooks,
     resetFilter: (s) => { s.booksTodo = false; },
     indexExtra: (b) => [b.sub, b.source, b.effect],
-    detail: (b) => detailHead(itemIconHtml("bookseller", b.name, GENERIC_ICON), b.name, "1.6 永久力量书 · " + esc(b.sub)) +
+    detail: (b) => detailHead(itemIconHtml(b.id, b.name, GENERIC_ICON), b.name, "1.6 书籍 · " + esc(b.sub)) +
       detailCheckBar("books", b.id, "已读", "标记为已读") +
       detailSection("基础信息", kvGrid([["价格 / 渠道", b.sub], ["类型", "永久被动能力"]])) +
       detailSection("获取方式", `<p>${esc(b.source)}</p>`) +
       detailSection("永久效果", `<p>${esc(b.effect)}</p>`),
   },
   {
-    id: "walnuts", stateKey: ["walnuts", "walnutsTodo"], sprite: "ginger-island", icon: "🌰", label: "金核桃",
+    id: "walnuts", stateKey: ["walnuts", "walnutsTodo"], sprite: "golden-walnut", icon: "🌰", label: "金核桃",
     sub: "姜岛 130 颗金核桃分区追踪清单（按颗数自动汇总）", data: "WALNUTS", render: renderWalnuts,
     countText: () => walnutCollectedCount() + " / " + walnutTotalCount() + " 颗",
     resetFilter: (s) => { s.walnuts = "全部"; s.walnutsTodo = false; },
     indexExtra: (w) => [w.region, w.source, w.effect],
-    detail: (w) => detailHead(itemIconHtml("ginger-island", w.name, GENERIC_ICON), w.name, esc(w.region) + " · " + w.qty + " 颗金核桃") +
+    detail: (w) => detailHead(itemIconHtml("golden-walnut", w.name, GENERIC_ICON), w.name, esc(w.region) + " · " + w.qty + " 颗金核桃") +
       detailCheckBar("walnuts", w.id, "已收", "标记为已收") +
       detailSection("基础信息", kvGrid([["所属区域", w.region], ["核桃数量", w.qty + " 颗"]])) +
       detailSection("获取方式", `<p>${esc(w.source)}</p>`),
   },
   {
-    id: "farmmaps", stateKey: [], sprite: "farm", icon: "🏡", label: "农场地图",
+    id: "farmmaps", stateKey: [], spriteFor: "", sprite: "farm", icon: "🏡", label: "农场地图",
     sub: "1.6 全 8 种开局农场地图的可耕地规模、特色与推荐流派对比", data: "FARM_MAPS", render: renderFarmMaps,
     indexExtra: (f) => [f.sub, f.source, f.effect],
-    detail: (f) => detailHead(itemIconHtml("farm", f.name, GENERIC_ICON), f.name, "农场地图 · " + esc(f.sub)) +
+    detail: (f) => detailHead(itemIconHtml(f.id, f.name, GENERIC_ICON, "icon-lg"), f.name, "农场地图 · " + esc(f.sub)) +
       detailSection("基础信息", kvGrid([["可耕地规模", f.sub], ["特色机制", f.source]])) +
       detailSection("适合玩法", `<p>${esc(f.effect)}</p>`),
   },
@@ -3801,7 +3801,7 @@ function progressOverviewData() {
       { id: "cooking",      label: "料理图鉴",       done: checkedCount("cooking"),      total: COOKING.length,      unit: "道" },
       { id: "crafting",     label: "打造图鉴",       done: checkedCount("crafting"),     total: CRAFTING.length,     unit: "项" },
       { id: "achievements", label: "成就进度",       done: checkedCount("achievements"), total: ACHIEVEMENTS.length, unit: "项" },
-      { id: "books",        label: "1.6 力量书",     done: checkedCount("books"),        total: BOOKS.length,        unit: "本" },
+      { id: "books",        label: "1.6 书籍",       done: checkedCount("books"),        total: BOOKS.length,        unit: "本" },
       { id: "walnuts",      label: "姜岛金核桃",     done: walnutCollectedCount(),       total: walnutTotalCount(),  unit: "颗" },
     ],
   };

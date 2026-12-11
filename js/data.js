@@ -2860,7 +2860,7 @@ const BOOKS = [
   { id: "book-alleyway-buffet",       name: "小巷自助餐",       sub: "免费 / 书摊",     source: "克林特铁匠铺右侧树后隐藏金色垃圾桶",        effect: "翻找城镇垃圾桶时更容易发现物品" },
   { id: "book-jack-be-nimble",        name: "杰克敏捷，杰克厚实", sub: "挖掘 / 书摊",   source: "挖掘远古斑点 / 书摊",                       effect: "永久增加防御力 +1" },
   { id: "book-woodys-secret",         name: "伍迪的秘籍",       sub: "砍树 / 书摊",     source: "砍倒树木低概率掉落 / 书摊",                 effect: "砍倒树木时有 5% 几率获得双倍木材" },
-  { id: "book-raccoon-journal",       name: "浣熊日记",         sub: "任务 / 书摊",     source: "煤矿森林浣熊家族任务奖励 / 书摊",           effect: "割除杂草时更容易掉落混合种子" },
+  { id: "book-queen-of-sauce",        name: "酱料女皇烹饪书",   sub: "50,000 金",       source: "收集 100 颗金核桃后于书摊购买",             effect: "一次性学会所有尚未掌握的「酱料女皇」电视菜谱" },
   { id: "book-jewels-of-the-sea",     name: "海之宝石",         sub: "宝箱 / 书摊",     source: "钓鱼宝箱低概率获得 / 书摊",                 effect: "钓鱼宝箱有几率额外开出鱼籽" },
   { id: "book-dwarvish-safety-manual",name: "矮人安全手册",     sub: "4,000 金",        source: "矿井入口矮人商店 / 书摊",                   effect: "炸弹爆炸对你自身造成的伤害减少 25%" },
   { id: "book-the-art-o-crabbing",    name: "捕蟹秘籍",         sub: "鱿鱼节 / 书摊",   source: "冬季鱿鱼节奖品 / 书摊",                     effect: "收取蟹笼时有 25% 几率获得双倍渔获" },
