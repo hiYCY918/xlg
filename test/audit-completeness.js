@@ -210,7 +210,9 @@ const SYSTEMS = [];
     BUNDLES: "收集包：条目本身就是清单，Wiki 侧没有可比的分类全集",
     BUNDLE_ROOMS: "同上",
     CALENDAR: "季节日历：派生月历视图，复用 NPCS 生日与 FESTIVALS 节日，Wiki 侧无分类全集",
-    GUIDES: "1.6 专题：力量书/姜岛金核桃/农场地图攻略清单，Wiki 侧无单一分类全集",
+    BOOKS: "1.6 力量书：19 本永久被动书籍清单，Wiki 侧无单一分类全集",
+    WALNUTS: "姜岛金核桃：130 颗分区追踪清单，Wiki 侧无分类全集",
+    FARM_MAPS: "农场地图：1.6 全 8 种开局地图对比，Wiki 侧无分类全集",
   };
   const DECLARED = [...DATA_SRC.matchAll(/^const ([A-Z_][A-Z0-9_]*) = \[/gm)].map((m) => m[1]);
   const MISSING = DECLARED.filter((n) => EXPOSED.indexOf(n) < 0 && !NOT_EXPOSED[n]);

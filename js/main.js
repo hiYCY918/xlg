@@ -395,7 +395,8 @@ function moduleIconHtml(m) {
   weapons: "全部",
   dashSeason: "春", dashWeather: "全部",
   calSeason: "春", calRoutine: true,
-  guides: "全部", guidesTodo: false,
+  booksTodo: false,
+  walnuts: "全部", walnutsTodo: false,
   giftNpcs: [],
 };
 
@@ -1885,8 +1886,6 @@ function toggleChecked(cat, id) {
 function checkedCount(cat) {
   const all = readChecklist();
   const sub = all[cat] || {};
-  if (cat === "books") return GUIDES.filter((g) => g.cat === "书籍" && sub[g.id] === true).length;
-  if (cat === "walnuts") return GUIDES.filter((g) => g.cat === "金核桃" && sub[g.id] === true).length;
   const arr = (SECTION[cat] && SECTION[cat].data) || [];
   let n = 0;
   for (let i = 0; i < arr.length; i++) if (sub[arr[i].id] === true) n++;
@@ -1895,10 +1894,10 @@ function checkedCount(cat) {
 function walnutCollectedCount() {
   const all = readChecklist();
   const sub = all.walnuts || {};
-  return GUIDES.filter((g) => g.cat === "金核桃" && sub[g.id] === true).reduce((s, g) => s + (g.qty || 0), 0);
+  return WALNUTS.filter((w) => sub[w.id] === true).reduce((s, w) => s + (w.qty || 0), 0);
 }
 function walnutTotalCount() {
-  return GUIDES.filter((g) => g.cat === "金核桃").reduce((s, g) => s + (g.qty || 0), 0);
+  return WALNUTS.reduce((s, w) => s + (w.qty || 0), 0);
 }
 function checkBtnHtml(cat, id, done, doneLabel, todoLabel) {
   return `<button type="button" class="check-toggle${done ? " is-done" : ""}" data-check-cat="${esc(cat)}" data-check-id="${esc(id)}" aria-pressed="${done ? "true" : "false"}">${esc(done ? doneLabel : todoLabel)}</button>`;
@@ -2334,71 +2333,101 @@ function renderLocations() {
  * 49 个成就，每个一张**平台图标**（Steam 插图，64×64，1:1 落在 .icon-md 图标位）。
  * 不用「游戏内图标」的原因：那个只有 12 种星星徽章、多条共用，而且有 10 条在 Wiki 上本来就是空的。
  * unlock 是解锁的奖励物品（多为帽子），**帽子模块本站没做**，所以它是纯文本而不是可跳转 chip。 */
-/* ---- 1.6 专题与机制（19 本永久力量书 + 姜岛 130 金核桃 + 8 种农场地图） ---- */
-function guideCheckCat(g) {
-  if (g.cat === "书籍") return "books";
-  if (g.cat === "金核桃") return "walnuts";
-  return "";
-}
-function renderGuides() {
-  const body = $("#body-guides");
+/* ---- 1.6 力量书（19 本永久被动书籍） ---- */
+function renderBooks() {
+  const body = $("#body-books");
   body.innerHTML = "";
-  const bookTotal = GUIDES.filter((g) => g.cat === "书籍").length;
-  const bookDone = checkedCount("books");
-  const wnDone = walnutCollectedCount();
-  const wnTotal = walnutTotalCount();
-  const farmTotal = GUIDES.filter((g) => g.cat === "农场地图").length;
-
-  const list = GUIDES.filter((g) => {
-    const okCat = state.guides === "全部" || g.cat === state.guides;
-    if (!okCat) return false;
-    if (!state.guidesTodo) return true;
-    const ck = guideCheckCat(g);
-    return ck ? !isChecked(ck, g.id) : false;
-  });
-  const total = updateModuleCount(SECTION.guides);
-  setShown("guides", list.length, total);
+  const list = BOOKS.filter((b) => !state.booksTodo || !isChecked("books", b.id));
+  const total = updateModuleCount(SECTION.books);
+  setShown("books", list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(chipBar([
-    { value: "全部", label: "全部" },
-    { value: "书籍", label: `1.6 书籍 (${bookDone}/${bookTotal})` },
-    { value: "金核桃", label: `姜岛金核桃 (${wnDone}/${wnTotal}颗)` },
-    { value: "农场地图", label: `农场地图 (${farmTotal})` },
-  ], state.guides, (v) => { state.guides = v; renderGuides(); }));
+  toolbar.appendChild(todoFilterBar("books", state.booksTodo, (v) => { state.booksTodo = v; renderBooks(); }, "已读"));
+  body.appendChild(toolbar);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = list.map((b) => {
+    const done = isChecked("books", b.id);
+    return `
+      <div ${cardAttrs(b.id, done ? "is-checked" : "")}>
+        ${checkBtnHtml("books", b.id, done, "已读", "标记已读")}
+        ${itemIconHtml("bookseller", b.name, GENERIC_ICON)}
+        <h3>${esc(b.name)}</h3>
+        <div><span class="badge green">力量书</span> <span class="badge brown">${esc(b.sub)}</span></div>
+        <div class="meta">${label("获取")}${esc(b.source)}</div>
+        <div class="foot"><span class="muted">${esc(b.effect)}</span></div>
+      </div>`;
+  }).join("") || emptyState("全部力量书均已阅读");
+  body.appendChild(grid);
+}
+
+/* ---- 姜岛 130 颗金核桃追踪清单 ---- */
+const WALNUT_REGIONS = ["全部", "姜岛东部", "姜岛南部", "姜岛北部", "姜岛西部", "火山地牢", "全岛通用"];
+function renderWalnuts() {
+  const body = $("#body-walnuts");
+  body.innerHTML = "";
+  const wnDone = walnutCollectedCount();
+  const wnTotal = walnutTotalCount();
+  const list = WALNUTS.filter((w) => {
+    const okReg = state.walnuts === "全部" || w.region === state.walnuts;
+    const okTodo = !state.walnutsTodo || !isChecked("walnuts", w.id);
+    return okReg && okTodo;
+  });
+  const total = updateModuleCount(SECTION.walnuts);
+  setShown("walnuts", list.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar(
+    WALNUT_REGIONS.map((r) => ({ value: r, label: r === "全部" ? "全部区域" : r })),
+    state.walnuts,
+    (v) => { state.walnuts = v; renderWalnuts(); }
+  ));
   toolbar.appendChild(controlRow(
     chipBar([
-      { value: false, label: "全部条目" },
-      { value: true, label: "只看未完成（书籍/金核桃）" },
-    ], !!state.guidesTodo, (v) => { state.guidesTodo = v; renderGuides(); }),
-    hintNode(`力量书已读 ${bookDone}/${bookTotal} 本 · 金核桃已收 ${wnDone}/${wnTotal} 颗`)
+      { value: false, label: `已收 ${wnDone} / ${wnTotal} 颗` },
+      { value: true, label: "只看未收集" },
+    ], !!state.walnutsTodo, (v) => { state.walnutsTodo = v; renderWalnuts(); }),
+    hintNode("按区域勾选已找到的金核桃，进度自动累加至 130 颗")
   ));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = list.map((g) => {
-    const ck = guideCheckCat(g);
-    const done = ck ? isChecked(ck, g.id) : false;
-    const btn = ck
-      ? checkBtnHtml(ck, g.id, done, ck === "books" ? "已读" : "已收", ck === "books" ? "标记已读" : "标记已收")
-      : "";
-    const sprite = g.cat === "书籍" ? "bookseller" : (g.cat === "金核桃" ? "ginger-island" : "farm");
-    const badge = g.cat === "金核桃"
-      ? `<span class="badge brown">${esc(g.region)}</span> <span class="badge gold">${g.qty} 颗</span>`
-      : `<span class="badge ${g.cat === "书籍" ? "green" : "blue"}">${esc(g.cat)}</span>` +
-        (g.sub ? ` <span class="badge brown">${esc(g.sub)}</span>` : "");
+  grid.innerHTML = list.map((w) => {
+    const done = isChecked("walnuts", w.id);
     return `
-      <div ${cardAttrs(g.id, done ? "is-checked" : "")}>
-        ${btn}
-        ${itemIconHtml(sprite, g.name, GENERIC_ICON)}
-        <h3>${esc(g.name)}</h3>
-        <div>${badge}</div>
-        <div class="meta">${label(g.cat === "农场地图" ? "特色" : "获取")}${esc(g.source)}</div>
-        <div class="foot"><span class="muted">${esc(g.effect)}</span></div>
+      <div ${cardAttrs(w.id, done ? "is-checked" : "")}>
+        ${checkBtnHtml("walnuts", w.id, done, "已收", "标记已收")}
+        ${itemIconHtml("ginger-island", w.name, GENERIC_ICON)}
+        <h3>${esc(w.name)}</h3>
+        <div><span class="badge brown">${esc(w.region)}</span> <span class="badge gold">${w.qty} 颗</span></div>
+        <div class="meta">${label("获取")}${esc(w.source)}</div>
+        <div class="foot"><span class="muted">${esc(w.effect)}</span></div>
       </div>`;
-  }).join("") || emptyState("没有符合条件的专题条目");
+  }).join("") || emptyState("该区域金核桃已全部收集");
+  body.appendChild(grid);
+}
+
+/* ---- 农场地图对比（1.6 全 8 种） ---- */
+function renderFarmMaps() {
+  const body = $("#body-farmmaps");
+  body.innerHTML = "";
+  const total = updateModuleCount(SECTION.farmmaps);
+  setShown("farmmaps", FARM_MAPS.length, total);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = FARM_MAPS.map((f) => `
+    <div ${cardAttrs(f.id)}>
+      ${itemIconHtml("farm", f.name, GENERIC_ICON)}
+      <h3>${esc(f.name)}</h3>
+      <div><span class="badge blue">农场地图</span> <span class="badge brown">${esc(f.sub)}</span></div>
+      <div class="meta">${label("特色")}${esc(f.source)}</div>
+      <div class="foot"><span class="muted">${esc(f.effect)}</span></div>
+    </div>`).join("");
   body.appendChild(grid);
 }
 
@@ -3099,25 +3128,34 @@ const REGISTRY = [
     },
   },
   {
-    id: "guides", stateKey: ["guides", "guidesTodo"], sprite: "dwarf-scroll-i", icon: "📖", label: "1.6 专题",
-    sub: "1.6 书摊永久力量书、姜岛 130 金核桃追踪清单与 8 种农场地图对比", data: "GUIDES", render: renderGuides,
-    resetFilter: (s) => { s.guides = "全部"; s.guidesTodo = false; },
-    indexExtra: (g) => [g.cat, g.region, g.sub, g.source, g.effect],
-    detail: (g) => {
-      const ck = guideCheckCat(g);
-      const sprite = g.cat === "书籍" ? "bookseller" : (g.cat === "金核桃" ? "ginger-island" : "farm");
-      const subText = g.cat === "金核桃" ? `${g.region} · ${g.qty} 颗金核桃` : (g.cat + (g.sub ? " · " + g.sub : ""));
-      const kv = [
-        ["分类", g.cat],
-        [g.cat === "农场地图" ? "规模" : (g.cat === "金核桃" ? "区域" : "价格/渠道"), g.region || g.sub || "—"],
-      ];
-      if (g.qty) kv.push(["核桃数量", g.qty + " 颗"]);
-      return detailHead(itemIconHtml(sprite, g.name, GENERIC_ICON), g.name, esc(subText)) +
-        (ck ? detailCheckBar(ck, g.id, ck === "books" ? "已读" : "已收", ck === "books" ? "标记为已读" : "标记为已收") : "") +
-        detailSection("基础信息", kvGrid(kv)) +
-        detailSection(g.cat === "农场地图" ? "地图特色" : "获取方式", `<p>${esc(g.source)}</p>`) +
-        detailSection(g.cat === "农场地图" ? "适合玩法" : "永久效果 / 说明", `<p>${esc(g.effect)}</p>`);
-    },
+    id: "books", stateKey: ["booksTodo"], sprite: "dwarf-scroll-i", icon: "📖", label: "力量书",
+    sub: "1.6 书摊 19 本永久力量书的获取渠道与被动效果（支持勾选已读）", data: "BOOKS", render: renderBooks,
+    resetFilter: (s) => { s.booksTodo = false; },
+    indexExtra: (b) => [b.sub, b.source, b.effect],
+    detail: (b) => detailHead(itemIconHtml("bookseller", b.name, GENERIC_ICON), b.name, "1.6 永久力量书 · " + esc(b.sub)) +
+      detailCheckBar("books", b.id, "已读", "标记为已读") +
+      detailSection("基础信息", kvGrid([["价格 / 渠道", b.sub], ["类型", "永久被动能力"]])) +
+      detailSection("获取方式", `<p>${esc(b.source)}</p>`) +
+      detailSection("永久效果", `<p>${esc(b.effect)}</p>`),
+  },
+  {
+    id: "walnuts", stateKey: ["walnuts", "walnutsTodo"], sprite: "ginger-island", icon: "🌰", label: "金核桃",
+    sub: "姜岛 130 颗金核桃分区追踪清单（按颗数自动汇总）", data: "WALNUTS", render: renderWalnuts,
+    countText: () => walnutCollectedCount() + " / " + walnutTotalCount() + " 颗",
+    resetFilter: (s) => { s.walnuts = "全部"; s.walnutsTodo = false; },
+    indexExtra: (w) => [w.region, w.source, w.effect],
+    detail: (w) => detailHead(itemIconHtml("ginger-island", w.name, GENERIC_ICON), w.name, esc(w.region) + " · " + w.qty + " 颗金核桃") +
+      detailCheckBar("walnuts", w.id, "已收", "标记为已收") +
+      detailSection("基础信息", kvGrid([["所属区域", w.region], ["核桃数量", w.qty + " 颗"]])) +
+      detailSection("获取方式", `<p>${esc(w.source)}</p>`),
+  },
+  {
+    id: "farmmaps", stateKey: [], sprite: "farm", icon: "🏡", label: "农场地图",
+    sub: "1.6 全 8 种开局农场地图的可耕地规模、特色与推荐流派对比", data: "FARM_MAPS", render: renderFarmMaps,
+    indexExtra: (f) => [f.sub, f.source, f.effect],
+    detail: (f) => detailHead(itemIconHtml("farm", f.name, GENERIC_ICON), f.name, "农场地图 · " + esc(f.sub)) +
+      detailSection("基础信息", kvGrid([["可耕地规模", f.sub], ["特色机制", f.source]])) +
+      detailSection("适合玩法", `<p>${esc(f.effect)}</p>`),
   },
 ];
 
@@ -3125,7 +3163,7 @@ const REGISTRY = [
 const MODULE_DATA = {
   CROPS, COLLECTIBLES, FISH, MINERALS, MONSTERS, QUESTS, NPCS, FESTIVALS, EVENTS,
   BUNDLES, BUNDLE_ROOMS, COOKING, CRAFTING, ARTISAN, ARTIFACTS, MUSEUM_MINERALS, SEEDS, FRUIT_TREES, TREES, ANIMALS,
-  ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS, CALENDAR, GUIDES,
+  ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS, CALENDAR, BOOKS, WALNUTS, FARM_MAPS,
 };
 /* 打造的分类清单：从数据派生，新增分类自动出现在筛选栏（避免「内容存在但不可达」） */
 const CRAFT_CATS = [...new Set(CRAFTING.map((c) => c.cat))];
@@ -3349,11 +3387,11 @@ function seedCropChip(s) {
 /* 左侧导航 5 大语义分组：不改 REGISTRY 顺序（保留 NAME_INDEX 同名优先级，R53），
  * 只在侧栏按游玩场景归组展示，降低 26 个模块平铺时的扫读成本。 */
 const NAV_GROUPS = [
-  { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings"] },
+  { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings", "farmmaps"] },
   { id: "craft",   label: "生产加工",   modules: ["artisan", "crafting", "cooking", "tools"] },
-  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "locations"] },
+  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "locations", "walnuts"] },
   { id: "social",  label: "社交与剧情", modules: ["calendar", "npc", "events", "festivals", "quests"] },
-  { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "achievements", "guides"] },
+  { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "achievements", "books"] },
 ];
 
 function buildNav() {
@@ -3763,8 +3801,8 @@ function progressOverviewData() {
       { id: "cooking",      label: "料理图鉴",       done: checkedCount("cooking"),      total: COOKING.length,      unit: "道" },
       { id: "crafting",     label: "打造图鉴",       done: checkedCount("crafting"),     total: CRAFTING.length,     unit: "项" },
       { id: "achievements", label: "成就进度",       done: checkedCount("achievements"), total: ACHIEVEMENTS.length, unit: "项" },
-      { id: "guides",       label: "1.6 力量书",     done: checkedCount("books"),        total: GUIDES.filter((g) => g.cat === "书籍").length, unit: "本" },
-      { id: "guides",       label: "姜岛金核桃",     done: walnutCollectedCount(),       total: walnutTotalCount(),  unit: "颗" },
+      { id: "books",        label: "1.6 力量书",     done: checkedCount("books"),        total: BOOKS.length,        unit: "本" },
+      { id: "walnuts",      label: "姜岛金核桃",     done: walnutCollectedCount(),       total: walnutTotalCount(),  unit: "颗" },
     ],
   };
 }
@@ -4192,10 +4230,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (chk) {
       if (e.stopPropagation) e.stopPropagation();
       const cat = chk.dataset.checkCat;
-      if (toggleChecked(cat, chk.dataset.checkId)) {
-        if (SECTION[cat]) SECTION[cat].render();
-        else if (cat === "books" || cat === "walnuts") renderGuides();
-      }
+      if (toggleChecked(cat, chk.dataset.checkId) && SECTION[cat]) SECTION[cat].render();
       return;
     }
     /* 收集包的捐赠勾选框优先于卡片点击处理，否则勾选会顺手弹出详情 */
@@ -4313,14 +4348,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dchk) {
       const cat = dchk.dataset.detailCheckCat;
       const id = dchk.dataset.detailCheckId;
-      if (toggleChecked(cat, id)) {
-        if (SECTION[cat]) {
-          SECTION[cat].render();
-          openDetail(cat, id);
-        } else if (cat === "books" || cat === "walnuts") {
-          renderGuides();
-          openDetail("guides", id);
-        }
+      if (toggleChecked(cat, id) && SECTION[cat]) {
+        SECTION[cat].render();
+        openDetail(cat, id);
       }
       return;
     }
