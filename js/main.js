@@ -496,6 +496,12 @@ function renderCrops() {
     }, "cropProc"),
     hintNode(isCustom ? "已按所选职业/肥料/加工口径重算每日净收益（不含肥料成本）" : (state.cropSort === "profit" ? "按 28 天季节的每日净收益排序" : ""))
   ));
+  const cmpBtn = document.createElement("button");
+  cmpBtn.type = "button";
+  cmpBtn.className = "progress-btn";
+  cmpBtn.textContent = "温室 / 畜牧收益对比";
+  cmpBtn.addEventListener("click", () => openProfitCompareModal("greenhouse"));
+  toolbar.appendChild(cmpBtn);
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -652,22 +658,44 @@ const MAIN_LOCS = ["矿井", "沙漠矿洞", "姜岛"];
 function renderCombat() {
   const body = $("#body-combat");
   body.innerHTML = "";
-  const list = MONSTERS.filter((m) => {
+  const isSlayer = state.combat === "公会目标";
+  const slayerDone = checkedCount("slayer");
+  const list = isSlayer ? [] : MONSTERS.filter((m) => {
     if (state.combat === "全部") return true;
     if (state.combat === "其他") return !MAIN_LOCS.some((l) => m.location.includes(l));
     return m.location.includes(state.combat);
   });
   const total = updateModuleCount(SECTION.combat);
-  setShown("combat", list.length, total);
+  setShown("combat", isSlayer ? SLAYER_GOALS.length : list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
+  const locChips = COMBAT_LOCS.map((l) => ({ value: l, label: l }));
+  locChips.push({ value: "公会目标", label: `公会清除目标（${slayerDone}/${SLAYER_GOALS.length}）` });
   toolbar.appendChild(chipBar(
-    COMBAT_LOCS.map((l) => ({ value: l, label: l })),
+    locChips,
     state.combat,
     (v) => { state.combat = v; renderCombat(); }
   ));
   body.appendChild(toolbar);
+
+  if (isSlayer) {
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    grid.innerHTML = SLAYER_GOALS.map((g) => {
+      const done = isChecked("slayer", g.id);
+      return `
+        <div class="card${done ? " is-done" : ""}">
+          <h3>${esc(g.name)} <span class="badge red">击杀 ${g.need} 只</span></h3>
+          ${checkBtnHtml("slayer", g.id, done, "已完成", "标记完成")}
+          <div class="meta">${label("推荐地点")}${esc(g.loc)}</div>
+          <div class="meta">${label("吉尔奖励")}<span class="chip-list">${linkChip(g.reward)}</span></div>
+          <div class="foot muted">${esc(g.effect)}</div>
+        </div>`;
+    }).join("");
+    body.appendChild(grid);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -768,8 +796,22 @@ function calendarSeasonDays(season) {
   const festByDay = new Map();
   FESTIVALS.forEach((f) => {
     if (f.season !== s || !f.day) return;
-    if (!festByDay.has(f.day)) festByDay.set(f.day, []);
-    festByDay.get(f.day).push(f);
+    const rawDay = String(f.day).trim();
+    const range = rawDay.match(/^(\d+)\s*[-–~]\s*(\d+)$/);
+    if (range) {
+      const a = Number(range[1]);
+      const b = Number(range[2]);
+      for (let d = a; d <= b && d <= 28; d++) {
+        if (!festByDay.has(d)) festByDay.set(d, []);
+        festByDay.get(d).push(f);
+      }
+      return;
+    }
+    const single = Number(rawDay);
+    if (single >= 1 && single <= 28) {
+      if (!festByDay.has(single)) festByDay.set(single, []);
+      festByDay.get(single).push(f);
+    }
   });
   const days = [];
   for (let d = 1; d <= 28; d++) {
@@ -1358,6 +1400,12 @@ function renderProducts() {
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(PRODUCT_FILTERS, state.products, (v) => { state.products = v; renderProducts(); }));
   toolbar.appendChild(controlRow(hintNode("牧场动物的产物大多可以直接出售，也可以加工成工匠制品卖出更高价")));
+  const cmpBtn = document.createElement("button");
+  cmpBtn.type = "button";
+  cmpBtn.className = "progress-btn";
+  cmpBtn.textContent = "畜牧 / 温室收益对比";
+  cmpBtn.addEventListener("click", () => openProfitCompareModal("livestock"));
+  toolbar.appendChild(cmpBtn);
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -1849,7 +1897,7 @@ const MUSEUM_REWARDS = [
  * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
  * ============================================================ */
 const CHECKLIST_KEY = "xlg.checklist.v1";
-const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery"];
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer"];
 function readChecklist() {
   try {
     const raw = localStorage.getItem(CHECKLIST_KEY);
@@ -1889,7 +1937,7 @@ function toggleChecked(cat, id) {
 function checkedCount(cat) {
   const all = readChecklist();
   const sub = all[cat] || {};
-  const arr = (SECTION[cat] && SECTION[cat].data) || [];
+  const arr = (SECTION[cat] && SECTION[cat].data) || (cat === "slayer" ? SLAYER_GOALS : []);
   let n = 0;
   for (let i = 0; i < arr.length; i++) if (sub[arr[i].id] === true) n++;
   return n;
@@ -2287,8 +2335,8 @@ function parseStardewSaveXml(xmlText) {
     gemologist: profIds.has(23),
   };
 
-  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {} };
+  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {} };
 
   /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
@@ -2432,10 +2480,13 @@ function parseStardewSaveXml(xmlText) {
     killCounts[m[1].trim()] = Number(m[2]) || 0;
   }
   let slayerDone = 0;
-  for (let i = 0; i < SAVE_SLAYER_GOALS.length; i++) {
-    const g = SAVE_SLAYER_GOALS[i];
-    const sum = g.names.reduce((s, nm) => s + (killCounts[nm] || 0), 0);
-    if (sum >= g.need) slayerDone++;
+  for (let i = 0; i < SLAYER_GOALS.length; i++) {
+    const g = SLAYER_GOALS[i];
+    const sum = g.monsters.reduce((s, nm) => s + (killCounts[nm] || 0), 0);
+    if (sum >= g.need) {
+      slayerDone++;
+      checklist.slayer[g.id] = true;
+    }
   }
   const friendBlock = xmlBlock(playerXml, "friendshipData");
   let greatFriends = 0;
@@ -3281,15 +3332,17 @@ const REGISTRY = [
   {
     id: "festivals", stateKey: [], sprite: "pumpkin", icon: "🎉", label: "节日",
     sub: "全年节日的日期、地点与玩法", data: "FESTIVALS", render: renderFestivals,
-    indexExtra: (f) => [f.location, f.desc],
-    detail: (f) => detailHead(itemIconHtml("pumpkin", "节日", "🎉"), f.name, `${esc(f.season)}季 ${esc(String(f.day))} 日`) +
+    indexExtra: (f) => [f.location, f.desc, f.prep || "", f.rewards || ""],
+    detail: (f) => detailHead(itemIconHtml("pumpkin", "节日", "🎉"), f.name, `${esc(f.season)}季 · ${esc(String(f.day))}${/^\d/.test(String(f.day)) ? " 日" : ""}`) +
       detailSection("时间地点", kvGrid([
         ["季节", f.season],
-        ["日期", f.day + " 日"],
+        ["日期", /^\d/.test(String(f.day)) ? f.day + " 日" : String(f.day)],
         ["地点", f.location],
         ["时间", f.time],
       ])) +
-      detailSection("介绍", `<p>${esc(f.desc)}</p>`),
+      detailSection("玩法介绍", `<p>${esc(f.desc)}</p>`) +
+      (f.prep ? detailSection("事前准备与攻略", `<p>${esc(f.prep)}</p>`) : "") +
+      (f.rewards ? detailSection("核心兑换与奖励", `<p>${esc(f.rewards)}</p>`) : ""),
   },
   {
     id: "events", stateKey: ["events"], sprite: "fairy-rose", icon: "✨", label: "事件",
@@ -4492,6 +4545,7 @@ function refreshAllAfterSaveImport(reopenFn) {
   renderBooks();
   renderWalnuts();
   renderMastery();
+  renderCombat();
   renderCalendar();
   rerenderPricedModules();
   if (typeof reopenFn === "function") reopenFn();
@@ -4536,11 +4590,13 @@ function perfectionTrackerData() {
   const fishDone = checkedCount("fishing");
   const walnutDone = Math.min(130, Math.max(walnutCollectedCount(), (sv && sv.walnutsFound) || 0));
 
+  const slayerDone = Math.max(checkedCount("slayer"), sv ? sv.slayerDone : 0);
+
   const items = [
     { key: "shipped",      label: "出货收集",     weight: 15, done: sv ? sv.shipped : 0,      total: 145,            fromSave: true,  binary: false, jump: "" },
     { key: "obelisks",     label: "农场 4 座尖塔", weight: 4,  done: sv ? sv.obelisks : 0,     total: 4,              fromSave: true,  binary: false, jump: "buildings" },
     { key: "goldenClock",  label: "黄金时钟",     weight: 10, done: sv && sv.goldenClock ? 1 : 0, total: 1,           fromSave: true,  binary: true,  jump: "buildings" },
-    { key: "slayer",       label: "怪物清除英雄", weight: 10, done: sv ? sv.slayerDone : 0,   total: 12,             fromSave: true,  binary: true,  jump: "combat" },
+    { key: "slayer",       label: "怪物清除英雄", weight: 10, done: slayerDone,               total: SLAYER_GOALS.length, fromSave: false, binary: true,  jump: "combat" },
     { key: "friends",      label: "挚友（满心）", weight: 11, done: sv ? sv.greatFriends : 0, total: 34,             fromSave: true,  binary: false, jump: "npc" },
     { key: "farmerLevel",  label: "农夫等级",     weight: 5,  done: sv ? sv.farmerLevel : 0,  total: 25,             fromSave: true,  binary: false, jump: "skills" },
     { key: "stardrops",    label: "星之果实",     weight: 10, done: sv ? sv.stardrops : 0,    total: 7,              fromSave: true,  binary: true,  jump: "" },
@@ -4878,6 +4934,93 @@ function openGiftHelper() {
   openPanelModal(buildGiftHelperHtml(state.giftNpcs));
 }
 
+/* ============================================================
+ * 高阶收益对比工具（温室 116 格年收益 & 畜牧日收益排行）
+ * ============================================================ */
+function profitCompareData() {
+  const art = state.artisanProf ? 1.4 : 1;
+  const ran = state.profRancher ? 1.2 : 1;
+  const YEAR_DAYS = 112;
+  const GH_TILES = 116;
+
+  const greenhouse = [
+    { name: "上古水果", mod: "crops", id: "ancient-fruit", proc: "小桶酿酒", harvests: 16, unit: Math.round(550 * 3 * art), seed: 0, note: "每 7 天收 1 次，免补种，综合最省心" },
+    { name: "杨桃",     mod: "crops", id: "starfruit",     proc: "小桶酿酒（无肥）", harvests: 8.6, unit: Math.round(750 * 3 * art), seed: 400, note: "配顶级生长激素可达 12 收/年（需每次补种）" },
+    { name: "啤酒花",   mod: "crops", id: "hops",          proc: "小桶淡啤酒", harvests: 112, unit: Math.round(300 * art), seed: 0, note: "理论年产值极高，但每天手摘+走位极肝" },
+    { name: "上古水果", mod: "crops", id: "ancient-fruit", proc: "烘干机果干", harvests: 16, unit: Math.round(((550 * 7.5 + 25) / 5) * art), seed: 0, note: "单果折算值较低但仅需少量烘干机，适合轻度加工" },
+    { name: "菠萝",     mod: "crops", id: "pineapple",     proc: "小桶酿酒", harvests: 16, unit: Math.round(300 * 3 * art), seed: 0, note: "上古水果量产前的优质平替，每 7 天收 1 次" },
+    { name: "草莓",     mod: "crops", id: "strawberry",    proc: "罐头瓶果酱", harvests: 28, unit: Math.round((120 * 2 + 50) * art), seed: 0, note: "每 4 天一收，前期温室过渡好选择" },
+    { name: "宝石甜莓", mod: "crops", id: "sweet-gem-berry", proc: "直接出售", harvests: 4.66, unit: 3000, seed: 1000, note: "不可加工且不吃农耕人加成，仅作收藏/前期爆发" },
+  ].map((x) => {
+    const perPlantYear = Math.round(x.harvests * (x.unit - x.seed));
+    return Object.assign({}, x, {
+      perPlantYear,
+      perDay: Math.round((perPlantYear / YEAR_DAYS) * 10) / 10,
+      ghYear: perPlantYear * GH_TILES,
+    });
+  }).sort((a, b) => b.ghYear - a.ghYear);
+
+  const livestock = [
+    { name: "猪",     mod: "animals", id: "pig",      proc: "松露油（工匠流）",     days: 84,  perDay: Math.round(3 * 1065 * art), note: "按日均 3 颗松露计；冬季与雨天不出栏（年约 84 天）" },
+    { name: "猪",     mod: "animals", id: "pig",      proc: "铱星松露直卖（植物学家）", days: 84, perDay: 3 * 1250, note: "点采集 10 级植物学家免加工直卖，不点工匠时胜过松露油" },
+    { name: "金鸡",   mod: "animals", id: "golden-chicken", proc: "3 瓶金星蛋黄酱", days: 112, perDay: Math.round(3 * 285 * art), note: "100% 完美解锁，全年 112 天稳定高产、占地仅鸡舍" },
+    { name: "鸵鸟",   mod: "animals", id: "ostrich",  proc: "10 瓶金星蛋黄酱",      days: 112, perDay: Math.round((10 * 285 * art) / 7), note: "每 7 天产 1 蛋，加工继承品质，省时省力" },
+    { name: "绵羊",   mod: "animals", id: "sheep",    proc: "织布机布料（均 1.25 块）", days: 112, perDay: Math.round((1.25 * 470 * art) / 3), note: "牧羊人职业可缩短产毛间隔至 1–2 天，收益翻倍" },
+    { name: "奶牛",   mod: "animals", id: "cow",      proc: "大壶牛奶 → 金星奶酪",  days: 112, perDay: Math.round(345 * art), note: "全年 112 天日产，且金星奶酪是骷髅洞穴顶级补给" },
+    { name: "山羊",   mod: "animals", id: "goat",     proc: "大瓶羊奶 → 金星羊奶酪", days: 112, perDay: Math.round((600 * art) / 2), note: "每 2 天产 1 次，进木桶陈酿铱星羊奶酪收益更高" },
+    { name: "鸭",     mod: "animals", id: "duck",     proc: "鸭蛋黄酱（含鸭毛）",   days: 112, perDay: Math.round((375 * art) / 2), note: "每 2 天产蛋或鸭毛，可下水游泳" },
+    { name: "恐龙",   mod: "animals", id: "dinosaur", proc: "恐龙蛋黄酱",           days: 112, perDay: Math.round((800 * art) / 7), note: "1.6 读《珍宝鉴赏指南》后铱星恐龙蛋直卖可达 " + Math.round(700 * 3 * ran) + " 金" },
+  ].map((x) => Object.assign({}, x, {
+    barnYear: x.perDay * x.days * 12,
+  })).sort((a, b) => b.barnYear - a.barnYear);
+
+  return {
+    artisanOn: !!state.artisanProf,
+    rancherOn: !!state.profRancher,
+    greenhouse,
+    livestock,
+  };
+}
+
+function buildProfitCompareHtml(tab) {
+  const cur = tab === "livestock" ? "livestock" : "greenhouse";
+  const d = profitCompareData();
+  const profBadge = d.artisanOn ? "已启用工匠 +40%" : "当前未启用工匠（可在「我的进度」开启全局职业联动）";
+  const tabsHtml = `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${cur === "greenhouse" ? " is-active" : ""}" data-profit-tab="greenhouse">温室 116 格年收益</button>
+      <button type="button" class="filter-chip${cur === "livestock" ? " is-active" : ""}" data-profit-tab="livestock">畜牧日收益排行</button>
+    </div>`;
+
+  const bodyHtml = cur === "greenhouse"
+    ? `<div class="dash-list">${d.greenhouse.map((x, idx) => `
+        <div class="dash-item">
+          <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
+          <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
+          <span class="badge blue">${esc(x.proc)}</span>
+          <span class="dash-sub">单株 <b class="gold-text">${x.perPlantYear.toLocaleString("zh-CN")}</b> 金/年 · 116 格 <b class="gold-text">${(x.ghYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
+        </div>`).join("")}</div>`
+    : `<div class="dash-list">${d.livestock.map((x, idx) => `
+        <div class="dash-item">
+          <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
+          <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
+          <span class="badge blue">${esc(x.proc)}</span>
+          <span class="dash-sub">单只 <b class="gold-text">${x.perDay}</b> 金/天 · 满编 12 只 <b class="gold-text">${(x.barnYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
+        </div>`).join("")}</div>`;
+
+  return detailHead(
+    itemIconHtml("keg", "高阶收益对比", GENERIC_ICON),
+    "高阶收益对比工具",
+    profBadge
+  ) +
+  `<div class="dash-controls">${tabsHtml}</div>` +
+  detailSection(cur === "greenhouse" ? "温室 116 格全年（112 天）收益排行" : "畜牧单只日均 & 满编 12 只年收益排行", bodyHtml);
+}
+
+function openProfitCompareModal(tab) {
+  openPanelModal(buildProfitCompareHtml(tab));
+}
+
 function openDetail(moduleId, id) {
   const renderer = DETAIL_RENDERERS[moduleId];
   if (!renderer) return;
@@ -4957,7 +5100,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (chk) {
       if (e.stopPropagation) e.stopPropagation();
       const cat = chk.dataset.checkCat;
-      if (toggleChecked(cat, chk.dataset.checkId) && SECTION[cat]) SECTION[cat].render();
+      if (toggleChecked(cat, chk.dataset.checkId)) {
+        if (SECTION[cat]) SECTION[cat].render();
+        else if (cat === "slayer") renderCombat();
+      }
       return;
     }
     /* 收集包的捐赠勾选框优先于卡片点击处理，否则勾选会顺手弹出详情 */
@@ -5069,6 +5215,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("[data-gift-clear]")) {
       state.giftNpcs = [];
       openGiftHelper();
+      return;
+    }
+    const ptTab = e.target.closest("[data-profit-tab]");
+    if (ptTab) {
+      openProfitCompareModal(ptTab.dataset.profitTab);
       return;
     }
     const dchk = e.target.closest("[data-detail-check-cat]");

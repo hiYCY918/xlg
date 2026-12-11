@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2958,6 +2958,31 @@ console.log("\n=== 3. 渲染冒烟 ===");
   data.state.dashSeason = "春";
   data.state.calSeason = "春";
   store.clear();
+
+  /* 31.13 P2：冒险家公会清除目标 / 1.6 节日与多日日历 / 温室与畜牧高阶收益对比 */
+  store.clear();
+  log(data.SLAYER_GOALS.length === 12 && data.toggleChecked("slayer", "slayer-dust") &&
+    data.checkedCount("slayer") === 1 &&
+    data.perfectionTrackerData().items.find((x) => x.key === "slayer").done === 1,
+    "冒险家公会 12 项怪物清除目标支持勾选并实时联动完美度追踪仪");
+  store.clear();
+  const springCalDays = data.calendarSeasonDays("春");
+  const desertOn15To17 = [15, 16, 17].every((d) => springCalDays[d - 1].festivals.some((f) => f.id === "desert-festival"));
+  const greenRainHtml = data.DETAIL_RENDERERS.festivals("green-rain");
+  log(desertOn15To17 && greenRainHtml.includes("事前准备与攻略") && greenRainHtml.includes("核心兑换与奖励"),
+    "1.6 多日节日（沙漠节/鳟鱼大赛/鱿鱼节）自动展开至 28 天日历，绿雨等专题含完整准备与奖励攻略");
+  data.state.artisanProf = false;
+  const pcBase = data.profitCompareData();
+  data.state.artisanProf = true;
+  const pcArt = data.profitCompareData();
+  data.state.artisanProf = false;
+  const afBase = pcBase.greenhouse.find((x) => x.id === "ancient-fruit" && x.proc === "小桶酿酒");
+  const afArt = pcArt.greenhouse.find((x) => x.id === "ancient-fruit" && x.proc === "小桶酿酒");
+  log(pcBase.greenhouse.length === 7 && pcBase.livestock.length === 9 &&
+    afArt.unit === Math.round(afBase.unit * 1.4) &&
+    data.buildProfitCompareHtml("greenhouse").includes("温室 116 格") &&
+    data.buildProfitCompareHtml("livestock").includes("满编 12 只"),
+    "温室 116 格与畜牧高阶收益对比联动工匠 +40% 准确重算并正常渲染");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

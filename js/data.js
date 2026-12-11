@@ -937,10 +937,19 @@ const FESTIVALS = [
   { id: "fair",           name: "星露谷展览会", season: "秋", day: 16, location: "广场", time: "09:00-15:00", desc: "展示你的农产品参与评比，还可玩小游戏赢星币。" },
   { id: "spirits-eve",    name: "万灵节",       season: "秋", day: 27, location: "广场", time: "22:00",       desc: "迷宫冒险与南瓜主题庆典，可获得金南瓜。" },
   { id: "festival-of-ice",name: "冰雪节",       season: "冬", day: 8,  location: "森林", time: "09:00-14:00", desc: "限时冰钓比赛，比拼谁钓的鱼最多。" },
-  { id: "desert-festival", name: "沙漠节",   season: "春", day: "15-17", location: "沙漠", time: "10:00起", desc: "沙漠限时盛会，可参加比赛赢取卡利科三花蛋。" },
-  { id: "trout-derby",     name: "鳟鱼大赛", season: "夏", day: "20-21", location: "煤矿森林河流", time: "全天", desc: "限时钓鱼比赛，钓到指定鱼获积分。" },
-  { id: "squid-fest",      name: "鱿鱼节",   season: "冬", day: "11-13", location: "海滩", time: "全天", desc: "钓鱿鱼比赛，可兑换奖品。" },
-  { id: "night-market",    name: "夜市",     season: "冬", day: "15-17", location: "海滩", time: "17:00-02:00", desc: "冬季夜市集市，可乘潜艇钓鱼、购物。" },
+  { id: "desert-festival", name: "沙漠节",   season: "春", day: "15-17", location: "沙漠", time: "10:00起", desc: "1.6 新增春季三日沙漠盛会（需先修好巴士），可下骷髅洞穴冲层、吃厨师免费料理、赛跑押注与逛每日轮换村民摊位，赢取卡利科三花蛋兑换限定物品。",
+    prep: "带齐炸弹/楼梯/食物冲骷髅洞穴拿卡利科雕像积分；每天去厨师摊吃免费叠加增益料理；每日检查两位随机村民的专属摊位（可买到专属武器与稀有家具）。",
+    rewards: "卡利科三花蛋可兑换：魔法糖冰棍、铱洒水器、沙漠节限定家具/服饰、各类稀有种子与村民专属武器。" },
+  { id: "trout-derby",     name: "鳟鱼大赛", season: "夏", day: "20-21", location: "煤矿森林河流", time: "06:10-02:00", desc: "1.6 新增夏季两日钓鱼迷你节日，在煤矿森林河流全天可钓虹鳟鱼（不受原有时段与天气限制），每次钓起有 33% 几率额外获得黄金标签。",
+    prep: "提前备好「虹鳟鱼定向鱼饵」（鱼饵制造机制作）与奇特小面包/海泡布丁等钓鱼增益，配合寻宝者/陷阱浮标效率翻倍；搭帐篷睡在河边可连续两日高强度刷标签。",
+    rewards: "黄金标签可在兑换摊位循环领取：帐篷套件、优质洒水器、农场传送图腾、三倍浓缩咖啡、全能晶球、神秘盒、钻石、装饰挂画等。" },
+  { id: "squid-fest",      name: "鱿鱼节",   season: "冬", day: "12-13", location: "海滩", time: "06:10-02:00", desc: "1.6 新增冬季两日海滩钓鱼迷你节日，海滩全天均可钓到鱿鱼，按当日累计钓获数量分档领取铜/银/金/铱 4 档奖励（两日奖励池不同）。",
+    prep: "提前用鱼饵制造机准备大量「鱿鱼鱼饵」并携带高级鱼竿与钓鱼增益料理；第 1 天钓满 8 条、第 2 天钓满 10 条即可拿满当日最高铱星档全部奖励。",
+    rewards: "按档位直接发放：海泡布丁、蟹壳/神秘盒、三倍浓缩咖啡、高级鱼饵、珍珠、《钓鱼技艺》/《海之宝石》书籍与鱿鱼节限定家具。" },
+  { id: "green-rain",      name: "绿雨（1.6 特殊天气）", season: "夏", day: "随机", location: "全山谷（夏 5/6/7/14/15/16/18/23 之一）", time: "全天", desc: "1.6 新增夏季一年一度的特殊天气事件（前一天电视天气预报会给出异常提示）：全图长满巨型杂草、蕨菜与长满苔藓的绿雨树，是全年刷苔藓与纤维的黄金日。",
+    prep: "提前清空背包，备好金色/铱镰刀、斧头与体力食物；优先用镰刀收割全图蕨菜、大丛杂草与树干上的苔藓（不要急着砍树，可先收完苔藓再砍绿雨树拿苔藓种子）。",
+    rewards: "单日可轻松收获数百份苔藓、大量纤维、蕨菜、长满苔藓的种子与神秘树相关材料；全村村民当天均有专属特殊对话（第一年对话最丰富）。" },
+  { id: "night-market",    name: "夜市",     season: "冬", day: "15-17", location: "海滩", time: "17:00-02:00", desc: "冬季夜市集市，可乘潜艇钓鱼（午夜鱿鱼/幽灵鱼/水滴鱼）、看美人鱼表演拿珍珠、免费喝咖啡与购买跨季种子。" },
   { id: "winter-star",    name: "冬日星盛宴", season: "冬", day: 25, location: "广场", time: "09:00-14:00", desc: "与指定村民互赠礼物，共度温馨的冬日盛宴。" },
 ];
 
@@ -2836,6 +2845,22 @@ const TREES = [
   { id: "green-rain-tree", name: "绿雨树", seed: "长满苔藓的种子", growth: null, growthText: "不定", note: "绿雨天出现的三种树的统称；由长满苔藓的种子种出，不能安装树液采集器。秋季镇上的橡树与枫树也可能暂时变成绿雨树。" },
   { id: "tea-tree", name: "茶树", seed: "茶苗", growth: 20, note: "由茶苗长成，每季可多次采摘茶叶；不需要树液采集器。" },
   { id: "palm-tree", name: "棕榈树", growth: null, growthText: "不定", note: "只生长在沙漠与姜岛的野生树，不掉落种子、也不能安装树液采集器；摇晃或砍倒有几率掉落椰子。" },
+];
+
+/* ---------- 冒险家公会 · 怪物清除目标（12 项官方刷怪任务） ---------- */
+const SLAYER_GOALS = [
+  { id: "slayer-slimes",    name: "史莱姆",     need: 1000, loc: "矿井任意层 / 秘密森林 / 骷髅洞穴 / 火山", reward: "史莱姆克星戒指", effect: "免疫所有史莱姆的接触伤害与减速效果", monsters: ["Green Slime", "Frost Jelly", "Sludge", "Tiger Slime"] },
+  { id: "slayer-void",      name: "虚空灵",     need: 150,  loc: "矿井 81–119 层（暗影狂徒 / 萨满 / 狙击手）", reward: "野蛮人戒指", effect: "击杀怪物后短时间大幅提升移动速度", monsters: ["Shadow Guy", "Shadow Shaman", "Shadow Brute", "Shadow Sniper"] },
+  { id: "slayer-bats",      name: "蝙蝠",       need: 200,  loc: "矿井 41–119 层 / 骷髅洞穴（含铱蝠）", reward: "吸血戒指", effect: "每次击杀怪物恢复 2 点生命值", monsters: ["Bat", "Frost Bat", "Lava Bat", "Iridium Bat"] },
+  { id: "slayer-skeletons", name: "骷髅",       need: 50,   loc: "矿井 71–79 层（骷髅 / 骷髅法师）", reward: "骷髅面具", effect: "装饰帽子（可在帽匠处补购）", monsters: ["Skeleton", "Skeleton Mage"] },
+  { id: "slayer-insects",   name: "洞穴昆虫",   need: 80,   loc: "矿井 1–29 层 / 突变虫穴（臭虫/苍蝇/蛆）", reward: "昆虫头部", effect: "前期高性价比过渡剑（10–20 伤害，+2 速度）", monsters: ["Bug", "Fly", "Grub", "Mutant Fly", "Mutant Grub"] },
+  { id: "slayer-duggies",   name: "掘地虫",     need: 30,   loc: "矿井 6–29 层沙土地 / 火山地牢", reward: "安全帽", effect: "装饰帽子（可在帽匠处补购）", monsters: ["Duggy", "Magma Duggy"] },
+  { id: "slayer-dust",      name: "灰尘精灵",   need: 500,  loc: "矿井 41–79 层（冰雪层，同步刷煤炭）", reward: "窃贼戒指", effect: "怪物掉落进行两次独立判定，刷宝必带", monsters: ["Dust Spirit"] },
+  { id: "slayer-crabs",     name: "岩石蟹",     need: 60,   loc: "矿井 1–119 层 / 骷髅洞穴（岩石/熔岩/铱蟹）", reward: "蟹壳戒指", effect: "永久 +5 防御，后期顶配生存戒指之一", monsters: ["Rock Crab", "Lava Crab", "Iridium Crab"] },
+  { id: "slayer-mummies",   name: "木乃伊",     need: 100,  loc: "骷髅洞穴（倒地后用炸弹或十字军附魔终结）", reward: "奥术帽", effect: "装饰帽子（可在帽匠处补购）", monsters: ["Mummy"] },
+  { id: "slayer-rex",       name: "霸王喷火龙", need: 50,   loc: "骷髅洞穴史前层（恐龙层）", reward: "骑士头盔", effect: "装饰帽子（可在帽匠处补购）", monsters: ["Pepper Rex"] },
+  { id: "slayer-serpents",  name: "飞蛇",       need: 250,  loc: "骷髅洞穴（飞蛇 / 皇家飞蛇）", reward: "热咖啡戒指", effect: "击杀怪物有几率直接掉落咖啡或三倍浓缩咖啡", monsters: ["Serpent", "Royal Serpent"] },
+  { id: "slayer-magma",     name: "岩浆精灵",   need: 150,  loc: "姜岛火山地牢 1–9 层（岩浆精灵 / 火球）", reward: "龙鳞靴", effect: "+7 防御，全游最高物理防御靴子", monsters: ["Magma Sprite", "Magma Sparker"] },
 ];
 
 /* 博物馆可捐赠的 53 件矿物 + 恐龙蛋（与 41 件古物合计 95 件，严格对齐游戏内博物馆全集） */
