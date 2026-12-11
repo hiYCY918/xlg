@@ -2126,6 +2126,70 @@ const SAVE_BOOK_MAP = {
   Book_Grass: "book-ol-slitherlegs",
   Book_AnimalCatalogue: "book-animal-catalogue",
 };
+const SAVE_MUSEUM_MAP = {
+  /* 41 件古物 */
+  "96": "矮人卷轴 I", "97": "矮人卷轴 II", "98": "矮人卷轴 III", "99": "矮人卷轴 IV",
+  "100": "有缺口的土罐", "101": "箭头", "103": "古代玩偶", "104": "精灵珠宝",
+  "105": "咀嚼洁齿棒", "106": "装饰用扇子", "108": "稀有圆盘", "109": "古剑",
+  "110": "生锈的汤匙", "111": "生锈的靴刺", "112": "生锈的齿轮", "113": "鸡雕像",
+  "114": "古代种子", "115": "史前工具", "116": "干海星", "117": "锚",
+  "118": "玻璃碎片", "119": "骨笛", "120": "史前手斧", "121": "矮人头盔",
+  "122": "矮人小工具", "123": "古代鼓", "124": "黄金面具", "125": "黄金遗物",
+  "126": "诡异玩偶（绿）", "127": "诡异玩偶（黄）", "579": "史前肩胛骨", "580": "史前胫骨",
+  "581": "史前头骨", "582": "手部骨骼", "583": "史前肋骨", "584": "史前脊骨",
+  "585": "尾部骨骼", "586": "鹦鹉螺化石", "587": "两栖动物化石", "588": "棕榈化石",
+  "589": "三叶虫",
+  /* 53 件可捐赠矿物 */
+  "60": "绿宝石", "62": "海蓝宝石", "64": "红宝石", "66": "紫水晶",
+  "68": "黄水晶", "70": "翡翠", "72": "钻石", "74": "五彩碎片",
+  "80": "石英", "82": "火水晶", "84": "泪晶", "86": "地晶",
+  "538": "透闪石", "539": "黑方石", "540": "重晶石", "541": "青泥石",
+  "542": "方解石", "543": "白云石", "544": "硅钙石", "545": "氟磷灰石",
+  "546": "杰明石", "547": "日光榴石", "548": "绿水镍矿", "549": "铁铅矿",
+  "550": "蓝晶石", "551": "酸性月岩", "552": "孔雀石", "553": "柱星叶石",
+  "554": "柠檬石", "555": "新硅钙石", "556": "雌黄", "557": "石化史莱姆",
+  "558": "雷公蛋", "559": "黄铁矿", "560": "海洋石", "561": "幽灵水晶",
+  "562": "虎眼石", "563": "碧玉", "564": "猫眼石", "565": "赤红猫眼石",
+  "566": "天青石", "567": "大理石", "568": "沙岩", "569": "花岗岩",
+  "570": "玄武岩", "571": "石灰石", "572": "皂石", "573": "赤铁矿",
+  "574": "泥石", "575": "黑曜石", "576": "板岩", "577": "精灵石",
+  "578": "陶瓷碎片",
+};
+const SAVE_COOKING_MAP = {
+  "194": "fried-egg", "195": "omelet", "196": "salad", "197": "cheese-cauliflower",
+  "198": "baked-fish", "199": "parsnip-soup", "200": "vegetable-medley", "201": "complete-breakfast",
+  "202": "fried-calamari", "203": "strange-bun", "204": "lucky-lunch", "205": "fried-mushroom",
+  "206": "pizza", "207": "bean-hotpot", "208": "glazed-yams", "209": "carp-surprise",
+  "210": "hashbrowns", "211": "pancakes", "212": "salmon-dinner", "213": "fish-taco",
+  "214": "crispy-bass", "215": "pepper-poppers", "216": "bread", "218": "tom-kha-soup",
+  "219": "trout-soup", "220": "chocolate-cake", "221": "pink-cake", "222": "rhubarb-pie",
+  "223": "cookie", "224": "spaghetti", "225": "fried-eel", "226": "spicy-eel",
+  "227": "sashimi", "228": "maki-roll", "229": "tortilla", "230": "red-plate",
+  "231": "eggplant-parmesan", "232": "rice-pudding", "233": "ice-cream", "234": "blueberry-tart",
+  "235": "autumns-bounty", "236": "pumpkin-soup", "237": "super-meal", "238": "cranberry-sauce",
+  "239": "stuffing", "240": "farmers-lunch", "241": "survival-burger", "242": "dish-o-the-sea",
+  "243": "miners-treat", "244": "roots-platter", "253": "triple-shot-espresso", "265": "seafoam-pudding",
+  "456": "algae-soup", "457": "pale-broth", "604": "plum-pudding", "605": "artichoke-dip",
+  "606": "stir-fry", "607": "roasted-hazelnuts", "608": "pumpkin-pie", "609": "radish-salad",
+  "610": "fruit-salad", "611": "blackberry-cobbler", "612": "cranberry-candy", "618": "bruschetta",
+  "648": "coleslaw", "649": "fiddlehead-risotto", "651": "poppyseed-muffin", "727": "chowder",
+  "728": "lobster-bisque", "729": "escargot", "730": "fish-stew", "731": "maple-bar",
+  "732": "crab-cakes", "733": "shrimp-cocktail", "903": "ginger-ale", "904": "banana-pudding",
+  "905": "mango-sticky-rice", "906": "poi", "907": "tropical-curry", "921": "squid-ink-ravioli",
+  "MossSoup": "moss-soup",
+};
+const SAVE_ACHIEVEMENT_MAP = {
+  "0": "greenhorn", "1": "cowpoke", "2": "homesteader", "3": "millionaire",
+  "4": "legend-achievement", "5": "a-complete-collection", "6": "a-new-friend", "7": "best-friends",
+  "9": "the-beloved-farmer", "11": "cliques", "12": "networking", "13": "popular",
+  "15": "cook", "16": "sous-chef", "17": "gourmet-chef", "18": "moving-up",
+  "19": "living-large", "20": "diy", "21": "artisan", "22": "master-craft",
+  "24": "fisherman", "25": "ol-mariner", "26": "master-angler", "27": "mother-catch",
+  "28": "treasure-trove", "29": "gofer", "30": "a-big-help", "31": "polyculture",
+  "32": "monoculture", "34": "full-shipment", "35": "well-read", "36": "two-thumbs-up",
+  "37": "blue-ribbon", "38": "an-unforgettable-soup", "39": "good-neighbors", "40": "a-distant-shore",
+  "41": "danger-in-the-deep-achievement", "42": "infinite-power", "44": "perfection",
+};
 const SAVE_MASTERY_MAP = {
   mastery_0: "mastery-farming",
   mastery_1: "mastery-fishing",
@@ -2180,24 +2244,25 @@ function parseStardewSaveXml(xmlText) {
     gemologist: profIds.has(23),
   };
 
-  /* 2. 图鉴进度（钓鱼 / 料理 / 打造 / 书籍 / 精通） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, books: {}, mastery: {} };
+  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 精通） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, mastery: {} };
 
-  /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key> */
+  /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
-  for (const m of fishBlock.matchAll(/<key>\s*<string>([^<]+)<\/string>\s*<\/key>/g)) {
+  for (const m of fishBlock.matchAll(/<key>\s*(?:<string>|<int>)([^<]+)(?:<\/string>|<\/int>)\s*<\/key>/g)) {
     const rawKey = m[1].replace(/^\(O\)/, "").trim();
     const fid = SAVE_FISH_MAP[rawKey];
     if (fid) checklist.fishing[fid] = true;
   }
 
-  /* 料理：<recipesCooked>（value > 0 表示已烹制） */
+  /* 料理：<recipesCooked> 存物品 ID（194 / MossSoup，兼容 1.5 <int> 与英文菜名兜底） */
   const cookIdSet = new Set(COOKING.map((c) => c.id));
   const cookBlock = xmlBlock(playerXml, "recipesCooked");
-  for (const m of cookBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+  for (const m of cookBlock.matchAll(/<item>\s*<key>\s*(?:<string>|<int>)([^<]+)(?:<\/string>|<\/int>)\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
     if (Number(m[2]) <= 0) continue;
-    const slug = saveSlug(m[1]);
-    if (cookIdSet.has(slug)) checklist.cooking[slug] = true;
+    const rawKey = m[1].replace(/^\(O\)/, "").trim();
+    const cid = SAVE_COOKING_MAP[rawKey] || (cookIdSet.has(saveSlug(rawKey)) ? saveSlug(rawKey) : "");
+    if (cid) checklist.cooking[cid] = true;
   }
 
   /* 打造：<craftingRecipes>（value > 0 表示已打造至少一次） */
@@ -2209,9 +2274,16 @@ function parseStardewSaveXml(xmlText) {
     if (craftIdSet.has(slug)) checklist.crafting[slug] = true;
   }
 
+  /* 成就：<player><achievements><int>N</int> */
+  const achBlock = xmlBlock(playerXml, "achievements");
+  for (const m of achBlock.matchAll(/<int>(\d+)<\/int>/g)) {
+    const aid = SAVE_ACHIEVEMENT_MAP[m[1]];
+    if (aid) checklist.achievements[aid] = true;
+  }
+
   /* 1.6 书籍与精通：<stats><Values> 与 <mailReceived> */
   const statsBlock = xmlBlock(playerXml, "stats");
-  for (const m of statsBlock.matchAll(/<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<unsignedInt>(\d+)<\/unsignedInt>/g)) {
+  for (const m of statsBlock.matchAll(/<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*(?:<unsignedInt>|<int>)(\d+)(?:<\/unsignedInt>|<\/int>)/g)) {
     if (Number(m[2]) <= 0) continue;
     const k = m[1].trim();
     if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
@@ -2219,7 +2291,7 @@ function parseStardewSaveXml(xmlText) {
   }
   const mailBlock = xmlBlock(playerXml, "mailReceived");
   for (const m of mailBlock.matchAll(/<string>([^<]+)<\/string>/g)) {
-    const k = m[1].trim();
+    const k = m[1].trim().replace(/^Read(?=Book_)/, "");
     if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
   }
 
@@ -2243,18 +2315,33 @@ function parseStardewSaveXml(xmlText) {
     }
   }
 
+  /* 4. 博物馆捐赠：<GameLocation xsi:type="LibraryMuseum">...<museumPieces> */
+  const museum = {};
+  const musMatch = /<GameLocation[^>]*xsi:type="LibraryMuseum"[^>]*>([\s\S]*?)<\/GameLocation>/.exec(xmlText);
+  if (musMatch) {
+    const piecesBlock = xmlBlock(musMatch[1], "museumPieces");
+    for (const m of piecesBlock.matchAll(/<value>\s*(?:<string>|<int>)([^<]+)(?:<\/string>|<\/int>)\s*<\/value>/g)) {
+      const rawId = m[1].replace(/^\(O\)/, "").trim();
+      const nm = SAVE_MUSEUM_MAP[rawId];
+      if (nm) museum[nm] = true;
+    }
+  }
+
   return {
     ok: true,
     reason: "",
     meta: { farmer, farmName, year, season, day, walnutsFound },
     bundle: bundle,
+    museum: museum,
     checklist: checklist,
     profs: profs,
     counts: {
       bundleSlots: Object.values(bundle).reduce((s, a) => s + a.length, 0),
+      museum: Object.keys(museum).length,
       fishing: Object.keys(checklist.fishing).length,
       cooking: Object.keys(checklist.cooking).length,
       crafting: Object.keys(checklist.crafting).length,
+      achievements: Object.keys(checklist.achievements).length,
       books: Object.keys(checklist.books).length,
       mastery: Object.keys(checklist.mastery).length,
     },
@@ -2265,8 +2352,8 @@ function applyStardewSaveXml(xmlText) {
   const parsed = parseStardewSaveXml(xmlText);
   if (!parsed.ok) return parsed;
 
-  /* 1. 并集合并收集包与 5 类图鉴进度 */
-  const added = mergeProgress(parsed.bundle, {}, parsed.checklist);
+  /* 1. 并集合并收集包、博物馆与 6 类图鉴/成就进度 */
+  const added = mergeProgress(parsed.bundle, parsed.museum, parsed.checklist);
 
   /* 2. 同步存档中的技能职业 */
   const p = parsed.profs;
@@ -2327,7 +2414,7 @@ function saveXmlImporterNode(onDone) {
         const m = res.meta;
         const dateStr = m.year && m.season && m.day ? `第 ${m.year} 年${m.season}季 ${m.day} 日` : (m.season ? m.season + "季" : "");
         const c = res.counts;
-        say(`已导入「${m.farmer} · ${m.farmName}农场${dateStr ? " · " + dateStr : ""}」：识别收集包 ${c.bundleSlots} 格、鱼 ${c.fishing} 种、料理 ${c.cooking} 道、打造 ${c.crafting} 项、书籍 ${c.books} 本、精通 ${c.mastery} 项，并已同步职业与当前季节` +
+        say(`已导入「${m.farmer} · ${m.farmName}农场${dateStr ? " · " + dateStr : ""}」：收集包 ${c.bundleSlots} 格、博物馆 ${c.museum} 件、鱼 ${c.fishing} 种、料理 ${c.cooking} 道、打造 ${c.crafting} 项、成就 ${c.achievements} 项、书籍 ${c.books} 本、精通 ${c.mastery} 项，并已同步职业与当前季节` +
           (m.walnutsFound ? `（存档累计金核桃 ${m.walnutsFound} 颗）` : ""));
         if (typeof onDone === "function") onDone();
       };

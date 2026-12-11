@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2842,20 +2842,23 @@ console.log("\n=== 3. 渲染冒烟 ===");
     <fishCaught>
       <item><key><string>(O)163</string></key><value><ArrayOfInt><int>1</int><int>50</int></ArrayOfInt></value></item>
       <item><key><string>(O)Goby</string></key><value><ArrayOfInt><int>2</int><int>12</int></ArrayOfInt></value></item>
+      <item><key><int>140</int></key><value><ArrayOfInt><int>1</int><int>20</int></ArrayOfInt></value></item>
     </fishCaught>
     <recipesCooked>
-      <item><key><string>Fried Egg</string></key><value><int>3</int></value></item>
+      <item><key><string>194</string></key><value><int>3</int></value></item>
+      <item><key><string>MossSoup</string></key><value><int>1</int></value></item>
     </recipesCooked>
     <craftingRecipes>
       <item><key><string>Furnace</string></key><value><int>2</int></value></item>
     </craftingRecipes>
+    <achievements><int>0</int><int>44</int></achievements>
     <stats>
       <Values>
         <item><key><string>Book_PriceCatalogue</string></key><value><unsignedInt>1</unsignedInt></value></item>
         <item><key><string>mastery_4</string></key><value><unsignedInt>1</unsignedInt></value></item>
       </Values>
     </stats>
-    <mailReceived><string>ReadBook_PriceCatalogue</string></mailReceived>
+    <mailReceived><string>ReadBook_Horse</string></mailReceived>
   </player>
   <currentSeason>fall</currentSeason>
   <year>2</year>
@@ -2867,25 +2870,41 @@ console.log("\n=== 3. 渲染冒烟 ===");
         <item><key><int>0</int></key><value><ArrayOfBoolean><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean><boolean>false</boolean></ArrayOfBoolean></value></item>
       </bundles>
     </GameLocation>
+    <GameLocation xsi:type="LibraryMuseum">
+      <museumPieces>
+        <item><key><Vector2><X>26</X><Y>5</Y></Vector2></key><value><string>103</string></value></item>
+        <item><key><Vector2><X>27</X><Y>5</Y></Vector2></key><value><int>72</int></value></item>
+      </museumPieces>
+    </GameLocation>
   </locations>
 </SaveGame>`;
   const saveRes = data.applyStardewSaveXml(mockSaveXml);
   const fishIdSet = new Set(data.FISH.map((f) => f.id));
   const bundleIdSet = new Set(data.BUNDLES.map((b) => b.id));
+  const museumNameSet = new Set(data.MUSEUM_NAMES);
+  const cookIdSet = new Set(data.COOKING.map((c) => c.id));
+  const achIdSet = new Set(data.ACHIEVEMENTS.map((a) => a.id));
   const bookIdSet = new Set(data.BOOKS.map((b) => b.id));
   const masteryIdSet = new Set(data.MASTERY.map((m) => m.id));
   const mapsValid = Object.values(data.SAVE_FISH_MAP).every((id) => fishIdSet.has(id)) &&
     Object.values(data.SAVE_BUNDLE_MAP).every((id) => bundleIdSet.has(id)) &&
+    Object.values(data.SAVE_MUSEUM_MAP).every((nm) => museumNameSet.has(nm)) &&
+    Object.values(data.SAVE_COOKING_MAP).every((id) => cookIdSet.has(id)) &&
+    Object.values(data.SAVE_ACHIEVEMENT_MAP).every((id) => achIdSet.has(id)) &&
     Object.values(data.SAVE_BOOK_MAP).every((id) => bookIdSet.has(id)) &&
     Object.values(data.SAVE_MASTERY_MAP).every((id) => masteryIdSet.has(id));
   log(mapsValid && saveRes.ok && saveRes.meta.farmer === "星露农夫" && saveRes.meta.farmName === "阳光" &&
     saveRes.meta.season === "秋" && saveRes.meta.year === 2 && saveRes.meta.day === 15 &&
     saveRes.meta.walnutsFound === 42 &&
-    data.isChecked("fishing", "legend") && data.isChecked("fishing", "goby") &&
-    data.isChecked("cooking", "fried-egg") && data.isChecked("crafting", "furnace") &&
-    data.isChecked("books", "book-price-catalogue") && data.isChecked("mastery", "mastery-combat") &&
+    data.isChecked("fishing", "legend") && data.isChecked("fishing", "goby") && data.isChecked("fishing", "walleye") &&
+    data.isChecked("cooking", "fried-egg") && data.isChecked("cooking", "moss-soup") &&
+    data.isChecked("crafting", "furnace") &&
+    data.isChecked("achievements", "greenhorn") && data.isChecked("achievements", "perfection") &&
+    data.isChecked("books", "book-price-catalogue") && data.isChecked("books", "book-horse-the-book") &&
+    data.isChecked("mastery", "mastery-combat") &&
+    data.isDonated("古代玩偶") && data.isDonated("钻石") &&
     data.bundleProgress("spring-crops-bundle").length === 2,
-    "PC 存档 XML 准确解析 1.5/1.6 收集包、钓鱼、料理、打造、书籍与精通并并集合并至本机进度");
+    "PC 存档 XML 准确解析 1.5/1.6 收集包、博物馆捐赠、钓鱼、料理(数字ID)、打造、成就、书籍与精通并并集合并至本机进度");
   log(data.state.artisanProf === true && data.state.artisanFishProf === "angler" &&
     data.state.profBlacksmith === true && data.state.dashSeason === "秋" && data.state.calSeason === "秋",
     "PC 存档 XML 同步技能职业（工匠/垂钓者/铁匠）与当前季节（秋季）至全局计算与日历");
