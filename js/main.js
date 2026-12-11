@@ -379,6 +379,7 @@ function moduleIconHtml(m) {
   npc: "全部",
   quests: "全部", events: "全部",
   bundles: "全部",
+  artifactsTodo: false,
   cooking: "全部", cookSort: "default", cookingTodo: false,
   crafting: "全部", craftSort: "default", craftingTodo: false,
   achievementsTodo: false,
@@ -2138,7 +2139,7 @@ const SAVE_MUSEUM_MAP = {
   "126": "诡异玩偶（绿）", "127": "诡异玩偶（黄）", "579": "史前肩胛骨", "580": "史前胫骨",
   "581": "史前头骨", "582": "手部骨骼", "583": "史前肋骨", "584": "史前脊骨",
   "585": "尾部骨骼", "586": "鹦鹉螺化石", "587": "两栖动物化石", "588": "棕榈化石",
-  "589": "三叶虫",
+  "589": "三叶虫", "107": "恐龙蛋",
   /* 53 件可捐赠矿物 */
   "60": "绿宝石", "62": "海蓝宝石", "64": "红宝石", "66": "紫水晶",
   "68": "黄水晶", "70": "翡翠", "72": "钻石", "74": "五彩碎片",
@@ -2198,6 +2199,48 @@ const SAVE_MASTERY_MAP = {
   mastery_4: "mastery-combat",
 };
 const SAVE_SEASON_MAP = { spring: "春", summer: "夏", fall: "秋", winter: "冬" };
+const PERFECTION_KEY = "xlg.perfection.v1";
+function readPerfectionMeta() {
+  try {
+    const raw = localStorage.getItem(PERFECTION_KEY);
+    const obj = raw ? JSON.parse(raw) : null;
+    return obj && typeof obj === "object" ? obj : null;
+  } catch (err) { return null; }
+}
+function writePerfectionMeta(obj) {
+  try {
+    if (!obj) localStorage.removeItem(PERFECTION_KEY);
+    else localStorage.setItem(PERFECTION_KEY, JSON.stringify(obj));
+  } catch (err) { /* 忽略 */ }
+}
+const SAVE_CRAFT_ALIAS = {
+  "wild-seeds-sp": "spring-seeds",
+  "wild-seeds-su": "summer-seeds",
+  "wild-seeds-fa": "fall-seeds",
+  "wild-seeds-wi": "winter-seeds",
+  "oil-of-garlic": "oil-of-garlic",
+  "jack-o-lantern": "jack-o-lantern",
+  "mini-jukebox": "mini-jukebox",
+  "mini-obelisk": "mini-obelisk",
+  "mini-shipping-bin": "mini-shipping-bin",
+  "mini-forge": "mini-forge",
+};
+const SAVE_SLAYER_GOALS = [
+  { need: 1000, names: ["Green Slime", "Frost Jelly", "Sludge", "Tiger Slime"] },
+  { need: 150,  names: ["Shadow Guy", "Shadow Shaman", "Shadow Brute", "Shadow Sniper"] },
+  { need: 200,  names: ["Bat", "Frost Bat", "Lava Bat", "Iridium Bat"] },
+  { need: 50,   names: ["Skeleton", "Skeleton Mage"] },
+  { need: 80,   names: ["Bug", "Fly", "Grub", "Mutant Fly", "Mutant Grub"] },
+  { need: 30,   names: ["Duggy", "Magma Duggy"] },
+  { need: 500,  names: ["Dust Spirit"] },
+  { need: 60,   names: ["Rock Crab", "Lava Crab", "Iridium Crab"] },
+  { need: 100,  names: ["Mummy"] },
+  { need: 50,   names: ["Pepper Rex"] },
+  { need: 250,  names: ["Serpent", "Royal Serpent"] },
+  { need: 150,  names: ["Magma Sprite", "Magma Sparker"] },
+];
+const SAVE_STARDROP_MAILS = ["CF_Fair", "CF_Fish", "CF_Mines", "CF_Sewer", "CF_Spouse", "CF_Statue", "museumComplete"];
+const SAVE_OBELISK_TYPES = ["Earth Obelisk", "Water Obelisk", "Desert Obelisk", "Island Obelisk"];
 
 function saveSlug(s) {
   return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -2244,8 +2287,8 @@ function parseStardewSaveXml(xmlText) {
     gemologist: profIds.has(23),
   };
 
-  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 精通） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, mastery: {} };
+  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {} };
 
   /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
@@ -2265,13 +2308,14 @@ function parseStardewSaveXml(xmlText) {
     if (cid) checklist.cooking[cid] = true;
   }
 
-  /* 打造：<craftingRecipes>（value > 0 表示已打造至少一次） */
+  /* 打造：<craftingRecipes>（value > 0 表示已打造至少一次，含英文别名兜底） */
   const craftIdSet = new Set(CRAFTING.map((c) => c.id));
   const craftBlock = xmlBlock(playerXml, "craftingRecipes");
   for (const m of craftBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
     if (Number(m[2]) <= 0) continue;
     const slug = saveSlug(m[1]);
-    if (craftIdSet.has(slug)) checklist.crafting[slug] = true;
+    const cid = craftIdSet.has(slug) ? slug : (SAVE_CRAFT_ALIAS[slug] && craftIdSet.has(SAVE_CRAFT_ALIAS[slug]) ? SAVE_CRAFT_ALIAS[slug] : "");
+    if (cid) checklist.crafting[cid] = true;
   }
 
   /* 成就：<player><achievements><int>N</int> */
@@ -2289,10 +2333,49 @@ function parseStardewSaveXml(xmlText) {
     if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
     if (SAVE_MASTERY_MAP[k]) checklist.mastery[SAVE_MASTERY_MAP[k]] = true;
   }
+  const mailSet = new Set();
   const mailBlock = xmlBlock(playerXml, "mailReceived");
   for (const m of mailBlock.matchAll(/<string>([^<]+)<\/string>/g)) {
-    const k = m[1].trim().replace(/^Read(?=Book_)/, "");
+    const rawMail = m[1].trim();
+    mailSet.add(rawMail);
+    const k = rawMail.replace(/^Read(?=Book_)/, "");
     if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
+  }
+
+  /* 2.5 姜岛金核桃逐点识别（<collectedNutTracker> + <limitedNutDrops> + 130 颗全齐兜底） */
+  const nutSet = new Set();
+  const nutBlock = xmlBlock(xmlText, "collectedNutTracker");
+  for (const m of nutBlock.matchAll(/<string>([^<]+)<\/string>/g)) nutSet.add(m[1].trim());
+  const dropCounts = {};
+  const dropBlock = xmlBlock(xmlText, "limitedNutDrops");
+  for (const m of dropBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+    dropCounts[m[1].trim()] = Number(m[2]) || 0;
+  }
+  if (walnutsFound >= 130) {
+    WALNUTS.forEach((w) => { checklist.walnuts[w.id] = true; });
+  } else {
+    if (nutSet.has("Bush_IslandEast_17_37")) checklist.walnuts["wn-east-bush"] = true;
+    if (nutSet.has("TreeNut")) checklist.walnuts["wn-east-leo-tree"] = true;
+    if (nutSet.has("BananaShrine")) checklist.walnuts["wn-east-banana"] = true;
+    if (nutSet.has("IslandShrine")) checklist.walnuts["wn-east-gems"] = true;
+    if (nutSet.has("Mermaid")) checklist.walnuts["wn-south-mermaid"] = true;
+    if ((dropCounts.Darts || 0) >= 3) checklist.walnuts["wn-south-darts"] = true;
+    if (nutSet.has("TreeNutShot")) checklist.walnuts["wn-north-slingshot"] = true;
+    if (nutSet.has("IslandWestCavePuzzle")) checklist.walnuts["wn-west-crystal"] = true;
+    if (nutSet.has("WhackAMole")) checklist.walnuts["wn-west-mole"] = true;
+    if (nutSet.has("IslandGourmand1") && nutSet.has("IslandGourmand2") && nutSet.has("IslandGourmand3")) {
+      checklist.walnuts["wn-west-frog"] = true;
+    }
+    if (mailSet.has("birdieQuestFinished") || nutSet.has("Birdie")) checklist.walnuts["wn-west-birdie"] = true;
+    if ((dropCounts.IslandFarming || 0) >= 5) checklist.walnuts["wn-west-harvest"] = true;
+    if ((dropCounts.MusselNode || 0) >= 5) checklist.walnuts["wn-west-mussel"] = true;
+    if ((dropCounts.VolcanoMining || 0) >= 5) checklist.walnuts["wn-volcano-mine"] = true;
+    if ((dropCounts.VolcanoMonsterDrop || 0) >= 5) checklist.walnuts["wn-volcano-combat"] = true;
+    if ((dropCounts.VolcanoBarrel || 0) >= 5) checklist.walnuts["wn-volcano-crates"] = true;
+    if ((dropCounts.IslandFishing || 0) >= 5) checklist.walnuts["wn-misc-fishing"] = true;
+    if (mailSet.has("goldenCoconutCracked") || (dropCounts.GoldenCoconut || 0) >= 1) {
+      checklist.walnuts["wn-misc-coconut"] = true;
+    }
   }
 
   /* 3. 社区中心收集包：<GameLocation xsi:type="CommunityCenter">...<bundles> */
@@ -2327,6 +2410,55 @@ function parseStardewSaveXml(xmlText) {
     }
   }
 
+  /* 5. 1.6 齐先生完美度指标（出货 / 尖塔 / 黄金时钟 / 刷怪目标 / 挚友 / 农夫等级 / 星之果实） */
+  const shippedBlock = xmlBlock(playerXml, "basicShipped");
+  let shippedCount = 0;
+  for (const m of shippedBlock.matchAll(/<value>\s*<int>(\d+)<\/int>\s*<\/value>/g)) {
+    if (Number(m[1]) > 0) shippedCount++;
+  }
+  const farmMatch = /<GameLocation[^>]*xsi:type="Farm"[^>]*>([\s\S]*?)<\/GameLocation>/.exec(xmlText);
+  const obeliskSet = new Set();
+  let goldenClock = false;
+  if (farmMatch) {
+    for (const m of farmMatch[1].matchAll(/<buildingType>([^<]+)<\/buildingType>/g)) {
+      const bt = m[1].trim();
+      if (SAVE_OBELISK_TYPES.indexOf(bt) >= 0) obeliskSet.add(bt);
+      if (bt === "Gold Clock") goldenClock = true;
+    }
+  }
+  const killCounts = {};
+  const killBlock = xmlBlock(statsBlock, "specificMonstersKilled");
+  for (const m of killBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+    killCounts[m[1].trim()] = Number(m[2]) || 0;
+  }
+  let slayerDone = 0;
+  for (let i = 0; i < SAVE_SLAYER_GOALS.length; i++) {
+    const g = SAVE_SLAYER_GOALS[i];
+    const sum = g.names.reduce((s, nm) => s + (killCounts[nm] || 0), 0);
+    if (sum >= g.need) slayerDone++;
+  }
+  const friendBlock = xmlBlock(playerXml, "friendshipData");
+  let greatFriends = 0;
+  for (const m of friendBlock.matchAll(/<Points>(\d+)<\/Points>/g)) {
+    if (Number(m[1]) >= 2000) greatFriends++;
+  }
+  const lvSum = ["farmingLevel", "fishingLevel", "foragingLevel", "miningLevel", "combatLevel"]
+    .reduce((s, tag) => s + Math.min(10, Number(xmlTagText(playerXml, tag)) || 0), 0);
+  const farmerLevel = Math.min(25, Math.floor(lvSum / 2));
+  const stardrops = SAVE_STARDROP_MAILS.filter((k) => mailSet.has(k)).length;
+  const perfection = {
+    farmer,
+    farmName,
+    shipped: Math.min(145, shippedCount),
+    obelisks: obeliskSet.size,
+    goldenClock,
+    slayerDone,
+    greatFriends: Math.min(34, greatFriends),
+    farmerLevel,
+    stardrops,
+    walnutsFound: Math.min(130, walnutsFound),
+  };
+
   return {
     ok: true,
     reason: "",
@@ -2335,6 +2467,7 @@ function parseStardewSaveXml(xmlText) {
     museum: museum,
     checklist: checklist,
     profs: profs,
+    perfection: perfection,
     counts: {
       bundleSlots: Object.values(bundle).reduce((s, a) => s + a.length, 0),
       museum: Object.keys(museum).length,
@@ -2343,6 +2476,7 @@ function parseStardewSaveXml(xmlText) {
       crafting: Object.keys(checklist.crafting).length,
       achievements: Object.keys(checklist.achievements).length,
       books: Object.keys(checklist.books).length,
+      walnuts: Object.keys(checklist.walnuts).length,
       mastery: Object.keys(checklist.mastery).length,
     },
   };
@@ -2352,10 +2486,13 @@ function applyStardewSaveXml(xmlText) {
   const parsed = parseStardewSaveXml(xmlText);
   if (!parsed.ok) return parsed;
 
-  /* 1. 并集合并收集包、博物馆与 6 类图鉴/成就进度 */
+  /* 1. 并集合并收集包、博物馆与 7 类图鉴/成就进度 */
   const added = mergeProgress(parsed.bundle, parsed.museum, parsed.checklist);
 
-  /* 2. 同步存档中的技能职业 */
+  /* 2. 保存 1.6 完美度追踪快照 */
+  if (parsed.perfection) writePerfectionMeta(parsed.perfection);
+
+  /* 3. 同步存档中的技能职业 */
   const p = parsed.profs;
   state.profRancher = !!p.rancher;
   state.artisanProf = !!p.artisan;
@@ -2366,7 +2503,7 @@ function applyStardewSaveXml(xmlText) {
   state.profGemologist = !!p.gemologist;
   saveProfsFromState();
 
-  /* 3. 同步存档当前季节到「本季清单」与「日历」 */
+  /* 4. 同步存档当前季节到「本季清单」与「日历」 */
   if (parsed.meta.season) {
     state.dashSeason = parsed.meta.season;
     state.calSeason = parsed.meta.season;
@@ -2374,7 +2511,7 @@ function applyStardewSaveXml(xmlText) {
     writeSetting(CAL_SEASON_KEY, parsed.meta.season);
   }
 
-  return { ok: true, reason: "", meta: parsed.meta, counts: parsed.counts, added: added };
+  return { ok: true, reason: "", meta: parsed.meta, counts: parsed.counts, perfection: parsed.perfection, added: added };
 }
 
 let saveImportNotice = "";
@@ -2440,6 +2577,7 @@ function resetAllProgress() {
   writeBundleProgress({});
   writeMuseum({});
   writeChecklist({});
+  writePerfectionMeta(null);
   state.cropProf = "none";
   state.profRancher = false;
   state.artisanProf = false;
@@ -2587,10 +2725,13 @@ function progressActions(onDone, opts) {
 function renderArtifacts() {
   const body = $("#body-artifacts");
   body.innerHTML = "";
+  const list = state.artifactsTodo ? ARTIFACTS.filter((a) => !isDonated(a.name)) : ARTIFACTS;
   const total = updateModuleCount(SECTION.artifacts);
-  setShown("artifacts", ARTIFACTS.length, total);
+  setShown("artifacts", list.length, total);
 
   const donated = museumDonatedCount();
+  const arfDonated = ARTIFACTS.filter((a) => isDonated(a.name)).length;
+  const minDonated = MUSEUM_MINERALS.filter((n) => isDonated(n)).length;
   const all = MUSEUM_NAMES.length;
   const pct = all ? Math.round((donated / all) * 100) : 0;
 
@@ -2598,11 +2739,20 @@ function renderArtifacts() {
   bar.className = "museum-bar";
   bar.innerHTML =
     `<div class="museum-progress"><div class="bundle-bar"><i style="width: ${pct}%"></i></div>` +
-    `<span class="bundle-count">博物馆捐赠 ${donated} / ${all}（${pct}%）</span></div>` +
+    `<span class="bundle-count">博物馆捐赠 ${donated} / ${all}（${pct}% · 古物 ${arfDonated}/${ARTIFACTS.length} · 矿物/恐龙蛋 ${minDonated}/${MUSEUM_MINERALS.length}）</span></div>` +
     `<div class="museum-rewards">` + MUSEUM_REWARDS.map((r) =>
       `<span class="chip${donated >= r.need ? " chip-buff" : " chip-plain"}">${donated >= r.need ? "已集齐 " : ""}${r.need} 件：${esc(r.reward)}</span>`
     ).join("") + `</div>`;
   body.appendChild(bar);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar(
+    [{ value: "all", label: "全部古物（" + ARTIFACTS.length + "）" }, { value: "todo", label: "只看未捐赠（" + (ARTIFACTS.length - arfDonated) + "）" }],
+    state.artifactsTodo ? "todo" : "all",
+    (v) => { state.artifactsTodo = (v === "todo"); renderArtifacts(); }
+  ));
+  body.appendChild(toolbar);
 
   const resetBtn = document.createElement("button");
   resetBtn.className = "bundle-reset";
@@ -2615,7 +2765,7 @@ function renderArtifacts() {
   row.className = "bundle-actions";
   const hint = document.createElement("p");
   hint.className = "bundle-hint";
-  hint.textContent = "勾选表示已捐赠给博物馆。进度保存在本机浏览器。";
+  hint.textContent = "勾选表示已捐赠给博物馆（含 41 件古物 + 53 件矿物 + 恐龙蛋，共 95 件）。进度保存在本机浏览器。";
   row.appendChild(hint);
   const pa = progressActions(renderArtifacts);
   const museumBtns = document.createElement("span");
@@ -2628,7 +2778,7 @@ function renderArtifacts() {
 
   const grid = document.createElement("div");
   grid.className = "grid";
-  grid.innerHTML = ARTIFACTS.map((a) => {
+  grid.innerHTML = list.map((a) => {
     const on = isDonated(a.name);
     return `
       <div ${cardAttrs(a.id)}>
@@ -2639,7 +2789,7 @@ function renderArtifacts() {
         </button>
         <div class="foot">售价 <span class="gold-text">${a.sell}</span><br><span class="muted">${label("来源")}${esc(a.from)}</span></div>
       </div>`;
-  }).join("") || emptyState("暂无古物数据");
+  }).join("") || emptyState(state.artifactsTodo ? "全部古物均已捐赠完毕" : "暂无古物数据");
   body.appendChild(grid);
 }
 
@@ -3207,8 +3357,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "artifacts", stateKey: [], spriteFor: "", sprite: "ancient-doll", icon: "🏺", label: "古物",
+    id: "artifacts", stateKey: ["artifactsTodo"], spriteFor: "", sprite: "ancient-doll", icon: "🏺", label: "古物",
     sub: "博物馆收藏品的获取途径与捐赠进度", data: "ARTIFACTS", render: renderArtifacts,
+    resetFilter: (s) => { s.artifactsTodo = false; },
     indexExtra: (a) => [a.from],
     detail: (a) => detailHead(itemIconHtml(a.id, a.name, GENERIC_ICON), a.name, "博物馆收藏品") +
       detailSection("数值", kvGrid([
@@ -4377,6 +4528,67 @@ function openSettingsModal() {
   }
 }
 
+function perfectionTrackerData() {
+  const sv = readPerfectionMeta();
+  const hasSave = !!sv;
+  const cookDone = checkedCount("cooking");
+  const craftDone = checkedCount("crafting");
+  const fishDone = checkedCount("fishing");
+  const walnutDone = Math.min(130, Math.max(walnutCollectedCount(), (sv && sv.walnutsFound) || 0));
+
+  const items = [
+    { key: "shipped",      label: "出货收集",     weight: 15, done: sv ? sv.shipped : 0,      total: 145,            fromSave: true,  binary: false, jump: "" },
+    { key: "obelisks",     label: "农场 4 座尖塔", weight: 4,  done: sv ? sv.obelisks : 0,     total: 4,              fromSave: true,  binary: false, jump: "buildings" },
+    { key: "goldenClock",  label: "黄金时钟",     weight: 10, done: sv && sv.goldenClock ? 1 : 0, total: 1,           fromSave: true,  binary: true,  jump: "buildings" },
+    { key: "slayer",       label: "怪物清除英雄", weight: 10, done: sv ? sv.slayerDone : 0,   total: 12,             fromSave: true,  binary: true,  jump: "combat" },
+    { key: "friends",      label: "挚友（满心）", weight: 11, done: sv ? sv.greatFriends : 0, total: 34,             fromSave: true,  binary: false, jump: "npc" },
+    { key: "farmerLevel",  label: "农夫等级",     weight: 5,  done: sv ? sv.farmerLevel : 0,  total: 25,             fromSave: true,  binary: false, jump: "skills" },
+    { key: "stardrops",    label: "星之果实",     weight: 10, done: sv ? sv.stardrops : 0,    total: 7,              fromSave: true,  binary: true,  jump: "" },
+    { key: "cooking",      label: "料理图鉴",     weight: 10, done: cookDone,                 total: COOKING.length, fromSave: false, binary: false, jump: "cooking" },
+    { key: "crafting",     label: "打造图鉴",     weight: 10, done: craftDone,                total: CRAFTING.length,fromSave: false, binary: false, jump: "crafting" },
+    { key: "fishing",      label: "钓鱼图鉴",     weight: 10, done: fishDone,                 total: FISH.length,    fromSave: false, binary: false, jump: "fishing" },
+    { key: "walnuts",      label: "姜岛金核桃",   weight: 5,  done: walnutDone,               total: 130,            fromSave: false, binary: false, jump: "walnuts" },
+  ].map((it) => {
+    const ratio = it.total > 0 ? Math.min(1, it.done / it.total) : 0;
+    const earned = it.binary ? (it.done >= it.total ? it.weight : 0) : it.weight * ratio;
+    return Object.assign({}, it, { ratio, earned, remain: Math.max(0, it.weight - earned) });
+  });
+
+  const totalPct = Math.round(items.reduce((s, x) => s + x.earned, 0) * 10) / 10;
+  const weakest = items.slice().filter((x) => x.remain > 0.05).sort((a, b) => b.remain - a.remain)[0] || null;
+  return { hasSave, totalPct, weakest, items, farmer: sv ? sv.farmer : "", farmName: sv ? sv.farmName : "" };
+}
+
+function buildPerfectionTrackerHtml() {
+  const pf = perfectionTrackerData();
+  const barPct = Math.min(100, Math.round(pf.totalPct));
+  const hint = pf.hasSave
+    ? `已联动存档「${esc(pf.farmer)} · ${esc(pf.farmName)}农场」实时按齐先生核桃房官方 11 项权重计算${pf.weakest ? `；当前最大短板：<b>${esc(pf.weakest.label)}</b>（尚差 ${pf.weakest.remain.toFixed(1)}%）` : "；恭喜达成 100% 完美！"}`
+    : "按齐先生核桃房官方 11 项权重计算（导入 PC 存档 XML 后可自动补全出货/尖塔/黄金时钟/刷怪/挚友等 7 项）。";
+  const rows = pf.items.map((it) => {
+    const earnedTxt = it.earned.toFixed(1).replace(/\.0$/, "");
+    const statusTxt = it.done >= it.total ? "已满" : `${it.done}/${it.total}`;
+    const btn = it.jump
+      ? `<button type="button" class="dash-jump-btn" data-dash-jump="${esc(it.jump)}">查看</button>`
+      : "";
+    return `
+      <div class="perf-row${it.done >= it.total ? " is-done" : ""}">
+        <span class="perf-name">${esc(it.label)}<small class="muted">（权重 ${it.weight}%）</small></span>
+        <span class="perf-val">${esc(statusTxt)} · <b>${earnedTxt}%</b></span>
+        ${btn}
+      </div>`;
+  }).join("");
+  return `
+    <div class="perf-box">
+      <div class="perf-head">
+        <span class="perf-score">总完美度 <b>${pf.totalPct.toFixed(1)}%</b></span>
+        <div class="dash-bar"><div class="dash-bar-fill" style="width:${barPct}%"></div></div>
+      </div>
+      <p class="progress-note">${hint}</p>
+      <div class="perf-grid">${rows}</div>
+    </div>`;
+}
+
 function buildProgressDashboardHtml() {
   const ov = progressOverviewData();
   const rowsHtml = ov.rows.map((r) => {
@@ -4398,7 +4610,8 @@ function buildProgressDashboardHtml() {
     "我的全站进度",
     "社区中心、博物馆与图鉴进度自动存于本机，支持 PC 存档 XML 一键导入与 JSON 跨设备备份"
   ) +
-  detailSection("收集与完美度总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
+  detailSection("1.6 齐先生完美度追踪仪（Perfection）", buildPerfectionTrackerHtml()) +
+  detailSection("9 大收集系统总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="dashSaveImport"></div>`) +
   detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
   detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);

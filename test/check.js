@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -1038,10 +1038,10 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const badArf = ARF.filter((a) => !a.name || !a.from || !(a.sell >= 0));
   log(badArf.length === 0, "古物字段齐全（名称/获取途径/售价）" + (badArf.length ? "：" + badArf.map((a) => a.id).join(",") : ""));
 
-  /* 博物馆清单 = 古物 + 矿物，且不重复 */
+  /* 博物馆清单 = 41 古物 + 53 矿物 + 恐龙蛋 = 95 件，严格对齐游戏全集且不重复 */
   const mn = data.MUSEUM_NAMES;
-  log(mn.length === ARF.length + data.MODULE_DATA.MINERALS.length,
-    "博物馆清单 = 古物 " + ARF.length + " + 矿物 " + data.MODULE_DATA.MINERALS.length + " = " + mn.length);
+  log(mn.length === 95 && mn.length === ARF.length + data.MODULE_DATA.MUSEUM_MINERALS.length,
+    "博物馆清单 = 古物 " + ARF.length + " + 矿物/恐龙蛋 " + data.MODULE_DATA.MUSEUM_MINERALS.length + " = " + mn.length + "（严格对齐游戏 95 件）");
   const mnDup = [...new Set(mn.filter((v, i) => mn.indexOf(v) !== i))];
   log(mnDup.length === 0, "博物馆清单无重名" + (mnDup.length ? "：" + mnDup.join(",") : ""));
 
@@ -2676,7 +2676,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 31.4 全站进度总览 + 本季行动清单仪表盘 */
   const ov = data.progressOverviewData();
   const ovHtml = data.buildProgressDashboardHtml();
-  log(ov.rows.length === 9 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
+  log(ov.rows.length === 9 && ovHtml.includes("9 大收集系统总览") && ovHtml.includes("dashProgressIo"),
     "全站进度总览聚合 9 大系统并正常渲染");
   const springDash = data.seasonDashboardData("春", "雨天");
   const springHtml = data.buildSeasonDashboardHtml("春", "雨天");
@@ -2858,13 +2858,29 @@ console.log("\n=== 3. 渲染冒烟 ===");
         <item><key><string>mastery_4</string></key><value><unsignedInt>1</unsignedInt></value></item>
       </Values>
     </stats>
-    <mailReceived><string>ReadBook_Horse</string></mailReceived>
+    <farmingLevel>10</farmingLevel><fishingLevel>10</fishingLevel><foragingLevel>10</foragingLevel><miningLevel>10</miningLevel><combatLevel>10</combatLevel>
+    <basicShipped>
+      <item><key><string>24</string></key><value><int>15</int></value></item>
+      <item><key><string>188</string></key><value><int>2</int></value></item>
+    </basicShipped>
+    <friendshipData>
+      <item><key><string>Abigail</string></key><value><Friendship><Points>2500</Points></Friendship></value></item>
+    </friendshipData>
+    <mailReceived><string>ReadBook_Horse</string><string>CF_Mines</string><string>CF_Sewer</string></mailReceived>
   </player>
   <currentSeason>fall</currentSeason>
   <year>2</year>
   <dayOfMonth>15</dayOfMonth>
   <goldenWalnutsFound>42</goldenWalnutsFound>
+  <collectedNutTracker><string>BananaShrine</string><string>Mermaid</string></collectedNutTracker>
+  <limitedNutDrops><item><key><string>IslandFishing</string></key><value><int>5</int></value></item></limitedNutDrops>
   <locations>
+    <GameLocation xsi:type="Farm">
+      <buildings>
+        <Building><buildingType>Earth Obelisk</buildingType></Building>
+        <Building><buildingType>Gold Clock</buildingType></Building>
+      </buildings>
+    </GameLocation>
     <GameLocation xsi:type="CommunityCenter">
       <bundles>
         <item><key><int>0</int></key><value><ArrayOfBoolean><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean><boolean>false</boolean></ArrayOfBoolean></value></item>
@@ -2874,6 +2890,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
       <museumPieces>
         <item><key><Vector2><X>26</X><Y>5</Y></Vector2></key><value><string>103</string></value></item>
         <item><key><Vector2><X>27</X><Y>5</Y></Vector2></key><value><int>72</int></value></item>
+        <item><key><Vector2><X>28</X><Y>5</Y></Vector2></key><value><string>107</string></value></item>
       </museumPieces>
     </GameLocation>
   </locations>
@@ -2902,9 +2919,19 @@ console.log("\n=== 3. 渲染冒烟 ===");
     data.isChecked("achievements", "greenhorn") && data.isChecked("achievements", "perfection") &&
     data.isChecked("books", "book-price-catalogue") && data.isChecked("books", "book-horse-the-book") &&
     data.isChecked("mastery", "mastery-combat") &&
-    data.isDonated("古代玩偶") && data.isDonated("钻石") &&
+    data.isChecked("walnuts", "wn-east-banana") && data.isChecked("walnuts", "wn-south-mermaid") && data.isChecked("walnuts", "wn-misc-fishing") &&
+    data.isDonated("古代玩偶") && data.isDonated("钻石") && data.isDonated("恐龙蛋") &&
     data.bundleProgress("spring-crops-bundle").length === 2,
-    "PC 存档 XML 准确解析 1.5/1.6 收集包、博物馆捐赠、钓鱼、料理(数字ID)、打造、成就、书籍与精通并并集合并至本机进度");
+    "PC 存档 XML 准确解析 1.5/1.6 收集包、博物馆捐赠(含恐龙蛋)、钓鱼、料理(数字ID)、打造、成就、书籍、金核桃与精通并并集合并至本机进度");
+  const pf = data.perfectionTrackerData();
+  const weightSum = pf.items.reduce((s, x) => s + x.weight, 0);
+  log(weightSum === 100 && pf.hasSave && pf.totalPct > 15 &&
+    pf.items.find((x) => x.key === "goldenClock").earned === 10 &&
+    pf.items.find((x) => x.key === "obelisks").done === 1 &&
+    pf.items.find((x) => x.key === "farmerLevel").done === 25 &&
+    pf.items.find((x) => x.key === "stardrops").done === 2 &&
+    data.buildProgressDashboardHtml().includes("1.6 齐先生完美度追踪仪"),
+    "1.6 齐先生完美度追踪仪 11 项官方权重之和 = 100%，准确联动存档出货/尖塔/黄金时钟/农夫等级/星之果实并渲染");
   log(data.state.artisanProf === true && data.state.artisanFishProf === "angler" &&
     data.state.profBlacksmith === true && data.state.dashSeason === "秋" && data.state.calSeason === "秋",
     "PC 存档 XML 同步技能职业（工匠/垂钓者/铁匠）与当前季节（秋季）至全局计算与日历");

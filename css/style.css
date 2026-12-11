@@ -834,6 +834,34 @@ body::before {
   border-radius: var(--radius);
 }
 .save-import-box .progress-status { max-width: none; color: var(--text); }
+.perf-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+}
+.perf-head { display: flex; flex-direction: column; gap: 6px; }
+.perf-score { font-size: 14px; color: var(--text); }
+.perf-score b { color: var(--accent); font-size: 17px; }
+.perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.perf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.perf-row.is-done { border-color: var(--green); }
+.perf-name { color: var(--text); }
+.perf-val { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.perf-val b { color: var(--text); }
 
 /* ===== 技能：等级表与职业块 =====
  * 这一块的信息量比别的模块大（8 档配方 + 6 个职业），所以详情里用行式列表而不是卡片网格：
