@@ -152,7 +152,7 @@ const src =
   "progressOverviewData,buildProgressDashboardHtml," +
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
-  "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,walnutCollectedCount,walnutTotalCount," +
+  "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2675,8 +2675,8 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 31.4 全站进度总览 + 本季行动清单仪表盘 */
   const ov = data.progressOverviewData();
   const ovHtml = data.buildProgressDashboardHtml();
-  log(ov.rows.length === 8 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
-    "全站进度总览聚合 8 大系统并正常渲染");
+  log(ov.rows.length === 9 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
+    "全站进度总览聚合 9 大系统并正常渲染");
   const springDash = data.seasonDashboardData("春", "雨天");
   const springHtml = data.buildSeasonDashboardHtml("春", "雨天");
   log(springDash.bundleTodos.length > 0 && springDash.fish.length > 0 && springDash.birthdays.length > 0 &&
@@ -2808,6 +2808,18 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const wnDetail = data.DETAIL_RENDERERS.walnuts("wn-north-bushes");
   log(allHaveSpots && wnDetail.includes("具体位置与获取步骤") && wnDetail.includes("火山入口左侧高台"),
     "全部 28 组金核桃均附逐点具体位置并在详情页渲染");
+
+  /* 31.11 1.6 精通山洞 & 饰品与火山附魔/宝石锻造 */
+  const trItems = data.TRINKETS.filter((t) => t.cat === "饰品");
+  const enchItems = data.TRINKETS.filter((t) => t.cat === "附魔");
+  const forgeItems = data.TRINKETS.filter((t) => t.cat === "宝石锻造");
+  const trPngOk = trItems.every((t) => fs.existsSync(path.join(root, "img", t.sprite + ".png")));
+  log(data.MASTERY.length === 5 && trItems.length === 8 && enchItems.length === 10 && forgeItems.length === 6 && trPngOk,
+    "1.6 精通(5项)与饰品(8种含真实贴图)/附魔(10种)/宝石锻造(6种)数据与贴图齐备");
+  store.clear();
+  log(data.toggleChecked("mastery", "mastery-combat") && data.checkedCount("mastery") === 1,
+    "1.6 精通勾选与进度统计正常");
+  store.clear();
   store.clear();
   data.toggleChecked("books", "book-price-catalogue");
   data.toggleChecked("walnuts", "wn-west-frog");

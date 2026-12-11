@@ -213,6 +213,8 @@ const SYSTEMS = [];
     BOOKS: "1.6 力量书：19 本永久被动书籍清单，Wiki 侧无单一分类全集",
     WALNUTS: "姜岛金核桃：130 颗分区追踪清单，Wiki 侧无分类全集",
     FARM_MAPS: "农场地图：1.6 全 8 种开局地图对比，Wiki 侧无分类全集",
+    MASTERY: "1.6 精通山洞：5 大技能终局精通汇总，Wiki 侧无单一分类全集",
+    TRINKETS: "1.6 饰品与附魔：8 种饰品 + 火山附魔 + 宝石锻造速查，Wiki 侧无单一分类全集",
   };
   const DECLARED = [...DATA_SRC.matchAll(/^const ([A-Z_][A-Z0-9_]*) = \[/gm)].map((m) => m[1]);
   const MISSING = DECLARED.filter((n) => EXPOSED.indexOf(n) < 0 && !NOT_EXPOSED[n]);

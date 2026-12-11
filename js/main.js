@@ -397,6 +397,8 @@ function moduleIconHtml(m) {
   calSeason: "春", calRoutine: true,
   booksTodo: false,
   walnuts: "全部", walnutsTodo: false,
+  masteryTodo: false,
+  trinkets: "全部",
   giftNpcs: [],
 };
 
@@ -1846,7 +1848,7 @@ const MUSEUM_REWARDS = [
  * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
  * ============================================================ */
 const CHECKLIST_KEY = "xlg.checklist.v1";
-const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts"];
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery"];
 function readChecklist() {
   try {
     const raw = localStorage.getItem(CHECKLIST_KEY);
@@ -2427,6 +2429,71 @@ function renderFarmMaps() {
       <div><span class="badge blue">农场地图</span> <span class="badge brown">${esc(f.sub)}</span></div>
       <div class="meta">${label("特色")}${esc(f.source)}</div>
       <div class="foot"><span class="muted">${esc(f.effect)}</span></div>
+    </div>`).join("");
+  body.appendChild(grid);
+}
+
+/* ---- 1.6 精通山洞（5 大技能终局精通） ---- */
+function renderMastery() {
+  const body = $("#body-mastery");
+  body.innerHTML = "";
+  const list = MASTERY.filter((m) => !state.masteryTodo || !isChecked("mastery", m.id));
+  const total = updateModuleCount(SECTION.mastery);
+  setShown("mastery", list.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(controlRow(
+    todoFilterBar("mastery", state.masteryTodo, (v) => { state.masteryTodo = v; renderMastery(); }, "已精通"),
+    hintNode("五项技能全满 10 级后，进入煤矿森林南方隐藏门（精通山洞）累积精通经验领取")
+  ));
+  body.appendChild(toolbar);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = list.map((m) => {
+    const done = isChecked("mastery", m.id);
+    return `
+      <div ${cardAttrs(m.id, done ? "is-checked" : "")}>
+        ${checkBtnHtml("mastery", m.id, done, "已精通", "标记精通")}
+        ${itemIconHtml(m.iconId, m.name, GENERIC_ICON, "icon-md")}
+        <h3>${esc(m.name)}</h3>
+        <div class="chip-list">${m.rewards.map((r) => `<span class="chip chip-buff">${esc(r)}</span>`).join("")}</div>
+        <div class="foot"><span class="muted">${esc(m.desc)}</span></div>
+      </div>`;
+  }).join("") || emptyState("5 大技能已全部精通");
+  body.appendChild(grid);
+}
+
+/* ---- 1.6 战斗饰品 & 火山锻造附魔 / 宝石锻造 ---- */
+const TRINKET_CATS = ["全部", "饰品", "附魔", "宝石锻造"];
+function renderTrinkets() {
+  const body = $("#body-trinkets");
+  body.innerHTML = "";
+  const list = TRINKETS.filter((t) => state.trinkets === "全部" || t.cat === state.trinkets);
+  const total = updateModuleCount(SECTION.trinkets);
+  setShown("trinkets", list.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar([
+    { value: "全部", label: "全部" },
+    { value: "饰品", label: "1.6 饰品 (8)" },
+    { value: "附魔", label: "火山附魔 (10)" },
+    { value: "宝石锻造", label: "宝石锻造 (6)" },
+  ], state.trinkets, (v) => { state.trinkets = v; renderTrinkets(); }));
+  toolbar.appendChild(controlRow(hintNode("战斗精通解锁饰品槽；火山 10 层锻造台或迷你锻造台可进行附魔与最多 3 次宝石锻造")));
+  body.appendChild(toolbar);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = list.map((t) => `
+    <div ${cardAttrs(t.id)}>
+      ${itemIconHtml(t.sprite, t.name, GENERIC_ICON)}
+      <h3>${esc(t.name)}</h3>
+      <div><span class="badge ${t.cat === "饰品" ? "green" : (t.cat === "附魔" ? "gold" : "blue")}">${esc(t.cat)}</span> <span class="badge brown">${esc(t.target)}</span></div>
+      <div class="meta">${label("条件")}${esc(t.sub)}</div>
+      <div class="foot"><span class="muted">${esc(t.effect)}</span></div>
     </div>`).join("");
   body.appendChild(grid);
 }
@@ -3160,6 +3227,31 @@ const REGISTRY = [
       detailSection("基础信息", kvGrid([["可耕地规模", f.sub], ["特色机制", f.source]])) +
       detailSection("适合玩法", `<p>${esc(f.effect)}</p>`),
   },
+  {
+    id: "mastery", stateKey: ["masteryTodo"], sprite: "perfection", icon: "⭐", label: "精通",
+    sub: "1.6 精通山洞 5 大终局精通奖励与解锁清单（支持勾选）", data: "MASTERY", render: renderMastery,
+    resetFilter: (s) => { s.masteryTodo = false; },
+    indexExtra: (m) => [m.unlock, m.desc].concat(m.rewards || []),
+    detail: (m) => detailHead(itemIconHtml(m.iconId, m.name, GENERIC_ICON, "icon-md"), m.name, "1.6 精通山洞终局奖励") +
+      detailCheckBar("mastery", m.id, "已精通", "标记为已精通") +
+      detailSection("解锁条件", `<p>${esc(m.unlock)}</p>`) +
+      detailSection("解锁奖励", `<div class="chip-list">${m.rewards.map((r) => linkChip(r.replace(/（.*）$/, ""))).join("")}</div>`) +
+      detailSection("效果说明", `<p>${esc(m.desc)}</p>`),
+  },
+  {
+    id: "trinkets", stateKey: ["trinkets"], sprite: "trinket-fairy-box", icon: "✨", label: "饰品与附魔",
+    sub: "1.6 战斗饰品（8 种）、火山锻造附魔（10 种）与武器宝石锻造速查（6 种）", data: "TRINKETS", render: renderTrinkets,
+    resetFilter: (s) => { s.trinkets = "全部"; },
+    indexExtra: (t) => [t.cat, t.sub, t.target, t.source, t.effect, t.gem],
+    detail: (t) => {
+      const mats = t.gem ? [t.gem, "火山晶石"] : (t.cat === "附魔" ? ["五彩碎片", "火山晶石"] : []);
+      return detailHead(itemIconHtml(t.sprite, t.name, GENERIC_ICON), t.name, esc(t.cat + " · " + t.target)) +
+        detailSection("基础信息", kvGrid([["分类", t.cat], ["定位 / 效果", t.target], ["规格 / 消耗", t.sub]])) +
+        (mats.length ? detailSection("所需材料", `<div class="chip-list">${mats.map(linkChip).join("")}</div>`) : "") +
+        detailSection("获取 / 锻造方式", `<p>${esc(t.source)}</p>`) +
+        detailSection("详细效果", `<p>${esc(t.effect)}</p>`);
+    },
+  },
 ];
 
 /* 数据数组名 → 数组（在浏览器里等价于全局 const，自检时由数据侧驱动遍历） */
@@ -3167,6 +3259,7 @@ const MODULE_DATA = {
   CROPS, COLLECTIBLES, FISH, MINERALS, MONSTERS, QUESTS, NPCS, FESTIVALS, EVENTS,
   BUNDLES, BUNDLE_ROOMS, COOKING, CRAFTING, ARTISAN, ARTIFACTS, MUSEUM_MINERALS, SEEDS, FRUIT_TREES, TREES, ANIMALS,
   ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS, CALENDAR, BOOKS, WALNUTS, FARM_MAPS,
+  MASTERY, TRINKETS,
 };
 /* 打造的分类清单：从数据派生，新增分类自动出现在筛选栏（避免「内容存在但不可达」） */
 const CRAFT_CATS = [...new Set(CRAFTING.map((c) => c.cat))];
@@ -3392,9 +3485,9 @@ function seedCropChip(s) {
 const NAV_GROUPS = [
   { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings", "farmmaps"] },
   { id: "craft",   label: "生产加工",   modules: ["artisan", "crafting", "cooking", "tools"] },
-  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "locations", "walnuts"] },
+  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "trinkets", "locations", "walnuts"] },
   { id: "social",  label: "社交与剧情", modules: ["calendar", "npc", "events", "festivals", "quests"] },
-  { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "achievements", "books"] },
+  { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "mastery", "achievements", "books"] },
 ];
 
 function buildNav() {
@@ -3806,6 +3899,7 @@ function progressOverviewData() {
       { id: "achievements", label: "成就进度",       done: checkedCount("achievements"), total: ACHIEVEMENTS.length, unit: "项" },
       { id: "books",        label: "1.6 书籍",       done: checkedCount("books"),        total: BOOKS.length,        unit: "本" },
       { id: "walnuts",      label: "姜岛金核桃",     done: walnutCollectedCount(),       total: walnutTotalCount(),  unit: "颗" },
+      { id: "mastery",      label: "1.6 精通山洞",   done: checkedCount("mastery"),      total: MASTERY.length,      unit: "项" },
     ],
   };
 }
