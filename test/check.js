@@ -153,6 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2828,6 +2829,81 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const gRt = data.applyProgressText(gJson);
   log(gRt.ok && data.checkedCount("books") === 1 && data.walnutCollectedCount() === 15,
     "力量书与金核桃勾选进度准确按颗数累加并支持 v2 备份导入导出（美食青蛙 = 15 颗）");
+  store.clear();
+
+  /* 31.12 PC 存档 XML 纯前端解析与一键导入 */
+  store.clear();
+  const mockSaveXml = `<?xml version="1.0" encoding="utf-8"?>
+<SaveGame xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <player>
+    <name>星露农夫</name>
+    <farmName>阳光</farmName>
+    <professions><int>4</int><int>8</int><int>20</int></professions>
+    <fishCaught>
+      <item><key><string>(O)163</string></key><value><ArrayOfInt><int>1</int><int>50</int></ArrayOfInt></value></item>
+      <item><key><string>(O)Goby</string></key><value><ArrayOfInt><int>2</int><int>12</int></ArrayOfInt></value></item>
+    </fishCaught>
+    <recipesCooked>
+      <item><key><string>Fried Egg</string></key><value><int>3</int></value></item>
+    </recipesCooked>
+    <craftingRecipes>
+      <item><key><string>Furnace</string></key><value><int>2</int></value></item>
+    </craftingRecipes>
+    <stats>
+      <Values>
+        <item><key><string>Book_PriceCatalogue</string></key><value><unsignedInt>1</unsignedInt></value></item>
+        <item><key><string>mastery_4</string></key><value><unsignedInt>1</unsignedInt></value></item>
+      </Values>
+    </stats>
+    <mailReceived><string>ReadBook_PriceCatalogue</string></mailReceived>
+  </player>
+  <currentSeason>fall</currentSeason>
+  <year>2</year>
+  <dayOfMonth>15</dayOfMonth>
+  <goldenWalnutsFound>42</goldenWalnutsFound>
+  <locations>
+    <GameLocation xsi:type="CommunityCenter">
+      <bundles>
+        <item><key><int>0</int></key><value><ArrayOfBoolean><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean><boolean>false</boolean></ArrayOfBoolean></value></item>
+      </bundles>
+    </GameLocation>
+  </locations>
+</SaveGame>`;
+  const saveRes = data.applyStardewSaveXml(mockSaveXml);
+  const fishIdSet = new Set(data.FISH.map((f) => f.id));
+  const bundleIdSet = new Set(data.BUNDLES.map((b) => b.id));
+  const bookIdSet = new Set(data.BOOKS.map((b) => b.id));
+  const masteryIdSet = new Set(data.MASTERY.map((m) => m.id));
+  const mapsValid = Object.values(data.SAVE_FISH_MAP).every((id) => fishIdSet.has(id)) &&
+    Object.values(data.SAVE_BUNDLE_MAP).every((id) => bundleIdSet.has(id)) &&
+    Object.values(data.SAVE_BOOK_MAP).every((id) => bookIdSet.has(id)) &&
+    Object.values(data.SAVE_MASTERY_MAP).every((id) => masteryIdSet.has(id));
+  log(mapsValid && saveRes.ok && saveRes.meta.farmer === "星露农夫" && saveRes.meta.farmName === "阳光" &&
+    saveRes.meta.season === "秋" && saveRes.meta.year === 2 && saveRes.meta.day === 15 &&
+    saveRes.meta.walnutsFound === 42 &&
+    data.isChecked("fishing", "legend") && data.isChecked("fishing", "goby") &&
+    data.isChecked("cooking", "fried-egg") && data.isChecked("crafting", "furnace") &&
+    data.isChecked("books", "book-price-catalogue") && data.isChecked("mastery", "mastery-combat") &&
+    data.bundleProgress("spring-crops-bundle").length === 2,
+    "PC 存档 XML 准确解析 1.5/1.6 收集包、钓鱼、料理、打造、书籍与精通并并集合并至本机进度");
+  log(data.state.artisanProf === true && data.state.artisanFishProf === "angler" &&
+    data.state.profBlacksmith === true && data.state.dashSeason === "秋" && data.state.calSeason === "秋",
+    "PC 存档 XML 同步技能职业（工匠/垂钓者/铁匠）与当前季节（秋季）至全局计算与日历");
+  const badXmlRes = data.applyStardewSaveXml("<html>not a save</html>");
+  log(!badXmlRes.ok && data.isChecked("fishing", "legend"),
+    "无效 XML 存档被安全拒绝且不改动已有本机进度");
+  log(data.buildSettingsModalHtml().includes("settingsSaveImport") &&
+    data.buildProgressDashboardHtml().includes("dashSaveImport"),
+    "「设置」与「我的进度」弹窗均内置 PC 存档 XML 导入入口");
+  data.state.artisanProf = false;
+  data.state.cropProf = "none";
+  data.state.artisanFishProf = "none";
+  data.state.profBlacksmith = false;
+  data.state.profGemologist = false;
+  data.state.profRancher = false;
+  data.state.artisanTapper = false;
+  data.state.dashSeason = "春";
+  data.state.calSeason = "春";
   store.clear();
 
   /* 清理测试写入的存储，保持干净 */

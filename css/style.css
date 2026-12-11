@@ -817,6 +817,16 @@ body::before {
   border-radius: var(--radius-sm);
 }
 .progress-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
+.save-import-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+}
+.save-import-box .progress-status { max-width: none; color: var(--text); }
 
 /* ===== 技能：等级表与职业块 =====
  * 这一块的信息量比别的模块大（8 档配方 + 6 个职业），所以详情里用行式列表而不是卡片网格：

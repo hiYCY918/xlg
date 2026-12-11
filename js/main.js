@@ -2072,6 +2072,279 @@ function copyProgressToClipboard() {
   return Promise.resolve(false);
 }
 
+/* ============================================================
+ * PC 存档 XML 纯前端一键导入（零后端、文件仅在本地浏览器解析）
+ * 兼容星露谷 1.5（数字 ID）与 1.6（带 (O) 前缀及字符串 ID）PC 存档。
+ * ============================================================ */
+const SAVE_FISH_MAP = {
+  "128": "pufferfish", "129": "anchovy", "130": "tuna", "131": "sardine", "132": "bream",
+  "136": "largemouth", "137": "smallmouth", "138": "rainbow", "139": "salmon", "140": "walleye",
+  "141": "perch", "142": "carp", "143": "catfish", "144": "pike", "145": "sunfish",
+  "146": "red-mullet", "147": "herring", "148": "eel", "149": "octopus", "150": "red-snapper",
+  "151": "squid", "154": "sea-cucumber", "155": "super-cucumber", "156": "ghostfish", "158": "stonefish",
+  "159": "crimsonfish", "160": "angler", "161": "ice-pip", "162": "lava-eel", "163": "legend",
+  "164": "sandfish", "165": "scorpion-carp", "267": "flounder", "269": "midnight-carp", "372": "clam",
+  "682": "mutant-carp", "698": "sturgeon", "699": "tiger", "700": "bullhead", "701": "tilapia",
+  "702": "chub", "704": "dorado", "705": "albacore", "706": "shad", "707": "lingcod",
+  "708": "halibut", "715": "lobster", "716": "crayfish", "717": "crab", "718": "cockle",
+  "719": "mussel", "720": "shrimp", "721": "snail", "722": "periwinkle", "723": "oyster",
+  "734": "woodskip", "775": "glacierfish", "795": "void-salmon", "796": "slimejack", "798": "midnight-squid",
+  "799": "spook-fish", "800": "blobfish", "836": "stingray", "837": "lionfish", "838": "blue-discus",
+  "898": "son-of-crimsonfish", "899": "ms-angler", "900": "legend-2", "901": "radioactive-carp",
+  "902": "glacierfish-jr", "Goby": "goby",
+};
+const SAVE_BUNDLE_MAP = {
+  "0": "spring-crops-bundle", "1": "summer-crops-bundle", "2": "fall-crops-bundle",
+  "3": "quality-crops-bundle", "4": "animal-bundle", "5": "artisan-bundle",
+  "6": "river-fish-bundle", "7": "lake-fish-bundle", "8": "ocean-fish-bundle",
+  "9": "night-fishing-bundle", "10": "crab-pot-bundle", "11": "specialty-fish-bundle",
+  "13": "spring-foraging-bundle", "14": "summer-foraging-bundle", "15": "fall-foraging-bundle",
+  "16": "winter-foraging-bundle", "17": "construction-bundle", "19": "exotic-foraging-bundle",
+  "20": "blacksmiths-bundle", "21": "geologists-bundle", "22": "adventurers-bundle",
+  "23": "2-500-bundle", "24": "5-000-bundle", "25": "10-000-bundle", "26": "25-000-bundle",
+  "31": "chefs-bundle", "32": "dye-bundle", "33": "field-research-bundle",
+  "34": "fodder-bundle", "35": "enchanters-bundle", "36": "the-missing-bundle",
+};
+const SAVE_BOOK_MAP = {
+  Book_PriceCatalogue: "book-price-catalogue",
+  Book_Marlon: "book-mapping-cave-systems",
+  Book_Speed: "book-way-of-the-wind-1",
+  Book_Speed2: "book-way-of-the-wind-2",
+  Book_Void: "book-monster-compendium",
+  Book_Friendship: "book-friendship-101",
+  Book_Trash: "book-alleyway-buffet",
+  Book_Defense: "book-jack-be-nimble",
+  Book_Woodcutting: "book-woodys-secret",
+  Book_QueenOfSauce: "book-queen-of-sauce",
+  Book_Roe: "book-jewels-of-the-sea",
+  Book_Bombs: "book-dwarvish-safety-manual",
+  Book_Crabbing: "book-the-art-o-crabbing",
+  Book_Diamonds: "book-the-diamond-hunter",
+  Book_Mystery: "book-book-of-mysteries",
+  Book_Horse: "book-horse-the-book",
+  Book_Artifact: "book-treasure-appraisal",
+  Book_Grass: "book-ol-slitherlegs",
+  Book_AnimalCatalogue: "book-animal-catalogue",
+};
+const SAVE_MASTERY_MAP = {
+  mastery_0: "mastery-farming",
+  mastery_1: "mastery-fishing",
+  mastery_2: "mastery-foraging",
+  mastery_3: "mastery-mining",
+  mastery_4: "mastery-combat",
+};
+const SAVE_SEASON_MAP = { spring: "春", summer: "夏", fall: "秋", winter: "冬" };
+
+function saveSlug(s) {
+  return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function xmlTagText(xml, tag) {
+  const m = new RegExp("<" + tag + ">([^<]*)</" + tag + ">").exec(xml);
+  return m ? m[1].trim() : "";
+}
+function xmlBlock(xml, tag) {
+  const startRe = new RegExp("<" + tag + "(?:\\s[^>]*)?>");
+  const m = startRe.exec(xml);
+  if (!m) return "";
+  const endTag = "</" + tag + ">";
+  const endIdx = xml.indexOf(endTag, m.index + m[0].length);
+  return endIdx >= 0 ? xml.slice(m.index + m[0].length, endIdx) : "";
+}
+function parseStardewSaveXml(xmlText) {
+  if (typeof xmlText !== "string" || !xmlText.trim()) {
+    return { ok: false, reason: "文件内容为空" };
+  }
+  if (!/<SaveGame[\s>]|<Farmer[\s>]/.test(xmlText)) {
+    return { ok: false, reason: "不是有效的星露谷物语 PC 存档 XML（未找到 <SaveGame> 根节点）" };
+  }
+  const playerXml = xmlBlock(xmlText, "player") || xmlText;
+  const farmer = xmlTagText(playerXml, "name") || "农夫";
+  const farmName = xmlTagText(playerXml, "farmName") || "星露谷";
+  const seasonRaw = (xmlTagText(xmlText, "currentSeason") || "").toLowerCase();
+  const season = SAVE_SEASON_MAP[seasonRaw] || "";
+  const day = Number(xmlTagText(xmlText, "dayOfMonth")) || 0;
+  const year = Number(xmlTagText(xmlText, "year")) || 0;
+  const walnutsFound = Number(xmlTagText(xmlText, "goldenWalnutsFound")) || 0;
+
+  /* 1. 技能职业 */
+  const profBlock = xmlBlock(playerXml, "professions");
+  const profIds = new Set();
+  for (const m of profBlock.matchAll(/<int>(\d+)<\/int>/g)) profIds.add(Number(m[1]));
+  const profs = {
+    rancher: profIds.has(0),
+    tiller: profIds.has(1),
+    artisan: profIds.has(4),
+    fishProf: profIds.has(8) ? "angler" : (profIds.has(6) ? "fisher" : "none"),
+    tapper: profIds.has(14),
+    blacksmith: profIds.has(20),
+    gemologist: profIds.has(23),
+  };
+
+  /* 2. 图鉴进度（钓鱼 / 料理 / 打造 / 书籍 / 精通） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, books: {}, mastery: {} };
+
+  /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key> */
+  const fishBlock = xmlBlock(playerXml, "fishCaught");
+  for (const m of fishBlock.matchAll(/<key>\s*<string>([^<]+)<\/string>\s*<\/key>/g)) {
+    const rawKey = m[1].replace(/^\(O\)/, "").trim();
+    const fid = SAVE_FISH_MAP[rawKey];
+    if (fid) checklist.fishing[fid] = true;
+  }
+
+  /* 料理：<recipesCooked>（value > 0 表示已烹制） */
+  const cookIdSet = new Set(COOKING.map((c) => c.id));
+  const cookBlock = xmlBlock(playerXml, "recipesCooked");
+  for (const m of cookBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+    if (Number(m[2]) <= 0) continue;
+    const slug = saveSlug(m[1]);
+    if (cookIdSet.has(slug)) checklist.cooking[slug] = true;
+  }
+
+  /* 打造：<craftingRecipes>（value > 0 表示已打造至少一次） */
+  const craftIdSet = new Set(CRAFTING.map((c) => c.id));
+  const craftBlock = xmlBlock(playerXml, "craftingRecipes");
+  for (const m of craftBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+    if (Number(m[2]) <= 0) continue;
+    const slug = saveSlug(m[1]);
+    if (craftIdSet.has(slug)) checklist.crafting[slug] = true;
+  }
+
+  /* 1.6 书籍与精通：<stats><Values> 与 <mailReceived> */
+  const statsBlock = xmlBlock(playerXml, "stats");
+  for (const m of statsBlock.matchAll(/<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<unsignedInt>(\d+)<\/unsignedInt>/g)) {
+    if (Number(m[2]) <= 0) continue;
+    const k = m[1].trim();
+    if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
+    if (SAVE_MASTERY_MAP[k]) checklist.mastery[SAVE_MASTERY_MAP[k]] = true;
+  }
+  const mailBlock = xmlBlock(playerXml, "mailReceived");
+  for (const m of mailBlock.matchAll(/<string>([^<]+)<\/string>/g)) {
+    const k = m[1].trim();
+    if (SAVE_BOOK_MAP[k]) checklist.books[SAVE_BOOK_MAP[k]] = true;
+  }
+
+  /* 3. 社区中心收集包：<GameLocation xsi:type="CommunityCenter">...<bundles> */
+  const bundle = {};
+  const ccMatch = /<GameLocation[^>]*xsi:type="CommunityCenter"[^>]*>([\s\S]*?)<\/GameLocation>/.exec(xmlText);
+  if (ccMatch) {
+    const bundlesBlock = xmlBlock(ccMatch[1], "bundles");
+    for (const m of bundlesBlock.matchAll(/<item>\s*<key>\s*<int>(\d+)<\/int>\s*<\/key>\s*<value>\s*<ArrayOfBoolean>([\s\S]*?)<\/ArrayOfBoolean>\s*<\/value>\s*<\/item>/g)) {
+      const bid = SAVE_BUNDLE_MAP[m[1]];
+      if (!bid) continue;
+      const bObj = BUNDLES.find((x) => x.id === bid);
+      const maxSlots = bObj ? bundleSlotCount(bObj) : 0;
+      const slots = [];
+      let idx = 0;
+      for (const bm of m[2].matchAll(/<boolean>(true|false)<\/boolean>/g)) {
+        if (bm[1] === "true" && idx < maxSlots) slots.push(idx);
+        idx++;
+      }
+      if (slots.length) bundle[bid] = slots;
+    }
+  }
+
+  return {
+    ok: true,
+    reason: "",
+    meta: { farmer, farmName, year, season, day, walnutsFound },
+    bundle: bundle,
+    checklist: checklist,
+    profs: profs,
+    counts: {
+      bundleSlots: Object.values(bundle).reduce((s, a) => s + a.length, 0),
+      fishing: Object.keys(checklist.fishing).length,
+      cooking: Object.keys(checklist.cooking).length,
+      crafting: Object.keys(checklist.crafting).length,
+      books: Object.keys(checklist.books).length,
+      mastery: Object.keys(checklist.mastery).length,
+    },
+  };
+}
+
+function applyStardewSaveXml(xmlText) {
+  const parsed = parseStardewSaveXml(xmlText);
+  if (!parsed.ok) return parsed;
+
+  /* 1. 并集合并收集包与 5 类图鉴进度 */
+  const added = mergeProgress(parsed.bundle, {}, parsed.checklist);
+
+  /* 2. 同步存档中的技能职业 */
+  const p = parsed.profs;
+  state.profRancher = !!p.rancher;
+  state.artisanProf = !!p.artisan;
+  state.cropProf = p.artisan ? "artisan" : (p.tiller ? "tiller" : "none");
+  state.artisanFishProf = p.fishProf || "none";
+  state.artisanTapper = !!p.tapper;
+  state.profBlacksmith = !!p.blacksmith;
+  state.profGemologist = !!p.gemologist;
+  saveProfsFromState();
+
+  /* 3. 同步存档当前季节到「本季清单」与「日历」 */
+  if (parsed.meta.season) {
+    state.dashSeason = parsed.meta.season;
+    state.calSeason = parsed.meta.season;
+    writeSetting(DASH_SEASON_KEY, parsed.meta.season);
+    writeSetting(CAL_SEASON_KEY, parsed.meta.season);
+  }
+
+  return { ok: true, reason: "", meta: parsed.meta, counts: parsed.counts, added: added };
+}
+
+let saveImportNotice = "";
+function saveXmlImporterNode(onDone) {
+  const box = document.createElement("div");
+  box.className = "save-import-box";
+
+  const tip = document.createElement("p");
+  tip.className = "progress-note";
+  tip.textContent = "纯本地解析，文件不上传服务器。Windows 存档路径：%AppData%\\StardewValley\\Saves\\农场名_编号\\（选与文件夹同名的主存档文件）";
+
+  const row = document.createElement("div");
+  row.className = "progress-actions";
+
+  const file = document.createElement("input");
+  file.type = "file";
+  file.className = "progress-file";
+  file.setAttribute("aria-label", "选择星露谷物语 PC 存档文件");
+
+  const status = document.createElement("span");
+  status.className = "progress-status";
+  status.textContent = saveImportNotice;
+  const say = (msg) => { saveImportNotice = msg; status.textContent = msg; };
+
+  file.addEventListener("change", () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (typeof FileReader === "undefined") { say("当前环境不支持读取本地文件"); return; }
+    try {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const res = applyStardewSaveXml(String(fr.result || ""));
+        if (!res.ok) {
+          say("存档解析失败：" + res.reason + "（本机进度未改动）");
+          return;
+        }
+        const m = res.meta;
+        const dateStr = m.year && m.season && m.day ? `第 ${m.year} 年${m.season}季 ${m.day} 日` : (m.season ? m.season + "季" : "");
+        const c = res.counts;
+        say(`已导入「${m.farmer} · ${m.farmName}农场${dateStr ? " · " + dateStr : ""}」：识别收集包 ${c.bundleSlots} 格、鱼 ${c.fishing} 种、料理 ${c.cooking} 道、打造 ${c.crafting} 项、书籍 ${c.books} 本、精通 ${c.mastery} 项，并已同步职业与当前季节` +
+          (m.walnutsFound ? `（存档累计金核桃 ${m.walnutsFound} 颗）` : ""));
+        if (typeof onDone === "function") onDone();
+      };
+      fr.onerror = () => say("存档文件读取失败");
+      fr.readAsText(f);
+    } catch (err) {
+      say("存档文件读取失败");
+    }
+  });
+
+  row.appendChild(file);
+  row.appendChild(status);
+  box.appendChild(tip);
+  box.appendChild(row);
+  return box;
+}
+
 /* 上一次操作的回执。存成模块级变量是为了**跨重渲染保留**：
  * 导入成功要重渲染整个模块，就地写在 DOM 里的话那句回执会跟着被清掉。 */
 let progressNotice = "";
@@ -3923,6 +4196,21 @@ function profControlsHtml() {
     `<p class="muted">勾选一次后，农作物、工匠制品、钓鱼、采矿与材料、动物制品的售价与品质对照自动联动换算。</p>`;
 }
 
+function refreshAllAfterSaveImport(reopenFn) {
+  renderBundles();
+  renderArtifacts();
+  renderFishing();
+  renderCooking();
+  renderCrafting();
+  renderAchievements();
+  renderBooks();
+  renderWalnuts();
+  renderMastery();
+  renderCalendar();
+  rerenderPricedModules();
+  if (typeof reopenFn === "function") reopenFn();
+}
+
 function buildSettingsModalHtml() {
   const isDark = state.theme === "dark";
   return detailHead(
@@ -3935,23 +4223,20 @@ function buildSettingsModalHtml() {
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
     </div>`) +
+  detailSection("导入 PC 存档（XML 一键同步）", `<div id="settingsSaveImport"></div>`) +
   detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
 }
 function openSettingsModal() {
   activePanelKind = "settings";
   const content = openPanelModal(buildSettingsModalHtml());
   if (!content) return;
+  const saveHost = content.querySelector("#settingsSaveImport");
+  if (saveHost) {
+    saveHost.appendChild(saveXmlImporterNode(() => refreshAllAfterSaveImport(openSettingsModal)));
+  }
   const ioHost = content.querySelector("#settingsProgressIo");
   if (ioHost) {
-    const acts = progressActions(() => {
-      renderBundles();
-      renderArtifacts();
-      renderFishing();
-      renderCooking();
-      renderCrafting();
-      renderAchievements();
-      openSettingsModal();
-    });
+    const acts = progressActions(() => refreshAllAfterSaveImport(openSettingsModal));
     ioHost.appendChild(acts.buttons);
     ioHost.appendChild(acts.panel);
   }
@@ -3976,9 +4261,10 @@ function buildProgressDashboardHtml() {
   return detailHead(
     itemIconHtml("perfection", "我的进度", GENERIC_ICON),
     "我的全站进度",
-    "社区中心、博物馆与 4 类图鉴进度自动存于本机，支持 JSON 跨设备备份"
+    "社区中心、博物馆与图鉴进度自动存于本机，支持 PC 存档 XML 一键导入与 JSON 跨设备备份"
   ) +
   detailSection("收集与完美度总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
+  detailSection("导入 PC 存档（XML 一键同步）", `<div id="dashSaveImport"></div>`) +
   detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
   detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);
 }
@@ -3986,17 +4272,13 @@ function openProgressDashboard() {
   activePanelKind = "progress";
   const content = openPanelModal(buildProgressDashboardHtml());
   if (!content) return;
+  const saveHost = content.querySelector("#dashSaveImport");
+  if (saveHost) {
+    saveHost.appendChild(saveXmlImporterNode(() => refreshAllAfterSaveImport(openProgressDashboard)));
+  }
   const ioHost = content.querySelector("#dashProgressIo");
   if (ioHost) {
-    const acts = progressActions(() => {
-      renderBundles();
-      renderArtifacts();
-      renderFishing();
-      renderCooking();
-      renderCrafting();
-      renderAchievements();
-      openProgressDashboard();
-    });
+    const acts = progressActions(() => refreshAllAfterSaveImport(openProgressDashboard));
     ioHost.appendChild(acts.buttons);
     ioHost.appendChild(acts.panel);
   }
