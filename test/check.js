@@ -152,7 +152,7 @@ const src =
   "progressOverviewData,buildProgressDashboardHtml," +
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
-  "CALENDAR,calendarSeasonDays,buildSettingsModalHtml," +
+  "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,GUIDES,walnutCollectedCount,walnutTotalCount," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2675,8 +2675,8 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 31.4 全站进度总览 + 本季行动清单仪表盘 */
   const ov = data.progressOverviewData();
   const ovHtml = data.buildProgressDashboardHtml();
-  log(ov.rows.length === 6 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
-    "全站进度总览聚合 6 大系统并正常渲染");
+  log(ov.rows.length === 8 && ovHtml.includes("收集与完美度总览") && ovHtml.includes("dashProgressIo"),
+    "全站进度总览聚合 8 大系统并正常渲染");
   const springDash = data.seasonDashboardData("春", "雨天");
   const springHtml = data.buildSeasonDashboardHtml("春", "雨天");
   log(springDash.bundleTodos.length > 0 && springDash.fish.length > 0 && springDash.birthdays.length > 0 &&
@@ -2799,6 +2799,22 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(springCal.length === 28 && day13.festivals.some((f) => f.id === "egg-festival") &&
     day14.birthdays.some((n) => n.id === "haley") && calGridHtml.includes("cal-grid"),
     "季节日历正确生成 28 天网格并聚合节日与村民生日（春 13 复活节 / 春 14 海莉）");
+
+  /* 31.10 P2-2 1.6 专题（19 本力量书 + 130 金核桃 + 8 种农场地图 + 勾选/导出） */
+  const gBooks = data.GUIDES.filter((g) => g.cat === "书籍");
+  const gFarms = data.GUIDES.filter((g) => g.cat === "农场地图");
+  log(gBooks.length === 19 && data.walnutTotalCount() === 130 && gFarms.length === 8 &&
+    gFarms.some((f) => f.id === "farm-meadowlands"),
+    "1.6 专题完整覆盖 19 本力量书、130 颗姜岛金核桃与 8 种农场地图（含 1.6 草原农场）");
+  store.clear();
+  data.toggleChecked("books", "book-price-catalogue");
+  data.toggleChecked("walnuts", "wn-west-frog");
+  const gJson = data.progressToJson();
+  store.clear();
+  const gRt = data.applyProgressText(gJson);
+  log(gRt.ok && data.checkedCount("books") === 1 && data.walnutCollectedCount() === 15,
+    "力量书与金核桃勾选进度准确按颗数累加并支持 v2 备份导入导出（美食青蛙 = 15 颗）");
+  store.clear();
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
