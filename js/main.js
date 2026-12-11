@@ -3143,11 +3143,14 @@ const REGISTRY = [
     sub: "姜岛 130 颗金核桃分区追踪清单（按颗数自动汇总）", data: "WALNUTS", render: renderWalnuts,
     countText: () => walnutCollectedCount() + " / " + walnutTotalCount() + " 颗",
     resetFilter: (s) => { s.walnuts = "全部"; s.walnutsTodo = false; },
-    indexExtra: (w) => [w.region, w.source, w.effect],
+    indexExtra: (w) => [w.region, w.source, w.effect].concat(w.spots || []),
     detail: (w) => detailHead(itemIconHtml("golden-walnut", w.name, GENERIC_ICON), w.name, esc(w.region) + " · " + w.qty + " 颗金核桃") +
       detailCheckBar("walnuts", w.id, "已收", "标记为已收") +
       detailSection("基础信息", kvGrid([["所属区域", w.region], ["核桃数量", w.qty + " 颗"]])) +
-      detailSection("获取方式", `<p>${esc(w.source)}</p>`),
+      detailSection("获取概览", `<p>${esc(w.source)}</p>`) +
+      ((w.spots && w.spots.length)
+        ? detailSection("具体位置与获取步骤", `<ul class="spot-list">${w.spots.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`)
+        : ""),
   },
   {
     id: "farmmaps", stateKey: [], spriteFor: "", sprite: "farm", icon: "🏡", label: "农场地图",

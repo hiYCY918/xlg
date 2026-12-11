@@ -2800,10 +2800,14 @@ console.log("\n=== 3. 渲染冒烟 ===");
     day14.birthdays.some((n) => n.id === "haley") && calGridHtml.includes("cal-grid"),
     "季节日历正确生成 28 天网格并聚合节日与村民生日（春 13 复活节 / 春 14 海莉）");
 
-  /* 31.10 力量书 / 金核桃 / 农场地图（已拆入对应侧栏分组） */
+  /* 31.10 书籍 / 金核桃 / 农场地图（已拆入对应侧栏分组） */
   log(data.BOOKS.length === 19 && data.walnutTotalCount() === 130 && data.FARM_MAPS.length === 8 &&
     data.FARM_MAPS.some((f) => f.id === "farm-meadowlands"),
-    "力量书(19本)、金核桃(130颗)与农场地图(8种含草原农场)数据完整");
+    "书籍(19本)、金核桃(130颗)与农场地图(8种含草原农场)数据完整");
+  const allHaveSpots = data.WALNUTS.every((w) => Array.isArray(w.spots) && w.spots.length > 0);
+  const wnDetail = data.DETAIL_RENDERERS.walnuts("wn-north-bushes");
+  log(allHaveSpots && wnDetail.includes("具体位置与获取步骤") && wnDetail.includes("火山入口左侧高台"),
+    "全部 28 组金核桃均附逐点具体位置并在详情页渲染");
   store.clear();
   data.toggleChecked("books", "book-price-catalogue");
   data.toggleChecked("walnuts", "wn-west-frog");
