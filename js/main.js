@@ -2297,7 +2297,7 @@ function saveXmlImporterNode(onDone) {
 
   const tip = document.createElement("p");
   tip.className = "progress-note";
-  tip.textContent = "纯本地解析，文件不上传服务器。Windows 存档路径：%AppData%\\StardewValley\\Saves\\农场名_编号\\（选与文件夹同名的主存档文件）";
+  tip.textContent = "纯本地解析，不上传服务器。Windows：在文件框地址栏粘贴 %AppData%\\StardewValley\\Saves 回车，进农场文件夹选与文件夹同名的无后缀主存档文件。";
 
   const row = document.createElement("div");
   row.className = "progress-actions";
@@ -2349,12 +2349,28 @@ function saveXmlImporterNode(onDone) {
  * 导入成功要重渲染整个模块，就地写在 DOM 里的话那句回执会跟着被清掉。 */
 let progressNotice = "";
 
-/* 「导出 / 导入」控件。收集包与博物馆共用一份（进度本来就是一份文件里的两半），
+function resetAllProgress() {
+  writeBundleProgress({});
+  writeMuseum({});
+  writeChecklist({});
+  state.cropProf = "none";
+  state.profRancher = false;
+  state.artisanProf = false;
+  state.artisanFishProf = "none";
+  state.artisanTapper = false;
+  state.profBlacksmith = false;
+  state.profGemologist = false;
+  saveProfsFromState();
+  saveImportNotice = "";
+  return true;
+}
+
+/* 「导出 / 导入 / 重置」控件。收集包与博物馆共用一份（进度本来就是一份文件里的两半），
  * 但两个模块各挂一套，用户在哪个模块里都能直接导。
  * 导入面板**就地展开**、不弹窗：弹窗会盖住进度本身，用户没法核对到底导入了什么。
  * 返回 { buttons, panel } 两块由调用方分别摆放——面板要独占整行，交给 appendChild
  * 的先后顺序去凑位置太脆（第一版就把面板排到了按钮上面）。 */
-function progressActions(onDone) {
+function progressActions(onDone, opts) {
   const wrap = document.createElement("span");
   wrap.className = "progress-actions";
 
@@ -2445,6 +2461,38 @@ function progressActions(onDone) {
   wrap.appendChild(exportBtn);
   wrap.appendChild(copyBtn);
   wrap.appendChild(importBtn);
+
+  if (opts && opts.allowReset) {
+    const resetBtn = mkBtn("重置全部进度", "清空本机保存的收集包、博物馆、图鉴进度与技能职业（保留外观主题）");
+    resetBtn.className = "progress-btn progress-btn-danger";
+    const confirmResetBtn = mkBtn("确认清空", "点击后立即清空全部已保存进度");
+    confirmResetBtn.className = "progress-btn progress-btn-danger is-confirm";
+    confirmResetBtn.hidden = true;
+    const cancelResetBtn = mkBtn("取消");
+    cancelResetBtn.hidden = true;
+
+    resetBtn.addEventListener("click", () => {
+      resetBtn.hidden = true;
+      confirmResetBtn.hidden = false;
+      cancelResetBtn.hidden = false;
+      say("将清空 9 大收集进度与技能职业（不影响外观主题），请确认");
+    });
+    cancelResetBtn.addEventListener("click", () => {
+      resetBtn.hidden = false;
+      confirmResetBtn.hidden = true;
+      cancelResetBtn.hidden = true;
+      say("已取消重置");
+    });
+    confirmResetBtn.addEventListener("click", () => {
+      resetAllProgress();
+      say("已重置全部收集进度与技能职业");
+      if (typeof onDone === "function") onDone();
+    });
+    wrap.appendChild(resetBtn);
+    wrap.appendChild(confirmResetBtn);
+    wrap.appendChild(cancelResetBtn);
+  }
+
   wrap.appendChild(status);
   return { buttons: wrap, panel: panel };
 }
@@ -4236,7 +4284,7 @@ function openSettingsModal() {
   }
   const ioHost = content.querySelector("#settingsProgressIo");
   if (ioHost) {
-    const acts = progressActions(() => refreshAllAfterSaveImport(openSettingsModal));
+    const acts = progressActions(() => refreshAllAfterSaveImport(openSettingsModal), { allowReset: true });
     ioHost.appendChild(acts.buttons);
     ioHost.appendChild(acts.panel);
   }
@@ -4278,7 +4326,7 @@ function openProgressDashboard() {
   }
   const ioHost = content.querySelector("#dashProgressIo");
   if (ioHost) {
-    const acts = progressActions(() => refreshAllAfterSaveImport(openProgressDashboard));
+    const acts = progressActions(() => refreshAllAfterSaveImport(openProgressDashboard), { allowReset: true });
     ioHost.appendChild(acts.buttons);
     ioHost.appendChild(acts.panel);
   }

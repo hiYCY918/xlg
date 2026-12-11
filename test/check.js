@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2895,13 +2895,20 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(data.buildSettingsModalHtml().includes("settingsSaveImport") &&
     data.buildProgressDashboardHtml().includes("dashSaveImport"),
     "「设置」与「我的进度」弹窗均内置 PC 存档 XML 导入入口");
-  data.state.artisanProf = false;
-  data.state.cropProf = "none";
-  data.state.artisanFishProf = "none";
-  data.state.profBlacksmith = false;
-  data.state.profGemologist = false;
-  data.state.profRancher = false;
-  data.state.artisanTapper = false;
+  data.applyTheme("dark");
+  store.set(data.THEME_KEY, "dark");
+  data.toggleDonate("古老玩偶");
+  data.resetAllProgress();
+  log(data.bundleProgress("spring-crops-bundle").length === 0 &&
+    data.museumDonatedCount() === 0 &&
+    data.checkedCount("fishing") === 0 &&
+    data.checkedCount("books") === 0 &&
+    data.checkedCount("mastery") === 0 &&
+    data.state.artisanProf === false &&
+    data.state.artisanFishProf === "none" &&
+    store.get(data.THEME_KEY) === "dark",
+    "一键重置进度清空全部 9 大收集与职业配置，同时保留外观主题设置");
+  data.applyTheme("light");
   data.state.dashSeason = "春";
   data.state.calSeason = "春";
   store.clear();
