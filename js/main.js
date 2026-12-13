@@ -5330,7 +5330,7 @@ function openDetail(moduleId, id) {
   if (!content || !modal) return;
   const pinned = isPinned(moduleId, id);
   const pinBar = `<div class="detail-pin-bar">` +
-    `<button type="button" class="check-toggle${pinned ? " is-done" : ""}" data-pin-toggle="1" data-pin-mod="${esc(moduleId)}" data-pin-id="${esc(id)}" aria-pressed="${pinned ? "true" : "false"}">${pinned ? "已在待办（点击移出）" : "+ 加入本档待办"}</button>` +
+    `<button type="button" class="pin-toggle-btn${pinned ? " is-done" : ""}" data-pin-toggle="1" data-pin-mod="${esc(moduleId)}" data-pin-id="${esc(id)}" aria-pressed="${pinned ? "true" : "false"}">${pinned ? "已在待办（点击移出）" : "+ 加入本档待办"}</button>` +
     `<button type="button" class="dash-jump-btn" data-open-pins="1">查看待办清单（${readPins().length}）</button>` +
     `</div>`;
   content.innerHTML = pinBar + html;

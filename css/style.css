@@ -888,13 +888,28 @@ body::before {
 .detail-pin-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
+  margin-bottom: 12px;
+  padding: 0 42px 10px 0;
   border-bottom: 1px solid var(--border);
 }
+.pin-toggle-btn {
+  position: static;
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.pin-toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
+.pin-toggle-btn.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
 .pin-row { justify-content: space-between; }
 .pin-stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .pin-step-btn {
@@ -1756,6 +1771,7 @@ html[data-theme="dark"] .cal-bday { background: linear-gradient(180deg, #293c21,
   .footer,
   .check-toggle,
   .detail-check-bar,
+  .detail-pin-bar,
   .progress-actions,
   .bundle-actions {
     display: none !important;
