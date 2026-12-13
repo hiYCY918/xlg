@@ -401,6 +401,7 @@ function moduleIconHtml(m) {
   masteryTodo: false,
   trinkets: "全部",
   giftNpcs: [],
+  batchCropId: "parsnip", batchTiles: 96, batchSprinkler: "iridium",
 };
 
 /* 卡片统一带上可点击语义（详情弹窗由 #page 上的事件委托处理） */
@@ -502,6 +503,12 @@ function renderCrops() {
   cmpBtn.textContent = "温室 / 畜牧收益对比";
   cmpBtn.addEventListener("click", () => openProfitCompareModal("greenhouse"));
   toolbar.appendChild(cmpBtn);
+  const batchBtn = document.createElement("button");
+  batchBtn.type = "button";
+  batchBtn.className = "progress-btn";
+  batchBtn.textContent = "批量采购计算器";
+  batchBtn.addEventListener("click", () => openProfitCompareModal("batch"));
+  toolbar.appendChild(batchBtn);
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -4935,7 +4942,204 @@ function openGiftHelper() {
 }
 
 /* ============================================================
- * 高阶收益对比工具（温室 116 格年收益 & 畜牧日收益排行）
+ * 个人待办 / 收藏夹（Pin）+ 所需材料自动汇总
+ * ============================================================ */
+const PIN_KEY = "xlg.pins.v1";
+function readPins() {
+  try {
+    const raw = localStorage.getItem(PIN_KEY);
+    const arr = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((x) => x && typeof x.mod === "string" && typeof x.id === "string" && SECTION[x.mod])
+      .map((x) => ({ mod: x.mod, id: x.id, qty: Math.max(1, Math.min(999, Math.round(Number(x.qty) || 1))) }));
+  } catch (err) { return []; }
+}
+function writePins(arr) {
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(arr)); } catch (err) { /* 忽略 */ }
+  updatePinBadge();
+}
+function isPinned(mod, id) {
+  return readPins().some((x) => x.mod === mod && x.id === id);
+}
+function togglePin(mod, id) {
+  if (!SECTION[mod] || !id) return false;
+  const list = readPins();
+  const idx = list.findIndex((x) => x.mod === mod && x.id === id);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push({ mod, id, qty: 1 });
+  writePins(list);
+  return idx < 0;
+}
+function setPinQty(mod, id, delta) {
+  const list = readPins();
+  const hit = list.find((x) => x.mod === mod && x.id === id);
+  if (!hit) return false;
+  hit.qty = Math.max(1, Math.min(999, hit.qty + delta));
+  writePins(list);
+  return true;
+}
+function clearPins() {
+  writePins([]);
+}
+function updatePinBadge() {
+  const btn = $("#openPins");
+  if (!btn) return;
+  const n = readPins().length;
+  btn.textContent = n > 0 ? `待办 (${n})` : "待办";
+}
+function resolvePinItem(pin) {
+  const sec = SECTION[pin.mod];
+  if (!sec || !Array.isArray(sec.data)) return null;
+  const obj = sec.data.find((x) => x.id === pin.id);
+  return obj ? { sec, obj } : null;
+}
+function aggregatePinMaterials(pins) {
+  const matMap = new Map();
+  let totalGold = 0;
+  const addMat = (name, qty) => {
+    if (!name || !(qty > 0)) return;
+    matMap.set(name, (matMap.get(name) || 0) + qty);
+  };
+  (pins || []).forEach((pin) => {
+    const res = resolvePinItem(pin);
+    if (!res) return;
+    const it = res.obj;
+    const q = pin.qty || 1;
+    if (pin.mod === "crafting" || pin.mod === "cooking") {
+      (it.ingredients || []).forEach((ing) => addMat(ing.name, (Number(ing.qty) || 1) * q));
+    } else if (pin.mod === "buildings") {
+      const mats = (it.materials && it.materials.length)
+        ? it.materials
+        : (it.tiers && it.tiers[0] && it.tiers[0].materials ? it.tiers[0].materials : []);
+      mats.forEach((m) => addMat(m.name, (Number(m.qty) || 1) * q));
+      const cost = Number(it.cost) || (it.tiers && it.tiers[0] && Number(it.tiers[0].cost)) || 0;
+      if (cost > 0) totalGold += cost * q;
+    } else if (pin.mod === "artisan") {
+      (it.mats || []).forEach((nm) => addMat(nm, q));
+    }
+  });
+  const materials = [...matMap.entries()]
+    .map(([name, qty]) => ({ name, qty }))
+    .sort((a, b) => (b.qty - a.qty) || a.name.localeCompare(b.name, "zh"));
+  return { totalGold, materials };
+}
+function buildPinsModalHtml() {
+  const pins = readPins();
+  const agg = aggregatePinMaterials(pins);
+  const listHtml = pins.length
+    ? `<div class="dash-list">${pins.map((p) => {
+        const res = resolvePinItem(p);
+        if (!res) return "";
+        return `
+          <div class="dash-item pin-row">
+            <span class="badge brown">${esc(res.sec.label)}</span>
+            <span class="chip chip-link" data-goto-module="${esc(p.mod)}" data-goto-id="${esc(p.id)}" role="button" tabindex="0">${esc(res.obj.name)}</span>
+            <span class="pin-stepper">
+              <button type="button" class="pin-step-btn" data-pin-step="-1" data-pin-mod="${esc(p.mod)}" data-pin-id="${esc(p.id)}" aria-label="减少数量">−</button>
+              <span class="pin-qty">×${p.qty}</span>
+              <button type="button" class="pin-step-btn" data-pin-step="1" data-pin-mod="${esc(p.mod)}" data-pin-id="${esc(p.id)}" aria-label="增加数量">+</button>
+              <button type="button" class="dash-jump-btn" data-pin-remove="1" data-pin-mod="${esc(p.mod)}" data-pin-id="${esc(p.id)}">移除</button>
+            </span>
+          </div>`;
+      }).join("")}</div>` +
+      `<div class="pin-footer"><button type="button" class="progress-btn progress-btn-danger" data-pin-clear="1">清空全部待办</button></div>`
+    : `<p class="muted">还没有加入任何本档待办。打开任意作物、打造配方、建筑、料理或物品的详情弹窗，点击顶部的「加入本档待办」即可收藏到这里，并自动汇总所需材料。</p>`;
+
+  const matHtml = (agg.materials.length || agg.totalGold > 0)
+    ? (agg.totalGold > 0 ? `<p>预计建筑金币总计：<b class="gold-text">${agg.totalGold.toLocaleString("zh-CN")} 金</b></p>` : "") +
+      (agg.materials.length
+        ? `<div class="chip-list">${agg.materials.map((m) =>
+            NAME_INDEX.has(m.name)
+              ? `<span class="chip chip-link" data-goto-module="${esc(NAME_INDEX.get(m.name).module)}" data-goto-id="${esc(NAME_INDEX.get(m.name).id)}" role="button" tabindex="0">${esc(m.name)} ×${m.qty}</span>`
+              : `<span class="chip">${esc(m.name)} ×${m.qty}</span>`
+          ).join("")}</div>`
+        : "")
+    : `<p class="muted">加入「打造 / 建筑 / 料理 / 工匠制品」类目标后，这里会自动按数量乘算并汇总全部所需材料。</p>`;
+
+  return detailHead(
+    itemIconHtml("chest", "本档待办清单", GENERIC_ICON),
+    "本档待办 / 目标清单",
+    "收藏本档正在攒的物品、配方与建筑，调整数量即可自动汇总全部所需材料"
+  ) +
+  detailSection(`已收藏目标（${pins.length}）`, listHtml) +
+  detailSection("汇总所需材料与金币", matHtml);
+}
+function openPinsModal() {
+  openPanelModal(buildPinsModalHtml());
+}
+
+/* ============================================================
+ * 批量种地采购计算器（种子花费 / 洒水器 / 稻草人 / 季节净利）
+ * ============================================================ */
+const SPRINKLER_SPECS = [
+  { key: "none",     label: "手浇（无洒水器）",         tiles: 0,  id: "" },
+  { key: "basic",    label: "普通洒水器（4 格/个）",    tiles: 4,  id: "sprinkler" },
+  { key: "quality",  label: "优质洒水器（8 格/个）",    tiles: 8,  id: "quality-sprinkler" },
+  { key: "iridium",  label: "铱洒水器（24 格/个）",     tiles: 24, id: "iridium-sprinkler" },
+  { key: "pressure", label: "压力喷头铱洒水器（48 格）", tiles: 48, id: "iridium-sprinkler" },
+];
+function batchCropCalc(cropId, tiles, sprinklerKey, cropOpts) {
+  const c = CROPS.find((x) => x.id === cropId) || CROPS[0];
+  const n = Math.max(1, Math.min(9999, Math.round(Number(tiles) || 1)));
+  const spec = SPRINKLER_SPECS.find((s) => s.key === sprinklerKey) || SPRINKLER_SPECS[3];
+  const opts = cropOpts || currentCropOpts();
+  const calc = cropCalc(c, opts);
+  const isRegrow = c.regrow > 0;
+  const rounds = isRegrow ? 1 : (calc.growth > 0 ? Math.max(1, Math.floor(SEASON_DAYS / calc.growth)) : 1);
+  const seedPerRound = n * c.seed;
+  const totalSeedCost = seedPerRound * rounds;
+  const totalYield = isRegrow ? n * calc.harvests : n * rounds;
+  const grossRevenue = totalYield * calc.unitSell;
+  const netProfit = grossRevenue - totalSeedCost;
+  const roiPct = totalSeedCost > 0 ? Math.round((netProfit / totalSeedCost) * 100) : null;
+  const sprinklerCount = spec.tiles > 0 ? Math.ceil(n / spec.tiles) : 0;
+  const isGreenhouse = n === 116;
+  const scarecrowCount = isGreenhouse ? 0 : Math.ceil(n / 180);
+  return {
+    crop: c, tiles: n, spec, opts, calc, isRegrow, rounds,
+    seedPerRound, totalSeedCost, totalYield, grossRevenue, netProfit, roiPct,
+    sprinklerCount, scarecrowCount, isGreenhouse,
+  };
+}
+function buildBatchCropSectionHtml() {
+  const b = batchCropCalc(state.batchCropId, state.batchTiles, state.batchSprinkler);
+  const cropOptions = CROPS.map((c) =>
+    `<option value="${esc(c.id)}"${c.id === b.crop.id ? " selected" : ""}>${esc(c.name)}（${esc(seasonLabel(c.season))} · 种子 ${c.seed}g）</option>`
+  ).join("");
+  const sprOptions = SPRINKLER_SPECS.map((s) =>
+    `<option value="${esc(s.key)}"${s.key === b.spec.key ? " selected" : ""}>${esc(s.label)}</option>`
+  ).join("");
+  const presetBtns = [24, 48, 96, 116, 240, 480].map((v) =>
+    `<button type="button" class="filter-chip${b.tiles === v ? " is-active" : ""}" data-batch-tiles="${v}">${v === 116 ? "116（温室）" : v + " 格"}</button>`
+  ).join("");
+  const sprChip = b.spec.id
+    ? ` <span class="chip chip-link" data-goto-module="crafting" data-goto-id="${esc(b.spec.id)}" role="button" tabindex="0">查看配方</span>`
+    : "";
+  const kv = [
+    ["单轮种子花费", b.seedPerRound.toLocaleString("zh-CN") + " 金"],
+    [b.isRegrow ? "全季种子总花费（复收只买 1 次）" : `全季 ${b.rounds} 轮累计种子费`, b.totalSeedCost.toLocaleString("zh-CN") + " 金"],
+    ["预计 28 天总产出", b.totalYield.toLocaleString("zh-CN") + " 个"],
+    ["预计总毛收入", b.grossRevenue.toLocaleString("zh-CN") + " 金"],
+    ["预计 28 天总净利", raw(`<b class="${b.netProfit < 0 ? "neg-text" : "gold-text"}">${b.netProfit.toLocaleString("zh-CN")} 金</b>`)],
+    ["投入产出比（ROI）", b.roiPct !== null ? (b.roiPct + "%") : "—"],
+    ["所需洒水器", raw(`<b>${b.sprinklerCount}</b> 个${sprChip}`)],
+    ["估算稻草人", b.isGreenhouse ? "0 个（温室内无需稻草人）" : `${b.scarecrowCount} 个（按每 180 格 1 个估算）`],
+  ];
+  return `
+    <div class="batch-form">
+      <div class="batch-row">
+        <label class="batch-field"><span>选择作物</span><select id="batchCropSel" class="sort-select">${cropOptions}</select></label>
+        <label class="batch-field"><span>种植格数</span><input id="batchTilesInput" type="number" min="1" max="9999" value="${b.tiles}" class="batch-input" /></label>
+        <label class="batch-field"><span>洒水器规格</span><select id="batchSprSel" class="sort-select">${sprOptions}</select></label>
+      </div>
+      <div class="filter-row">${presetBtns}</div>
+    </div>
+    ${kvGrid(kv)}
+    <p class="muted" style="margin-top:8px">当前已同步农作物工具栏的职业/肥料/加工口径（单价 ${b.calc.unitSell} 金 · 成熟 ${b.calc.growth} 天）；点击 <span class="chip chip-link" data-goto-module="crops" data-goto-id="${esc(b.crop.id)}" role="button" tabindex="0">${esc(b.crop.name)}</span> 可查看完整详情并加入待办。</p>`;
+}
+
+/* ============================================================
+ * 高阶收益对比工具（温室 116 格年收益 & 畜牧日收益排行 & 批量采购）
  * ============================================================ */
 function profitCompareData() {
   const art = state.artisanProf ? 1.4 : 1;
@@ -4983,42 +5187,59 @@ function profitCompareData() {
 }
 
 function buildProfitCompareHtml(tab) {
-  const cur = tab === "livestock" ? "livestock" : "greenhouse";
+  const cur = tab === "livestock" ? "livestock" : (tab === "batch" ? "batch" : "greenhouse");
   const d = profitCompareData();
   const profBadge = d.artisanOn ? "已启用工匠 +40%" : "当前未启用工匠（可在「我的进度」开启全局职业联动）";
   const tabsHtml = `
     <div class="filter-row">
       <button type="button" class="filter-chip${cur === "greenhouse" ? " is-active" : ""}" data-profit-tab="greenhouse">温室 116 格年收益</button>
       <button type="button" class="filter-chip${cur === "livestock" ? " is-active" : ""}" data-profit-tab="livestock">畜牧日收益排行</button>
+      <button type="button" class="filter-chip${cur === "batch" ? " is-active" : ""}" data-profit-tab="batch">批量采购计算器</button>
     </div>`;
 
-  const bodyHtml = cur === "greenhouse"
-    ? `<div class="dash-list">${d.greenhouse.map((x, idx) => `
-        <div class="dash-item">
-          <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
-          <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
-          <span class="badge blue">${esc(x.proc)}</span>
-          <span class="dash-sub">单株 <b class="gold-text">${x.perPlantYear.toLocaleString("zh-CN")}</b> 金/年 · 116 格 <b class="gold-text">${(x.ghYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
-        </div>`).join("")}</div>`
-    : `<div class="dash-list">${d.livestock.map((x, idx) => `
-        <div class="dash-item">
-          <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
-          <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
-          <span class="badge blue">${esc(x.proc)}</span>
-          <span class="dash-sub">单只 <b class="gold-text">${x.perDay}</b> 金/天 · 满编 12 只 <b class="gold-text">${(x.barnYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
-        </div>`).join("")}</div>`;
+  const bodyHtml = cur === "batch"
+    ? buildBatchCropSectionHtml()
+    : (cur === "greenhouse"
+      ? `<div class="dash-list">${d.greenhouse.map((x, idx) => `
+          <div class="dash-item">
+            <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
+            <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
+            <span class="badge blue">${esc(x.proc)}</span>
+            <span class="dash-sub">单株 <b class="gold-text">${x.perPlantYear.toLocaleString("zh-CN")}</b> 金/年 · 116 格 <b class="gold-text">${(x.ghYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
+          </div>`).join("")}</div>`
+      : `<div class="dash-list">${d.livestock.map((x, idx) => `
+          <div class="dash-item">
+            <span class="badge ${idx < 2 ? "green" : "brown"}">#${idx + 1}</span>
+            <span class="chip chip-link" data-goto-module="${x.mod}" data-goto-id="${x.id}" role="button" tabindex="0">${esc(x.name)}</span>
+            <span class="badge blue">${esc(x.proc)}</span>
+            <span class="dash-sub">单只 <b class="gold-text">${x.perDay}</b> 金/天 · 满编 12 只 <b class="gold-text">${(x.barnYear / 10000).toFixed(1)} 万金/年</b>（${esc(x.note)}）</span>
+          </div>`).join("")}</div>`);
+
+  const secTitle = cur === "batch"
+    ? "批量种地采购计算器（种子 / 洒水器 / 稻草人 / 净利）"
+    : (cur === "greenhouse" ? "温室 116 格全年（112 天）收益排行" : "畜牧单只日均 & 满编 12 只年收益排行");
 
   return detailHead(
-    itemIconHtml("keg", "高阶收益对比", GENERIC_ICON),
-    "高阶收益对比工具",
+    itemIconHtml("keg", "高阶收益与采购计算", GENERIC_ICON),
+    "高阶收益与采购计算器",
     profBadge
   ) +
   `<div class="dash-controls">${tabsHtml}</div>` +
-  detailSection(cur === "greenhouse" ? "温室 116 格全年（112 天）收益排行" : "畜牧单只日均 & 满编 12 只年收益排行", bodyHtml);
+  detailSection(secTitle, bodyHtml);
 }
 
 function openProfitCompareModal(tab) {
-  openPanelModal(buildProfitCompareHtml(tab));
+  const content = openPanelModal(buildProfitCompareHtml(tab));
+  if (!content || tab !== "batch") return;
+  const cropSel = content.querySelector("#batchCropSel");
+  const tilesInp = content.querySelector("#batchTilesInput");
+  const sprSel = content.querySelector("#batchSprSel");
+  if (cropSel) cropSel.addEventListener("change", () => { state.batchCropId = cropSel.value; openProfitCompareModal("batch"); });
+  if (sprSel) sprSel.addEventListener("change", () => { state.batchSprinkler = sprSel.value; openProfitCompareModal("batch"); });
+  if (tilesInp) tilesInp.addEventListener("change", () => {
+    state.batchTiles = Math.max(1, Math.min(9999, Math.round(Number(tilesInp.value) || 1)));
+    openProfitCompareModal("batch");
+  });
 }
 
 function openDetail(moduleId, id) {
@@ -5030,7 +5251,12 @@ function openDetail(moduleId, id) {
   const content = $("#modalContent");
   const modal = $("#modal");
   if (!content || !modal) return;
-  content.innerHTML = html;
+  const pinned = isPinned(moduleId, id);
+  const pinBar = `<div class="detail-pin-bar">` +
+    `<button type="button" class="check-toggle${pinned ? " is-done" : ""}" data-pin-toggle="1" data-pin-mod="${esc(moduleId)}" data-pin-id="${esc(id)}" aria-pressed="${pinned ? "true" : "false"}">${pinned ? "已在待办（点击移出）" : "+ 加入本档待办"}</button>` +
+    `<button type="button" class="dash-jump-btn" data-open-pins="1">查看待办清单（${readPins().length}）</button>` +
+    `</div>`;
+  content.innerHTML = pinBar + html;
   modal.hidden = false;
   document.body.style.overflow = "hidden";
   if (document.activeElement) lastFocused = document.activeElement;
@@ -5141,13 +5367,16 @@ document.addEventListener("DOMContentLoaded", () => {
     openCard(card);
   });
 
-  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 全站进度总览 + 设置 */
+  /* 顶部工具按钮：本季行动清单 + 送礼助手 + 我的进度 + 待办 + 设置 */
   const seasonBtn = $("#openSeasonDash");
   if (seasonBtn) seasonBtn.addEventListener("click", openSeasonDashboard);
   const giftBtn = $("#openGiftHelper");
   if (giftBtn) giftBtn.addEventListener("click", openGiftHelper);
   const progBtn = $("#openProgressDash");
   if (progBtn) progBtn.addEventListener("click", openProgressDashboard);
+  const pinsBtn = $("#openPins");
+  if (pinsBtn) pinsBtn.addEventListener("click", openPinsModal);
+  updatePinBadge();
   const settingsBtn = $("#openSettings");
   if (settingsBtn) settingsBtn.addEventListener("click", openSettingsModal);
 
@@ -5220,6 +5449,39 @@ document.addEventListener("DOMContentLoaded", () => {
     const ptTab = e.target.closest("[data-profit-tab]");
     if (ptTab) {
       openProfitCompareModal(ptTab.dataset.profitTab);
+      return;
+    }
+    const btTiles = e.target.closest("[data-batch-tiles]");
+    if (btTiles) {
+      state.batchTiles = Number(btTiles.dataset.batchTiles) || 96;
+      openProfitCompareModal("batch");
+      return;
+    }
+    const pinTog = e.target.closest("[data-pin-toggle]");
+    if (pinTog) {
+      togglePin(pinTog.dataset.pinMod, pinTog.dataset.pinId);
+      openDetail(pinTog.dataset.pinMod, pinTog.dataset.pinId);
+      return;
+    }
+    if (e.target.closest("[data-open-pins]")) {
+      openPinsModal();
+      return;
+    }
+    const pinStep = e.target.closest("[data-pin-step]");
+    if (pinStep) {
+      setPinQty(pinStep.dataset.pinMod, pinStep.dataset.pinId, Number(pinStep.dataset.pinStep) || 0);
+      openPinsModal();
+      return;
+    }
+    const pinRem = e.target.closest("[data-pin-remove]");
+    if (pinRem) {
+      togglePin(pinRem.dataset.pinMod, pinRem.dataset.pinId);
+      openPinsModal();
+      return;
+    }
+    if (e.target.closest("[data-pin-clear]")) {
+      clearPins();
+      openPinsModal();
       return;
     }
     const dchk = e.target.closest("[data-detail-check-cat]");

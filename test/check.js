@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2983,6 +2983,28 @@ console.log("\n=== 3. 渲染冒烟 ===");
     data.buildProfitCompareHtml("greenhouse").includes("温室 116 格") &&
     data.buildProfitCompareHtml("livestock").includes("满编 12 只"),
     "温室 116 格与畜牧高阶收益对比联动工匠 +40% 准确重算并正常渲染");
+
+  /* 31.14 P5：批量种地采购计算器 & 个人待办/材料自动汇总 */
+  const b96 = data.batchCropCalc("parsnip", 96, "iridium", { prof: "none", fert: "none", proc: "raw" });
+  const bGh = data.batchCropCalc("cranberry", 116, "iridium", { prof: "none", fert: "none", proc: "raw" });
+  log(b96.seedPerRound === 1920 && b96.rounds === 7 && b96.sprinklerCount === 4 && b96.scarecrowCount === 1 &&
+    bGh.isRegrow && bGh.rounds === 1 && bGh.scarecrowCount === 0 && bGh.sprinklerCount === 5 &&
+    data.buildProfitCompareHtml("batch").includes("批量种地采购计算器"),
+    "批量种地采购计算器准确计算单收/复收种子费、洒水器数、温室免稻草人与季节总净利");
+  store.clear();
+  data.togglePin("crafting", "keg");
+  data.setPinQty("crafting", "keg", 9); /* 合计 10 个小桶 */
+  data.togglePin("buildings", "slime-hutch"); /* 史莱姆屋：10,000 金 + 石头500 + 精炼石英10 + 铱锭1 */
+  const pinAgg = data.aggregatePinMaterials(data.readPins());
+  const woodMat = pinAgg.materials.find((m) => m.name === "木材");
+  const stoneMat = pinAgg.materials.find((m) => m.name === "石头");
+  const pinsHtml = data.buildPinsModalHtml();
+  log(data.readPins().length === 2 && pinAgg.totalGold === 10000 &&
+    woodMat && woodMat.qty === 300 && stoneMat && stoneMat.qty === 500 &&
+    pinsHtml.includes("汇总所需材料与金币") && pinsHtml.includes("×10"),
+    "个人待办清单支持收藏/调数量并自动汇总打造与建筑所需材料及金币");
+  data.clearPins();
+  log(data.readPins().length === 0, "清空全部待办后列表归零");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

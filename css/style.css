@@ -863,6 +863,55 @@ body::before {
 .perf-val { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .perf-val b { color: var(--text); }
 
+/* ===== 批量种地采购计算器 & 本档待办（Pin） ===== */
+.batch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+}
+.batch-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.batch-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); flex: 1 1 160px; min-width: 0; }
+.batch-input {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.detail-pin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pin-row { justify-content: space-between; }
+.pin-stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.pin-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+.pin-step-btn:hover { border-color: var(--accent); color: var(--accent); }
+.pin-qty { min-width: 30px; text-align: center; font-weight: 700; font-size: 13px; color: var(--text); }
+.pin-footer { margin-top: 8px; }
+
 /* ===== 技能：等级表与职业块 =====
  * 这一块的信息量比别的模块大（8 档配方 + 6 个职业），所以详情里用行式列表而不是卡片网格：
  * 每级一行、配方 chip 横排在右，扫一眼就能看到「第 N 级解锁了什么」。 */
