@@ -504,13 +504,12 @@ function renderCrops() {
   cmpBtn.className = "progress-btn";
   cmpBtn.textContent = "温室 / 畜牧收益对比";
   cmpBtn.addEventListener("click", () => openProfitCompareModal("greenhouse"));
-  toolbar.appendChild(cmpBtn);
   const batchBtn = document.createElement("button");
   batchBtn.type = "button";
   batchBtn.className = "progress-btn";
   batchBtn.textContent = "批量采购计算器";
   batchBtn.addEventListener("click", () => openProfitCompareModal("batch"));
-  toolbar.appendChild(batchBtn);
+  toolbar.appendChild(controlRow(cmpBtn, batchBtn));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -1479,13 +1478,12 @@ function renderProducts() {
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(PRODUCT_FILTERS, state.products, (v) => { state.products = v; renderProducts(); }));
-  toolbar.appendChild(controlRow(hintNode("牧场动物的产物大多可以直接出售，也可以加工成工匠制品卖出更高价")));
   const cmpBtn = document.createElement("button");
   cmpBtn.type = "button";
   cmpBtn.className = "progress-btn";
   cmpBtn.textContent = "畜牧 / 温室收益对比";
   cmpBtn.addEventListener("click", () => openProfitCompareModal("livestock"));
-  toolbar.appendChild(cmpBtn);
+  toolbar.appendChild(controlRow(cmpBtn, hintNode("牧场动物的产物大多可以直接出售，也可以加工成工匠制品卖出更高价")));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
