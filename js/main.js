@@ -400,6 +400,8 @@ function moduleIconHtml(m) {
   walnuts: "全部", walnutsTodo: false,
   masteryTodo: false,
   trinkets: "全部",
+  notes: "全部", notesTodo: false,
+  locationsShopMode: false,
   giftNpcs: [],
   batchCropId: "parsnip", batchTiles: 96, batchSprinkler: "iridium",
 };
@@ -1975,7 +1977,7 @@ const MUSEUM_REWARDS = [
  * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
  * ============================================================ */
 const CHECKLIST_KEY = "xlg.checklist.v1";
-const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer"];
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer", "notes"];
 function readChecklist() {
   try {
     const raw = localStorage.getItem(CHECKLIST_KEY);
@@ -2413,8 +2415,8 @@ function parseStardewSaveXml(xmlText) {
     gemologist: profIds.has(23),
   };
 
-  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {} };
+  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪 / 秘密纸条） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {}, notes: {} };
 
   /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
@@ -2449,6 +2451,14 @@ function parseStardewSaveXml(xmlText) {
   for (const m of achBlock.matchAll(/<int>(\d+)<\/int>/g)) {
     const aid = SAVE_ACHIEVEMENT_MAP[m[1]];
     if (aid) checklist.achievements[aid] = true;
+  }
+
+  /* 秘密纸条 & 姜岛日记残页：<secretNotesSeen><int>1..25 / 1001..1011</int> */
+  const notesBlock = xmlBlock(playerXml, "secretNotesSeen");
+  for (const m of notesBlock.matchAll(/<int>(\d+)<\/int>/g)) {
+    const num = Number(m[1]);
+    if (num >= 1 && num <= 25) checklist.notes["sn-" + num] = true;
+    else if (num >= 1001 && num <= 1011) checklist.notes["js-" + (num - 1000)] = true;
   }
 
   /* 1.6 书籍与精通：<stats><Values> 与 <mailReceived> */
@@ -3002,11 +3012,70 @@ function renderSkills() {
  * 塞进 48 格要除以 30 以上，基本看不清；建筑模块（同样是截图）走的也是这条路。
  * 入库前已按**整数倍**缩小到不超过 96（R83：`.icon-img` 挂着 pixelated，非整数比会丢行列）。
  * emoji 保留下来当**兜底**：图真的加载失败时显示它（R65，由 onerror 决定，不会常驻）。 */
+function specialShopCardHtml(shop) {
+  const rows = shop.items.map((it) => {
+    const costMat = String(it.cost).replace(/\s*[×x]\d+.*$/, "").trim();
+    const costHtml = NAME_INDEX.has(costMat)
+      ? `${linkChip(costMat)}${esc(String(it.cost).slice(costMat.length))}`
+      : esc(it.cost);
+    return `
+      <div class="dash-item">
+        ${NAME_INDEX.has(it.get) ? linkChip(it.get) : `<span class="chip">${esc(it.get)}</span>`}
+        <span class="badge brown">${costHtml}</span>
+        <span class="dash-sub">${esc(it.when)}</span>
+      </div>`;
+  }).join("");
+  return `
+    <div class="card">
+      <h3>${esc(shop.name)}</h3>
+      <div class="meta">${esc(shop.where)}</div>
+      <div class="dash-list" style="margin-top:8px">${rows}</div>
+    </div>`;
+}
+function specialShopSection(matchId) {
+  const matched = SPECIAL_SHOPS.filter((s) => s.id === matchId || s.locId === matchId);
+  if (!matched.length) return "";
+  return matched.map((shop) => {
+    const rows = shop.items.map((it) => {
+      const costMat = String(it.cost).replace(/\s*[×x]\d+.*$/, "").trim();
+      const costHtml = NAME_INDEX.has(costMat)
+        ? `${linkChip(costMat)}${esc(String(it.cost).slice(costMat.length))}`
+        : esc(it.cost);
+      return `
+        <div class="dash-item">
+          ${NAME_INDEX.has(it.get) ? linkChip(it.get) : `<span class="chip">${esc(it.get)}</span>`}
+          <span class="badge brown">${costHtml}</span>
+          <span class="dash-sub">${esc(it.when)}</span>
+        </div>`;
+    }).join("");
+    return detailSection("特色兑换商店 · " + shop.name, `<p class="muted">${esc(shop.where)}</p><div class="dash-list">${rows}</div>`);
+  }).join("");
+}
+
 function renderLocations() {
   const body = $("#body-locations");
   body.innerHTML = "";
+  const isShop = !!state.locationsShopMode;
   const total = updateModuleCount(SECTION.locations);
-  setShown("locations", LOCATIONS.length, total);
+  setShown("locations", isShop ? SPECIAL_SHOPS.length : LOCATIONS.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar(
+    [{ value: false, label: `全部地点（${LOCATIONS.length}）` }, { value: true, label: `特色兑换商店（${SPECIAL_SHOPS.length}）` }],
+    isShop,
+    (v) => { state.locationsShopMode = v; renderLocations(); }
+  ));
+  body.appendChild(toolbar);
+
+  if (isShop) {
+    const wrap = document.createElement("div");
+    wrap.className = "list";
+    wrap.innerHTML = SPECIAL_SHOPS.map(specialShopCardHtml).join("");
+    body.appendChild(wrap);
+    return;
+  }
+
   const grid = document.createElement("div");
   grid.className = "grid";
   grid.innerHTML = LOCATIONS.map((l) => `
@@ -3018,6 +3087,51 @@ function renderLocations() {
           (l.occupants && l.occupants.length ? "常驻 " + l.occupants.length + " 人 · " : "") +
           ((l.sections || []).length ? (l.sections || []).length + " 个方面" : "无子章节")}</span></div>
       </div>`).join("") || emptyState("暂无地点数据");
+  body.appendChild(grid);
+}
+
+/* ---- 秘密纸条 & 姜岛日记残页 ---- */
+function renderNotes() {
+  const body = $("#body-notes");
+  body.innerHTML = "";
+  const list = SECRET_NOTES.filter((n) => {
+    const okCat = state.notes === "全部" || n.cat === state.notes;
+    const okTodo = !state.notesTodo || !isChecked("notes", n.id);
+    return okCat && okTodo;
+  });
+  const total = updateModuleCount(SECTION.notes);
+  setShown("notes", list.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.append(
+    chipBar(
+      [
+        { value: "全部", label: `全部（${SECRET_NOTES.length}）` },
+        { value: "秘密纸条", label: "秘密纸条（25）" },
+        { value: "姜岛日记残页", label: "姜岛日记残页（11）" },
+      ],
+      state.notes,
+      (v) => { state.notes = v; renderNotes(); }
+    ),
+    todoFilterBar("notes", state.notesTodo, (v) => { state.notesTodo = v; renderNotes(); }, "已解")
+  );
+  body.appendChild(toolbar);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  grid.innerHTML = list.map((n) => {
+    const done = isChecked("notes", n.id);
+    return `
+      <div ${cardAttrs(n.id, done ? "is-checked" : "")}>
+        ${checkBtnHtml("notes", n.id, done, "已解", "标记已解")}
+        ${itemIconHtml("book-book-of-mysteries", n.name, GENERIC_ICON)}
+        <h3>${esc(n.name)}</h3>
+        <div><span class="badge ${n.cat === "秘密纸条" ? "brown" : "green"}">${esc(n.cat)}</span></div>
+        <div class="meta">${label("地点")}${esc(n.loc)}</div>
+        <div class="foot">奖励：<b class="gold-text">${esc(n.reward)}</b></div>
+      </div>`;
+  }).join("") || emptyState("所有筛选条目均已解开");
   body.appendChild(grid);
 }
 
@@ -3409,6 +3523,7 @@ const REGISTRY = [
       npcScheduleSection(n.id) +
       detailSection("最爱的礼物", `<div class="chip-list">${n.loves.map(giftChip).join("")}</div>` +
         (n.loves.some((g) => NAME_INDEX.has(g)) ? `<p class="muted">带下划线的礼物可点击查看该物品。</p>` : "")) +
+      (NPC_GIFT_WARNINGS[n.id] ? detailSection("送礼避雷提醒", `<p class="neg-text">${esc(NPC_GIFT_WARNINGS[n.id])}</p>`) : "") +
       heartEventSection(n.name) +
       bundleUsesSection(n.name),
   },
@@ -3767,7 +3882,8 @@ const REGISTRY = [
           : "") +
         detailSection("说明", `<p>${esc(isLoc
           ? "镇上的固定设施，按营业时间开放；节日或休息日可能不营业。"
-          : "在木匠的商店找罗宾建造，通常需要三天完工；部分建筑可以继续升级。")}</p>`);
+          : "在木匠的商店找罗宾建造，通常需要三天完工；部分建筑可以继续升级。")}</p>`) +
+        specialShopSection(b.id);
     },
   },
   {
@@ -3835,8 +3951,9 @@ const REGISTRY = [
           </div>`).join("")),
   },
   {
-    id: "locations", stateKey: [], spriteFor: "", sprite: "warp-totem-island", icon: "🗺️", label: "地点",
+    id: "locations", stateKey: ["locationsShopMode"], spriteFor: "", sprite: "warp-totem-island", icon: "🗺️", label: "地点",
     sub: "各区域的位置、解锁方式、常驻居民与可做的事", data: "LOCATIONS", render: renderLocations,
+    resetFilter: (s) => { s.locationsShopMode = false; },
     /* 首段与章节摘要都进搜索索引：玩家常按「怎么去下水道」「矿车」这类**用途**找 */
     indexExtra: (l) => [l.intro]
       .concat(l.occupants || [])
@@ -3848,6 +3965,7 @@ const REGISTRY = [
       (l.occupants && l.occupants.length
         ? detailSection("常驻居民", `<div class="chip-list">${l.occupants.map((n) => nameChip(n)).join("")}</div>`)
         : "") +
+      specialShopSection(l.id) +
       ((l.sections || []).length
         ? detailSection("相关方面",
           `<div class="loc-sections">${l.sections.map((s) => `
@@ -3947,6 +4065,16 @@ const REGISTRY = [
         detailSection("详细效果", `<p>${esc(t.effect)}</p>`);
     },
   },
+  {
+    id: "notes", stateKey: ["notes", "notesTodo"], sprite: "book-book-of-mysteries", icon: "📜", label: "秘密纸条",
+    sub: "25 张秘密纸条与 11 张姜岛日记残页的藏宝位置、谜题解法与奖励", data: "SECRET_NOTES", render: renderNotes,
+    resetFilter: (s) => { s.notes = "全部"; s.notesTodo = false; },
+    indexExtra: (n) => [n.cat, n.loc, n.reward, n.solution],
+    detail: (n) => detailHead(itemIconHtml("book-book-of-mysteries", n.name, GENERIC_ICON), n.name, esc(n.cat + " · #" + n.num)) +
+      detailCheckBar("notes", n.id, "已解", "标记为已解") +
+      detailSection("基础信息", kvGrid([["分类", n.cat], ["关键地点", n.loc], ["核心奖励", n.reward]])) +
+      detailSection("精确解法与坐标", `<p>${esc(n.solution)}</p>`),
+  },
 ];
 
 /* 数据数组名 → 数组（在浏览器里等价于全局 const，自检时由数据侧驱动遍历） */
@@ -3954,7 +4082,7 @@ const MODULE_DATA = {
   CROPS, COLLECTIBLES, FISH, MINERALS, MONSTERS, QUESTS, NPCS, FESTIVALS, EVENTS,
   BUNDLES, BUNDLE_ROOMS, COOKING, CRAFTING, ARTISAN, ARTIFACTS, MUSEUM_MINERALS, SEEDS, FRUIT_TREES, TREES, ANIMALS,
   ANIMAL_PRODUCTS, TOOLS, BUILDINGS, WEAPONS, RINGS, SKILLS, LOCATIONS, ACHIEVEMENTS, CALENDAR, BOOKS, WALNUTS, FARM_MAPS,
-  MASTERY, TRINKETS,
+  MASTERY, TRINKETS, SECRET_NOTES,
 };
 /* 打造的分类清单：从数据派生，新增分类自动出现在筛选栏（避免「内容存在但不可达」） */
 const CRAFT_CATS = [...new Set(CRAFTING.map((c) => c.cat))];
@@ -4181,7 +4309,7 @@ function seedCropChip(s) {
 const NAV_GROUPS = [
   { id: "farm",    label: "农场经营",   modules: ["crops", "seeds", "fruittrees", "trees", "animals", "products", "buildings", "farmmaps"] },
   { id: "craft",   label: "生产加工",   modules: ["artisan", "crafting", "cooking", "tools"] },
-  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "trinkets", "locations", "walnuts"] },
+  { id: "explore", label: "探索与战斗", modules: ["collect", "fishing", "mining", "combat", "weapons", "rings", "trinkets", "locations", "walnuts", "notes"] },
   { id: "social",  label: "社交与剧情", modules: ["calendar", "npc", "events", "festivals", "quests"] },
   { id: "prog",    label: "进度与成长", modules: ["bundles", "artifacts", "skills", "mastery", "achievements", "books"] },
 ];
@@ -4629,6 +4757,7 @@ function refreshAllAfterSaveImport(reopenFn) {
   renderBooks();
   renderWalnuts();
   renderMastery();
+  renderNotes();
   renderCombat();
   renderCalendar();
   rerenderPricedModules();
@@ -5006,11 +5135,22 @@ function buildGiftHelperHtml(selectedIds) {
       (!d.common.length && partialHtml ? detailSection("按覆盖人数推荐", partialHtml) : "");
   }
 
+  const uniHtml = `
+    <div class="chip-list">${UNIVERSAL_GIFTS.loves.map(linkChip).join("")}</div>
+    <div class="dash-list" style="margin-top:8px">${UNIVERSAL_GIFTS.exceptions.map((ex) => `
+      <div class="dash-item">
+        <span class="badge red">避雷例外</span>
+        <span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(ex.npcId)}" role="button" tabindex="0">${esc(ex.npc)}</span>
+        <span class="dash-sub neg-text">${esc(ex.note)}</span>
+      </div>`).join("")}</div>
+    <p class="muted" style="margin-top:6px">通用讨厌避雷：${esc(UNIVERSAL_GIFTS.universalHates)}</p>`;
+
   return detailHead(
     itemIconHtml("diamond", "送礼助手", GENERIC_ICON),
     "反向送礼助手",
     "不选人时查看全村最通用好礼；勾选多位村民自动筛选共同最爱礼物"
   ) +
+  detailSection("全员通用最爱 & 关键避雷例外", uniHtml) +
   detailSection("选择目标村民（可多选）", `<div class="gift-npc-bar">${clearBtn}</div><div class="filter-row gift-npc-grid">${npcChips}</div>`) +
   resultHtml;
 }

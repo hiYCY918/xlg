@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3028,6 +3028,32 @@ console.log("\n=== 3. 渲染冒烟 ===");
     data.toggleBundleSlot(remObj, 0) && data.bundleProgress("remix-rare-crops").length === 1 &&
     remXml.ok && remXml.meta.remixedBundles === true,
     "15 个混搭收集包支持独立勾选、详情查看及 PC 存档 XML 混搭模式自动识别");
+
+  /* 31.16 优先级 B：秘密纸条(25)+姜岛日记残页(11) / 4 大特色兑换商店 / 通用最爱与送礼避雷 */
+  store.clear();
+  const snXml = data.applyStardewSaveXml("<SaveGame><player><name>测试</name><secretNotesSeen><int>20</int><int>1010</int></secretNotesSeen></player></SaveGame>");
+  const sn20Detail = data.DETAIL_RENDERERS.notes("sn-20");
+  log(data.SECRET_NOTES.length === 36 && snXml.ok &&
+    data.isChecked("notes", "sn-20") && data.isChecked("notes", "js-10") &&
+    sn20Detail.includes("特别魅力") && sn20Detail.includes("精确解法与坐标"),
+    "36 条秘密纸条(25)与姜岛日记残页(11)数据完整，支持勾选及 PC 存档 XML 自动同步");
+  store.clear();
+
+  const desertDetail = data.DETAIL_RENDERERS.locations("desert");
+  const qiRoomDetail = data.DETAIL_RENDERERS.buildings("qi-s-walnut-room");
+  log(data.SPECIAL_SHOPS.length === 4 &&
+    desertDetail.includes("沙漠商人") && desertDetail.includes("楼梯") &&
+    qiRoomDetail.includes("齐先生核桃房商店") && qiRoomDetail.includes("马笛"),
+    "4 大特色兑换商店（沙漠/姜岛/齐先生核桃房/下水道）与地点/建筑详情双向打通");
+
+  const haleyDetail = data.DETAIL_RENDERERS.npc("haley");
+  const pennyDetail = data.DETAIL_RENDERERS.npc("penny");
+  const giftHelperWithUni = data.buildGiftHelperHtml([]);
+  log(data.UNIVERSAL_GIFTS.loves.length === 6 &&
+    haleyDetail.includes("送礼避雷提醒") && haleyDetail.includes("五彩碎片") &&
+    pennyDetail.includes("送礼避雷提醒") && pennyDetail.includes("兔子的脚") &&
+    giftHelperWithUni.includes("全员通用最爱") && giftHelperWithUni.includes("避雷例外"),
+    "送礼助手与 NPC 详情完整展示通用最爱与海莉/潘妮等关键避雷提示");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
