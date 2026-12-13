@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3005,6 +3005,29 @@ console.log("\n=== 3. 渲染冒烟 ===");
     "个人待办清单支持收藏/调数量并自动汇总打造与建筑所需材料及金币");
   data.clearPins();
   log(data.readPins().length === 0, "清空全部待办后列表归零");
+
+  /* 31.15 P4：NPC 常见行程速查 / 鱼塘产出速查 / 社区中心混搭收集包 */
+  const npcIdSet = new Set(data.NPCS.map((n) => n.id));
+  const schedKeys = Object.keys(data.NPC_SCHEDULES);
+  const abgDetail = data.DETAIL_RENDERERS.npc("abigail");
+  log(schedKeys.length === 34 && schedKeys.every((k) => npcIdSet.has(k)) &&
+    abgDetail.includes("常见行程速查") && abgDetail.includes("晴天常驻") && abgDetail.includes("雨天常驻"),
+    "34 位常驻村民常见行程速查（晴天/雨天/固定日程）完整挂载至 NPC 详情页");
+
+  const fishIdsAll = new Set(data.FISH.map((f) => f.id));
+  const lavaDetail = data.DETAIL_RENDERERS.fishing("lava-eel");
+  log(data.FISH_PONDS.length === 20 && data.FISH_PONDS.every((p) => fishIdsAll.has(p.id)) &&
+    lavaDetail.includes("鱼塘养殖与高价值副产物") && lavaDetail.includes("熔岩红"),
+    "20 种高价值鱼塘养殖数据完整映射鱼类 ID，并与钓鱼详情页双向打通");
+
+  const remDetail = data.DETAIL_RENDERERS.bundles("remix-rare-crops");
+  const remXml = data.parseStardewSaveXml("<SaveGame><player><name>测试</name></player><bundleData><item><key><string>Pantry/3</string></key><value><string>Rare Crops/O 24/...</string></value></item></bundleData></SaveGame>");
+  store.clear();
+  const remObj = data.REMIXED_BUNDLES.find((b) => b.id === "remix-rare-crops");
+  log(data.REMIXED_BUNDLES.length === 15 && remDetail && remDetail.includes("混搭替换") &&
+    data.toggleBundleSlot(remObj, 0) && data.bundleProgress("remix-rare-crops").length === 1 &&
+    remXml.ok && remXml.meta.remixedBundles === true,
+    "15 个混搭收集包支持独立勾选、详情查看及 PC 存档 XML 混搭模式自动识别");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

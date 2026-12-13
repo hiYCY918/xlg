@@ -374,11 +374,11 @@ function moduleIconHtml(m) {
  * ============================================================ */const state = {
   crops: "全部", cropSort: "default", cropProf: "none", cropFert: "none", cropProc: "raw",
   collect: "全部",
-  fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false,
+  fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false, fishingPondOnly: false,
   mining: "全部", combat: "全部",
   npc: "全部",
   quests: "全部", events: "全部",
-  bundles: "全部",
+  bundles: "全部", bundleMode: "standard",
   artifactsTodo: false,
   cooking: "全部", cookSort: "default", cookingTodo: false,
   crafting: "全部", craftSort: "default", craftingTodo: false,
@@ -577,15 +577,50 @@ function renderCollect() {
 
 /* ---- 钓鱼 ---- */
 const FISH_LOCS = ["全部", "山湖", "河流", "海洋", "蟹笼", "矿井", "沙漠", "姜岛", "其他"];
+const FISH_POND_MAP = new Map(FISH_PONDS.map((p) => [p.id, p]));
+function fishPondSection(fishId) {
+  const p = FISH_POND_MAP.get(fishId);
+  if (!p) return "";
+  const art = state.artisanProf ? 1.4 : 1;
+  const agedPrice = p.aged > 0 ? Math.round(p.aged * art) : 0;
+  const agedText = p.aged > 0
+    ? (agedPrice + " 金" + (state.artisanProf ? "（含工匠 +40%，基础 " + p.aged + " 金）" : "") + (fishId === "sturgeon" ? " · 鱼子酱" : ""))
+    : "不产鱼籽";
+  return detailSection("鱼塘养殖与高价值副产物",
+    kvGrid([
+      ["最大容量", p.cap + " 条"],
+      ["繁殖周期", p.breed],
+      ["陈酿鱼籽售价", agedText],
+      ["池水颜色", p.water],
+      ["扩建任务材料", p.quests],
+    ]) +
+    (p.drops && p.drops.length
+      ? `<div class="chip-list" style="margin-top:8px">${p.drops.map(linkChip).join("")}</div>`
+      : "") +
+    `<p class="muted" style="margin-top:6px">${esc(p.tip)}</p>`);
+}
+function npcScheduleSection(npcId) {
+  const sc = NPC_SCHEDULES[npcId];
+  if (!sc) return "";
+  return detailSection("常见行程速查", kvGrid([
+    ["晴天常驻", sc.usual],
+    ["雨天常驻", sc.rain],
+    ["高频固定点", sc.tip],
+  ]));
+}
+
 function renderFishing() {
   const body = $("#body-fishing");
   body.innerHTML = "";
-  const list = FISH.filter((f) => {
-    const okLoc = state.fishingLoc === "全部" || f.locCat === state.fishingLoc;
-    const okSea = state.fishingSeason === "全部" || f.season.includes(state.fishingSeason);
-    const okTodo = !state.fishingTodo || !isChecked("fishing", f.id);
-    return okLoc && okSea && okTodo;
-  });
+  const isPond = !!state.fishingPondOnly;
+  const list = isPond
+    ? FISH_PONDS.map((p) => ({ pond: p, fish: FISH.find((f) => f.id === p.id) })).filter((x) => x.fish)
+    : FISH.filter((f) => {
+        const okLoc = state.fishingLoc === "全部" || f.locCat === state.fishingLoc;
+        const okSea = state.fishingSeason === "全部" || f.season.includes(state.fishingSeason);
+        const okTodo = !state.fishingTodo || !isChecked("fishing", f.id);
+        return okLoc && okSea && okTodo;
+      });
   const total = updateModuleCount(SECTION.fishing);
   setShown("fishing", list.length, total);
 
@@ -593,21 +628,48 @@ function renderFishing() {
   toolbar.className = "toolbar";
   toolbar.append(
     chipBar(
-      FISH_LOCS.map((l) => ({ value: l, label: l === "全部" ? "全部水域" : l })),
-      state.fishingLoc,
-      (v) => { state.fishingLoc = v; renderFishing(); }
-    ),
-    chipBar(
-      [{ value: "全部", label: "全部季节" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
-      state.fishingSeason,
-      (v) => { state.fishingSeason = v; renderFishing(); }
-    ),
-    todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓")
+      [{ value: false, label: "全部鱼类图鉴" }, { value: true, label: `鱼塘产出速查（${FISH_PONDS.length}）` }],
+      isPond,
+      (v) => { state.fishingPondOnly = v; renderFishing(); }
+    )
   );
+  if (!isPond) {
+    toolbar.append(
+      chipBar(
+        FISH_LOCS.map((l) => ({ value: l, label: l === "全部" ? "全部水域" : l })),
+        state.fishingLoc,
+        (v) => { state.fishingLoc = v; renderFishing(); }
+      ),
+      chipBar(
+        [{ value: "全部", label: "全部季节" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
+        state.fishingSeason,
+        (v) => { state.fishingSeason = v; renderFishing(); }
+      ),
+      todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓")
+    );
+  }
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
   grid.className = "grid";
+  if (isPond) {
+    const art = state.artisanProf ? 1.4 : 1;
+    grid.innerHTML = list.map(({ pond: p, fish: f }) => {
+      const aged = p.aged > 0 ? Math.round(p.aged * art) : 0;
+      return `
+      <div ${cardAttrs(f.id)}>
+        ${itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON)}
+        <h3>${esc(f.name)}</h3>
+        <div><span class="badge blue">容量 ${p.cap} 条</span> <span class="badge brown">繁殖 ${esc(p.breed)}</span>${p.water !== "标准" ? ` <span class="badge green">${esc(p.water)}水</span>` : ""}</div>
+        <div class="meta">陈酿鱼籽：${aged > 0 ? `<b class="gold-text">${aged} 金</b>${state.artisanProf ? "（工匠）" : ""}` : "不产鱼籽"}</div>
+        <div class="meta">特色副产：<span class="chip-list">${p.drops.map(linkChip).join("")}</span></div>
+        <div class="foot muted">${esc(p.tip)}</div>
+      </div>`;
+    }).join("");
+    body.appendChild(grid);
+    return;
+  }
+
   grid.innerHTML = list.map((f) => {
     const done = isChecked("fishing", f.id);
     const fc = fishSellCalc(f);
@@ -1010,14 +1072,21 @@ function bundleQualityTag(q) {
 function renderBundles() {
   const body = $("#body-bundles");
   body.innerHTML = "";
-  const list = BUNDLES.filter((b) => state.bundles === "全部" || b.room === state.bundles);
+  const isRemixed = state.bundleMode === "remixed";
+  const srcList = isRemixed ? REMIXED_BUNDLES : BUNDLES;
+  const list = srcList.filter((b) => state.bundles === "全部" || b.room === state.bundles);
   const total = updateModuleCount(SECTION.bundles);
-  setShown("bundles", list.length, total);
+  setShown("bundles", list.length, isRemixed ? REMIXED_BUNDLES.length : total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部房间" }, ...BUNDLE_ROOMS.map((r) => ({ value: r.name, label: r.name + " " + r.count }))],
+    [{ value: "standard", label: `标准收集包（${BUNDLES.length}）` }, { value: "remixed", label: `混搭替换包（${REMIXED_BUNDLES.length}）` }],
+    state.bundleMode,
+    (v) => { state.bundleMode = v; renderBundles(); }
+  ));
+  toolbar.appendChild(chipBar(
+    [{ value: "全部", label: "全部房间" }, ...BUNDLE_ROOMS.map((r) => ({ value: r.name, label: isRemixed ? r.name : (r.name + " " + r.count) }))],
     state.bundles,
     (v) => { state.bundles = v; renderBundles(); }
   ));
@@ -1025,7 +1094,9 @@ function renderBundles() {
 
   const hint = document.createElement("p");
   hint.className = "bundle-hint";
-  hint.textContent = "勾选表示已捐赠。进度保存在本机浏览器，可随时清空。";
+  hint.textContent = isRemixed
+    ? "混搭模式（Remixed）：新建存档勾选混搭收集包时，下列 15 个包可能随机替换对应标准收集包，同样支持勾选留存。"
+    : "勾选表示已捐赠。进度保存在本机浏览器，可随时清空。";
   const resetBtn = document.createElement("button");
   resetBtn.className = "bundle-reset" + (bundleResetArmed ? " is-armed" : "");
   resetBtn.textContent = bundleResetArmed ? "再点一次确认清空" : "清空进度";
@@ -1076,7 +1147,7 @@ function renderBundles() {
 
     return `
       <div class="card clickable bundle-card${done ? " is-done" : ""}" data-id="${esc(b.id)}" role="button" tabindex="0">
-        <h3>${esc(b.name)} <span class="badge brown">${esc(b.room)}</span></h3>
+        <h3>${esc(b.name)} <span class="badge brown">${esc(b.room)}</span>${b.replaces ? ` <span class="badge blue">替换：${esc(b.replaces)}</span>` : ""}</h3>
         <div class="bundle-progress">
           <div class="bundle-bar"><i style="width: ${pct}%"></i></div>
           <span class="bundle-count">${b.price ? "待购买" : filled + " / " + needed + (b.choose ? "（任选）" : "")}</span>
@@ -2433,8 +2504,10 @@ function parseStardewSaveXml(xmlText) {
     }
   }
 
-  /* 3. 社区中心收集包：<GameLocation xsi:type="CommunityCenter">...<bundles> */
+  /* 3. 社区中心收集包：<GameLocation xsi:type="CommunityCenter">...<bundles> + 混搭包检测 */
   const bundle = {};
+  const bundleDataBlock = xmlBlock(xmlText, "bundleData");
+  const remixedBundles = /Sticky|Wild Medicine|Rare Crops|Fish Farmer|Brewer's|Treasure Hunter|Engineer's|Children's|Forager's|Home Cook|Master Fisher/i.test(bundleDataBlock);
   const ccMatch = /<GameLocation[^>]*xsi:type="CommunityCenter"[^>]*>([\s\S]*?)<\/GameLocation>/.exec(xmlText);
   if (ccMatch) {
     const bundlesBlock = xmlBlock(ccMatch[1], "bundles");
@@ -2520,7 +2593,7 @@ function parseStardewSaveXml(xmlText) {
   return {
     ok: true,
     reason: "",
-    meta: { farmer, farmName, year, season, day, walnutsFound },
+    meta: { farmer, farmName, year, season, day, walnutsFound, remixedBundles },
     bundle: bundle,
     museum: museum,
     checklist: checklist,
@@ -2610,7 +2683,8 @@ function saveXmlImporterNode(onDone) {
         const dateStr = m.year && m.season && m.day ? `第 ${m.year} 年${m.season}季 ${m.day} 日` : (m.season ? m.season + "季" : "");
         const c = res.counts;
         say(`已导入「${m.farmer} · ${m.farmName}农场${dateStr ? " · " + dateStr : ""}」：收集包 ${c.bundleSlots} 格、博物馆 ${c.museum} 件、鱼 ${c.fishing} 种、料理 ${c.cooking} 道、打造 ${c.crafting} 项、成就 ${c.achievements} 项、书籍 ${c.books} 本、精通 ${c.mastery} 项，并已同步职业与当前季节` +
-          (m.walnutsFound ? `（存档累计金核桃 ${m.walnutsFound} 颗）` : ""));
+          (m.walnutsFound ? `（存档累计金核桃 ${m.walnutsFound} 颗）` : "") +
+          (m.remixedBundles ? "（检测到混搭收集包，可在收集包页切换混搭视图）" : ""));
         if (typeof onDone === "function") onDone();
       };
       fr.onerror = () => say("存档文件读取失败");
@@ -3217,9 +3291,9 @@ const REGISTRY = [
       seededBySection(c.name),
   },
   {
-    id: "fishing", stateKey: ["fishingLoc", "fishingSeason", "fishingTodo"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
+    id: "fishing", stateKey: ["fishingLoc", "fishingSeason", "fishingTodo", "fishingPondOnly"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
     sub: "鱼类出现的水域、季节与时间", data: "FISH", render: renderFishing,
-    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; },
+    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; s.fishingPondOnly = false; },
     indexExtra: (f) => [f.use, f.location],
     detail: (f) => {
       const fc = fishSellCalc(f);
@@ -3241,6 +3315,7 @@ const REGISTRY = [
         ])) +
         qualityPriceSection(f.sell, fc.mult, fc.badge ? "品质售价对照（含" + fc.badge + "）" : "品质售价对照") +
         detailSection("用途", `<p>${esc(f.use)}</p>`) +
+        fishPondSection(f.id) +
         giftUsesSection(f.name) +
         bundleUsesSection(f.name) +
         cookedBySection(f.name) +
@@ -3331,6 +3406,7 @@ const REGISTRY = [
     ) +
       detailSection("简介", `<p>${esc(n.desc)}</p>`) +
       detailSection("生日", `<p>${esc(n.birthday)}</p>`) +
+      npcScheduleSection(n.id) +
       detailSection("最爱的礼物", `<div class="chip-list">${n.loves.map(giftChip).join("")}</div>` +
         (n.loves.some((g) => NAME_INDEX.has(g)) ? `<p class="muted">带下划线的礼物可点击查看该物品。</p>` : "")) +
       heartEventSection(n.name) +
@@ -3377,9 +3453,9 @@ const REGISTRY = [
         : ""),
   },
   {
-    id: "bundles", stateKey: ["bundles"], sprite: "npc-junimo", icon: "📦", label: "收集包",
+    id: "bundles", stateKey: ["bundles", "bundleMode"], sprite: "npc-junimo", icon: "📦", label: "收集包",
     sub: "社区中心各房间的收集包物品与奖励", data: "BUNDLES", render: renderBundles,
-    resetFilter: (s) => { s.bundles = "全部"; },
+    resetFilter: (s) => { s.bundles = "全部"; s.bundleMode = "standard"; },
     /* 计数文案：收集包模块的核心信息是进度而非条数（后缀由标题模板决定，
      * 故这里自带单位，末尾不再追加「条」） */
     countText: () => doneBundleCount() + " / " + BUNDLES.length + " 包已齐",
@@ -3392,7 +3468,7 @@ const REGISTRY = [
       const room = BUNDLE_ROOMS.find((r) => r.name === b.room);
       const rew = (b.rewards || []).map((r) => `${esc(r.name)} ×${r.qty}`).join("、") || "—";
       const head = detailHead(itemIconHtml("npc-junimo", "收集包", "📦"), b.name,
-        `${esc(b.room)}${room && room.sub ? " · " + esc(room.sub) : ""}`);
+        `${esc(b.room)}${b.replaces ? " · 混搭替换：" + esc(b.replaces) : (room && room.sub ? " · " + esc(room.sub) : "")}`);
 
       const need = b.price
         ? `<p>在社区中心金库点击「购买」按钮即可完成，需 <b class="gold-text">${b.price} 金</b>。</p>`
@@ -3914,7 +3990,8 @@ function selectBy(sectionId, key, value) {
 function renderDetail(moduleId, id) {
   const sec = SECTION[moduleId];
   if (!sec || !id) return null;
-  const item = sec.data.find((x) => x.id === id);
+  const item = sec.data.find((x) => x.id === id) ||
+    (moduleId === "bundles" ? REMIXED_BUNDLES.find((x) => x.id === id) : null);
   if (!item) return null;
   try { return sec.detail(item); } catch (err) { return null; }
 }
@@ -5336,7 +5413,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const box = e.target.closest("[data-bundle]");
     if (box) {
       if (e.stopPropagation) e.stopPropagation();
-      const b = BUNDLES.find((x) => x.id === box.dataset.bundle);
+      const b = BUNDLES.find((x) => x.id === box.dataset.bundle) || REMIXED_BUNDLES.find((x) => x.id === box.dataset.bundle);
       if (b && toggleBundleSlot(b, Number(box.dataset.slot))) renderBundles();
       return;
     }
@@ -5508,7 +5585,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* 弹窗里的勾选改的是同一份进度，因此要连带刷新背后的模块卡片 */
     const box = e.target.closest("[data-bundle-detail]");
     if (box) {
-      const b = BUNDLES.find((x) => x.id === box.dataset.bundleDetail);
+      const b = BUNDLES.find((x) => x.id === box.dataset.bundleDetail) || REMIXED_BUNDLES.find((x) => x.id === box.dataset.bundleDetail);
       if (b && toggleBundleSlot(b, Number(box.dataset.slot))) {
         renderBundles();
         openDetail("bundles", b.id);
