@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3054,6 +3054,24 @@ console.log("\n=== 3. 渲染冒烟 ===");
     pennyDetail.includes("送礼避雷提醒") && pennyDetail.includes("兔子的脚") &&
     giftHelperWithUni.includes("全员通用最爱") && giftHelperWithUni.includes("避雷例外"),
     "送礼助手与 NPC 详情完整展示通用最爱与海莉/潘妮等关键避雷提示");
+
+  /* 31.17 方向 2：7 颗星之果实 & 11 钱包物品 / 全出货逐项标缺 / 齐先生周常攻略 */
+  store.clear();
+  const d2Xml = data.applyStardewSaveXml("<SaveGame><player><name>测试</name><hasSkullKey>true</hasSkullKey><hasTownKey>true</hasTownKey><mailReceived><string>CF_Fair</string><string>CF_Mines</string><string>hasBearKnowledge</string></mailReceived><basicShipped><item><key><string>24</string></key><value><int>5</int></value></item><item><key><string>SmokedFish</string></key><value><int>1</int></value></item></basicShipped></player></SaveGame>");
+  const shipHtml = data.buildShippingModalHtml("全部", true);
+  log(data.WALLET_ITEMS.length === 18 && d2Xml.ok &&
+    data.stardropCheckedCount() === 2 &&
+    data.isChecked("wallet", "wl-skull") && data.isChecked("wallet", "wl-townkey") && data.isChecked("wallet", "wl-bear") &&
+    data.isChecked("shipping", "24") && data.isChecked("shipping", "SmokedFish") &&
+    shipHtml.includes("全出货速查") && !shipHtml.includes('data-ship-toggle="24"'),
+    "7 颗星之果实/11 件钱包物品与全出货清单均支持 PC 存档 XML 自动同步与未出货精准标缺");
+  store.clear();
+
+  const qiIds = data.QUESTS.filter((q) => q.type === "齐先生").map((q) => q.id);
+  const qiCuisineDetail = data.DETAIL_RENDERERS.quests("qis-cuisine");
+  log(qiIds.length === 10 && qiIds.every((id) => !!data.QI_QUEST_GUIDES[id]) &&
+    qiCuisineDetail.includes("齐先生周常攻略与性价比") && qiCuisineDetail.includes("25 齐钻"),
+    "全部 10 项齐先生核桃房周常任务均附性价比评级与省时攻略并在详情页渲染");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

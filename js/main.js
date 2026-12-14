@@ -382,7 +382,8 @@ function moduleIconHtml(m) {
   artifactsTodo: false,
   cooking: "全部", cookSort: "default", cookingTodo: false,
   crafting: "全部", craftSort: "default", craftingTodo: false,
-  achievementsTodo: false,
+  achievementsTodo: false, achTab: "all",
+  shippingCat: "全部", shippingTodo: false,
   artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
   profRancher: false, profBlacksmith: false, profGemologist: false,
   theme: "light",
@@ -1975,7 +1976,7 @@ const MUSEUM_REWARDS = [
  * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
  * ============================================================ */
 const CHECKLIST_KEY = "xlg.checklist.v1";
-const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer", "notes"];
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer", "notes", "wallet", "shipping"];
 function readChecklist() {
   try {
     const raw = localStorage.getItem(CHECKLIST_KEY);
@@ -2015,10 +2016,19 @@ function toggleChecked(cat, id) {
 function checkedCount(cat) {
   const all = readChecklist();
   const sub = all[cat] || {};
-  const arr = (SECTION[cat] && SECTION[cat].data) || (cat === "slayer" ? SLAYER_GOALS : []);
+  if (cat === "shipping") {
+    let n = 0;
+    for (let i = 0; i < SHIPPING_ITEMS.length; i++) if (sub[SHIPPING_ITEMS[i].sid] === true) n++;
+    return n;
+  }
+  const arr = (SECTION[cat] && SECTION[cat].data) || (cat === "slayer" ? SLAYER_GOALS : (cat === "wallet" ? WALLET_ITEMS : []));
   let n = 0;
   for (let i = 0; i < arr.length; i++) if (sub[arr[i].id] === true) n++;
   return n;
+}
+function stardropCheckedCount() {
+  const sub = readChecklist().wallet || {};
+  return WALLET_ITEMS.filter((w) => w.cat === "星之果实" && sub[w.id] === true).length;
 }
 function walnutCollectedCount() {
   const all = readChecklist();
@@ -2413,8 +2423,8 @@ function parseStardewSaveXml(xmlText) {
     gemologist: profIds.has(23),
   };
 
-  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪 / 秘密纸条） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {}, notes: {} };
+  /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪 / 秘密纸条 / 星之果实与钱包 / 全出货） */
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {}, notes: {}, wallet: {}, shipping: {} };
 
   /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
@@ -2546,12 +2556,21 @@ function parseStardewSaveXml(xmlText) {
     }
   }
 
-  /* 5. 1.6 齐先生完美度指标（出货 / 尖塔 / 黄金时钟 / 刷怪目标 / 挚友 / 农夫等级 / 星之果实） */
+  /* 5. 1.6 齐先生完美度指标（出货 / 尖塔 / 黄金时钟 / 刷怪目标 / 挚友 / 农夫等级 / 星之果实与钱包） */
+  const shipSidSet = new Set(SHIPPING_ITEMS.map((s) => s.sid));
   const shippedBlock = xmlBlock(playerXml, "basicShipped");
   let shippedCount = 0;
-  for (const m of shippedBlock.matchAll(/<value>\s*<int>(\d+)<\/int>\s*<\/value>/g)) {
-    if (Number(m[1]) > 0) shippedCount++;
+  for (const m of shippedBlock.matchAll(/<item>\s*<key>\s*(?:<string>|<int>)([^<]+)(?:<\/string>|<\/int>)\s*<\/key>\s*<value>\s*<int>(\d+)<\/int>\s*<\/value>\s*<\/item>/g)) {
+    if (Number(m[2]) <= 0) continue;
+    shippedCount++;
+    const sid = m[1].replace(/^\(O\)/, "").trim();
+    if (shipSidSet.has(sid)) checklist.shipping[sid] = true;
   }
+  /* 同步 7 颗星之果实与 11 件钱包永久物品 */
+  WALLET_ITEMS.forEach((w) => {
+    if (w.mail && mailSet.has(w.mail)) checklist.wallet[w.id] = true;
+    else if (w.flag && xmlTagText(playerXml, w.flag).toLowerCase() === "true") checklist.wallet[w.id] = true;
+  });
   const farmMatch = /<GameLocation[^>]*xsi:type="Farm"[^>]*>([\s\S]*?)<\/GameLocation>/.exec(xmlText);
   const obeliskSet = new Set();
   let goldenClock = false;
@@ -3303,17 +3322,54 @@ function renderTrinkets() {
 function renderAchievements() {
   const body = $("#body-achievements");
   body.innerHTML = "";
-  const list = ACHIEVEMENTS.filter((a) => !state.achievementsTodo || !isChecked("achievements", a.id));
+  const tab = state.achTab || "all";
+  const isWalletTab = tab === "stardrops" || tab === "wallet";
+  const walletList = isWalletTab
+    ? WALLET_ITEMS.filter((w) => w.cat === (tab === "stardrops" ? "星之果实" : "钱包物品"))
+    : [];
+  const list = isWalletTab ? [] : ACHIEVEMENTS.filter((a) => !state.achievementsTodo || !isChecked("achievements", a.id));
   const total = updateModuleCount(SECTION.achievements);
-  setShown("achievements", list.length, total);
+  setShown("achievements", isWalletTab ? walletList.length : list.length, total);
+
+  const sdDone = stardropCheckedCount();
+  const wlSub = readChecklist().wallet || {};
+  const wlOnlyDone = WALLET_ITEMS.filter((w) => w.cat === "钱包物品" && wlSub[w.id] === true).length;
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(todoFilterBar("achievements", state.achievementsTodo, (v) => { state.achievementsTodo = v; renderAchievements(); }, "已解锁"));
+  toolbar.appendChild(chipBar(
+    [
+      { value: "all",       label: `全部成就（${ACHIEVEMENTS.length}）` },
+      { value: "stardrops", label: `星之果实（${sdDone}/7）` },
+      { value: "wallet",    label: `钱包物品（${wlOnlyDone}/11）` },
+    ],
+    tab,
+    (v) => { state.achTab = v; renderAchievements(); }
+  ));
+  if (!isWalletTab) {
+    toolbar.appendChild(todoFilterBar("achievements", state.achievementsTodo, (v) => { state.achievementsTodo = v; renderAchievements(); }, "已解锁"));
+  }
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
   grid.className = "grid";
+  if (isWalletTab) {
+    grid.innerHTML = walletList.map((w) => {
+      const done = isChecked("wallet", w.id);
+      return `
+        <div class="card${done ? " is-checked" : ""}">
+          ${checkBtnHtml("wallet", w.id, done, "已获得", "标记获得")}
+          ${itemIconHtml("perfection", w.name, GENERIC_ICON)}
+          <h3>${esc(w.name)}</h3>
+          <div><span class="badge ${w.cat === "星之果实" ? "gold" : "blue"}">${esc(w.cat)}</span></div>
+          <div class="meta">${label("获取")}${esc(w.source)}</div>
+          <div class="foot muted">${esc(w.effect)}</div>
+        </div>`;
+    }).join("");
+    body.appendChild(grid);
+    return;
+  }
+
   grid.innerHTML = list.map((a) => {
     const done = isChecked("achievements", a.id);
     return `
@@ -3505,7 +3561,12 @@ const REGISTRY = [
         ...(q.deadline ? [["最长时限", q.deadline]] : []),
         ...(q.repeatable ? [["可否重复", "可以重复接取"]] : []),
         ["奖励", q.reward],
-      ])),
+      ])) +
+      (QI_QUEST_GUIDES[q.id]
+        ? detailSection("齐先生周常攻略与性价比",
+          kvGrid([["性价比评级", QI_QUEST_GUIDES[q.id].tier], ["齐钻奖励", QI_QUEST_GUIDES[q.id].gems]]) +
+          `<p style="margin-top:8px">${esc(QI_QUEST_GUIDES[q.id].tips)}</p>`)
+        : ""),
   },
   {
     id: "npc", stateKey: ["npc"], spriteFor: "npc-", sprite: "npc-abigail", icon: "👤", label: "NPC",
@@ -4802,15 +4863,17 @@ function perfectionTrackerData() {
   const walnutDone = Math.min(130, Math.max(walnutCollectedCount(), (sv && sv.walnutsFound) || 0));
 
   const slayerDone = Math.max(checkedCount("slayer"), sv ? sv.slayerDone : 0);
+  const shipDone = Math.min(SHIPPING_ITEMS.length, Math.max(checkedCount("shipping"), sv ? sv.shipped : 0));
+  const sdDone = Math.min(7, Math.max(stardropCheckedCount(), sv ? sv.stardrops : 0));
 
   const items = [
-    { key: "shipped",      label: "出货收集",     weight: 15, done: sv ? sv.shipped : 0,      total: 145,            fromSave: true,  binary: false, jump: "" },
+    { key: "shipped",      label: "出货收集",     weight: 15, done: shipDone,                 total: SHIPPING_ITEMS.length, fromSave: false, binary: false, jump: "shipping-modal" },
     { key: "obelisks",     label: "农场 4 座尖塔", weight: 4,  done: sv ? sv.obelisks : 0,     total: 4,              fromSave: true,  binary: false, jump: "buildings" },
     { key: "goldenClock",  label: "黄金时钟",     weight: 10, done: sv && sv.goldenClock ? 1 : 0, total: 1,           fromSave: true,  binary: true,  jump: "buildings" },
     { key: "slayer",       label: "怪物清除英雄", weight: 10, done: slayerDone,               total: SLAYER_GOALS.length, fromSave: false, binary: true,  jump: "combat" },
     { key: "friends",      label: "挚友（满心）", weight: 11, done: sv ? sv.greatFriends : 0, total: 34,             fromSave: true,  binary: false, jump: "npc" },
     { key: "farmerLevel",  label: "农夫等级",     weight: 5,  done: sv ? sv.farmerLevel : 0,  total: 25,             fromSave: true,  binary: false, jump: "skills" },
-    { key: "stardrops",    label: "星之果实",     weight: 10, done: sv ? sv.stardrops : 0,    total: 7,              fromSave: true,  binary: true,  jump: "" },
+    { key: "stardrops",    label: "星之果实",     weight: 10, done: sdDone,                   total: 7,              fromSave: false, binary: true,  jump: "stardrops-tab" },
     { key: "cooking",      label: "料理图鉴",     weight: 10, done: cookDone,                 total: COOKING.length, fromSave: false, binary: false, jump: "cooking" },
     { key: "crafting",     label: "打造图鉴",     weight: 10, done: craftDone,                total: CRAFTING.length,fromSave: false, binary: false, jump: "crafting" },
     { key: "fishing",      label: "钓鱼图鉴",     weight: 10, done: fishDone,                 total: FISH.length,    fromSave: false, binary: false, jump: "fishing" },
@@ -5284,6 +5347,47 @@ function openPinsModal() {
 }
 
 /* ============================================================
+ * 全出货（Full Shipment）逐项速查弹窗（联动 PC 存档 <basicShipped>）
+ * ============================================================ */
+function buildShippingModalHtml(cat, todoOnly) {
+  const curCat = cat || "全部";
+  const onlyTodo = !!todoOnly;
+  const sub = readChecklist().shipping || {};
+  const doneTotal = SHIPPING_ITEMS.filter((s) => sub[s.sid] === true).length;
+  const cats = ["全部", "农作物", "采集与树木", "动物与工匠", "矿物与资源"];
+  const list = SHIPPING_ITEMS.filter((s) => {
+    const okCat = curCat === "全部" || s.cat === curCat;
+    const okTodo = !onlyTodo || sub[s.sid] !== true;
+    return okCat && okTodo;
+  });
+  const catBtns = cats.map((c) =>
+    `<button type="button" class="filter-chip${curCat === c ? " is-active" : ""}" data-ship-cat="${esc(c)}">${esc(c)}</button>`
+  ).join("");
+  const todoBtn = `<button type="button" class="filter-chip${onlyTodo ? " is-active" : ""}" data-ship-todo="1">${onlyTodo ? "显示全部" : `只看未出货（${SHIPPING_ITEMS.length - doneTotal}）`}</button>`;
+  const rowsHtml = list.length
+    ? `<div class="perf-grid">${list.map((s) => {
+        const on = sub[s.sid] === true;
+        return `
+          <div class="perf-row${on ? " is-done" : ""}">
+            <button type="button" class="pin-step-btn" data-ship-toggle="${esc(s.sid)}" aria-pressed="${on ? "true" : "false"}">${on ? "✔" : ""}</button>
+            <span class="perf-name">${NAME_INDEX.has(s.name) ? linkChip(s.name) : esc(s.name)}</span>
+            <span class="badge brown">${esc(s.cat)}</span>
+          </div>`;
+      }).join("")}</div>`
+    : `<p class="muted">当前筛选下全部出货项均已完成！</p>`;
+  return detailHead(
+    itemIconHtml("parsnip", "全出货清单", GENERIC_ICON),
+    `全出货速查（${doneTotal} / ${SHIPPING_ITEMS.length}）`,
+    "完美度占比 15%；导入 PC 存档 XML 自动逐项同步 <basicShipped>，一键标出还差哪些物品未出货"
+  ) +
+  `<div class="dash-controls"><div class="filter-row">${catBtns}</div><div class="filter-row">${todoBtn}<button type="button" class="dash-jump-btn" data-back-progress="1">返回我的进度</button></div></div>` +
+  detailSection(`出货清单（显示 ${list.length} 项）`, rowsHtml);
+}
+function openShippingModal() {
+  openPanelModal(buildShippingModalHtml(state.shippingCat, state.shippingTodo));
+}
+
+/* ============================================================
  * 批量种地采购计算器（种子花费 / 洒水器 / 稻草人 / 季节净利）
  * ============================================================ */
 const SPRINKLER_SPECS = [
@@ -5544,6 +5648,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (toggleChecked(cat, chk.dataset.checkId)) {
         if (SECTION[cat]) SECTION[cat].render();
         else if (cat === "slayer") renderCombat();
+        else if (cat === "wallet") renderAchievements();
       }
       return;
     }
@@ -5712,6 +5817,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const dj = e.target.closest("[data-dash-jump]");
     if (dj) {
       const mod = dj.dataset.dashJump;
+      if (mod === "shipping-modal") { openShippingModal(); return; }
+      if (mod === "stardrops-tab") {
+        state.achTab = "stardrops";
+        closeModal();
+        switchModule("achievements");
+        renderAchievements();
+        writeSetting(LAST_MODULE_KEY, "achievements");
+        setRouteHash("achievements", null, "push");
+        return;
+      }
       closeModal();
       if (SECTION[mod]) {
         switchModule(mod);
@@ -5720,6 +5835,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       return;
     }
+    const sc = e.target.closest("[data-ship-cat]");
+    if (sc) { state.shippingCat = sc.dataset.shipCat; openShippingModal(); return; }
+    if (e.target.closest("[data-ship-todo]")) { state.shippingTodo = !state.shippingTodo; openShippingModal(); return; }
+    const stog = e.target.closest("[data-ship-toggle]");
+    if (stog) { toggleChecked("shipping", stog.dataset.shipToggle); openShippingModal(); return; }
+    if (e.target.closest("[data-back-progress]")) { openProgressDashboard(); return; }
     /* 弹窗里的勾选改的是同一份进度，因此要连带刷新背后的模块卡片 */
     const box = e.target.closest("[data-bundle-detail]");
     if (box) {

@@ -27,8 +27,8 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "static");
 const SITE = "https://hiycy918.github.io/xlg/";
-/* 试点模块：钓鱼。理由——「传说之鱼怎么钓」这类长尾查询正是攻略站的主场。 */
-const PILOT_MODULES = ["fishing"];
+/* 预渲染核心模块：钓鱼 / 农作物 / NPC / 收集包 / 料理（5 大高搜索量长尾入口）。 */
+const PILOT_MODULES = ["fishing", "crops", "npc", "bundles", "cooking"];
 const CHECK_ONLY = process.argv.indexOf("--check") >= 0;
 
 /* ---------- 最小 DOM 模拟 ----------
@@ -144,16 +144,28 @@ function chipsToLinks(html) {
   }
 }
 
+/* NPC 详情里的心事件行 <div class="heart-row" data-goto-module="..." data-goto-id="..."> → <a> */
+function heartRowsToLinks(html) {
+  return html.replace(/<div class="heart-row"([^>]*)>([\s\S]*?)<\/div>/g, (seg, attrs, inner) => {
+    const mod = /data-goto-module="([^"]*)"/.exec(attrs);
+    const id = /data-goto-id="([^"]*)"/.exec(attrs);
+    if (!mod || !id) return seg;
+    const target = generated.has(mod[1] + "/" + id[1])
+      ? `../../${mod[1]}/${id[1]}.html`
+      : `../../index.html#${mod[1]}/${id[1]}`;
+    return `<a class="heart-row" href="${target}">${inner}</a>`;
+  });
+}
+
 /* 详情片段 → 静态页正文：修正相对路径 + 把 JS chip 换成真链接。
  * 这是整件事的关键一步：不转的话爬虫在页面里找不到任何可跟随的链接。 */
 function toStaticBody(frag, moduleId, itemId) {
   let html = frag;
   /* 1) 图片/资源改成本页相对根目录的路径（页面在 static/<模块>/ 下，退两级） */
   html = html.replace(/(src|href)="(?!https?:|\/\/|#|\.\.\/)([^"]+)"/g, (m, attr, url) => `${attr}="../../${url}"`);
-  /* 2) chip → <a>。渲染层产出的是 <span class="chip chip-link" data-goto-module data-goto-id role tabindex title>，
-   *    换成 a 之后样式不变（.chip-link 本就是链接外观），但爬虫能跟。
-   *    ⚠️ chip 里可能嵌着行内标签图标，所以要用配平扫描而不是正则 —— 见 chipsToLinks 的注释。 */
+  /* 2) chip 与心事件行 → <a>，保证静态页零 data-goto-* 残留 */
   html = chipsToLinks(html);
+  html = heartRowsToLinks(html);
   /* 3) 详情片段自带 role/tabindex 等交互语义，静态页里没有意义，留着反而误导读屏 */
   html = html.replace(/\s(role="button"|tabindex="\d+")/g, "");
   return html;
