@@ -218,7 +218,7 @@ body::before {
 .search-item .mod-tag {
   font-size: 12px;
   color: var(--wood);
-  background: #f0e3c8;
+  background: var(--parchment-deep);
   padding: 1px 8px;
   border-radius: 4px;
   flex: 0 0 auto;
@@ -707,7 +707,7 @@ body::before {
   position: absolute;
   top: 14px;
   right: 14px;
-  background: linear-gradient(180deg, #f7ead2, #eedcbb);
+  background: linear-gradient(180deg, var(--parchment), var(--parchment-deep));
   border: 2px solid var(--frame);
   color: var(--wood);
   width: 32px;
@@ -775,7 +775,7 @@ body::before {
   font: inherit;
   font-size: 13px;
   color: var(--wood);
-  background: linear-gradient(180deg, #fbf1dd, #f2e3c6);
+  background: linear-gradient(180deg, var(--parchment), var(--parchment-deep));
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 5px 12px;
@@ -1206,7 +1206,7 @@ body::before {
   margin-left: auto;
   font-size: 11px;
   color: var(--wood);
-  background: linear-gradient(180deg, #fbf1dd, #f2e3c6);
+  background: linear-gradient(180deg, var(--parchment), var(--parchment-deep));
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 1px 8px;
@@ -1413,7 +1413,7 @@ body::before {
 .dash-date {
   font-weight: 700;
   color: var(--wood-deep);
-  background: #f0e3c8;
+  background: var(--parchment-deep);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
