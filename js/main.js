@@ -1151,7 +1151,7 @@ function renderCalendar() {
   toolbar.appendChild(chipBar(
     SEASONS.map((x) => ({ value: x, label: x + "季" })),
     s,
-    (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); renderCalendar(); }
+    (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); applySeasonFx(state.seasonFx, v); renderCalendar(); }
   ));
   toolbar.appendChild(chipBar(
     [{ value: true, label: "显示固定日程（货车/酱料女皇）" }, { value: false, label: "仅看生日与节日" }],
@@ -6434,7 +6434,7 @@ function openProfitCompareModal(tab) {
  * 四季氛围微动效（春樱 / 夏萤 / 秋枫 / 冬雪，纯 CSS 粒子）
  * ============================================================ */
 const FX_KEY = "xlg.fx.v1";
-function applySeasonFx(enabled, season) {
+function applySeasonFx(enabled, season, userExplicit) {
   state.seasonFx = !!enabled;
   if (season && SEASONS.indexOf(season) >= 0) {
     state.calSeason = season;
@@ -6445,11 +6445,13 @@ function applySeasonFx(enabled, season) {
   if (el) {
     el.hidden = !state.seasonFx;
     el.dataset.season = state.calSeason || state.dashSeason || "春";
+    if (userExplicit && state.seasonFx) el.dataset.fxUser = "on";
+    else if (!state.seasonFx) delete el.dataset.fxUser;
   }
 }
 function restoreSeasonFx() {
   const saved = readSetting(FX_KEY);
-  applySeasonFx(saved !== "off", state.calSeason || state.dashSeason || "春");
+  applySeasonFx(saved !== "off", state.calSeason || state.dashSeason || "春", saved === "on");
 }
 
 /* ============================================================
@@ -6890,13 +6892,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const fxBtn = e.target.closest("[data-set-fx]");
     if (fxBtn) {
-      applySeasonFx(fxBtn.dataset.setFx !== "off");
+      applySeasonFx(fxBtn.dataset.setFx !== "off", null, true);
       openSettingsModal();
       return;
     }
     const fxSea = e.target.closest("[data-fx-season]");
     if (fxSea) {
-      applySeasonFx(true, fxSea.dataset.fxSeason);
+      applySeasonFx(true, fxSea.dataset.fxSeason, true);
       openSettingsModal();
       return;
     }
