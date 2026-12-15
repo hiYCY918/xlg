@@ -211,12 +211,21 @@ function restoreTheme() {
   const saved = readSetting(THEME_KEY);
   applyTheme(saved === "dark" ? "dark" : "light");
 }
+const renderedModules = new Set();
+function ensureModuleRendered(id) {
+  const sec = SECTION[id];
+  if (!sec || renderedModules.has(id)) return;
+  renderedModules.add(id);
+  sec.render();
+}
+function rerenderIfRendered(id) {
+  const sec = SECTION[id];
+  if (!sec) return;
+  if (renderedModules.has(id)) sec.render();
+  else updateModuleCount(sec);
+}
 function rerenderPricedModules() {
-  renderCrops();
-  renderArtisan();
-  renderFishing();
-  renderMining();
-  renderProducts();
+  ["crops", "artisan", "fishing", "mining", "products"].forEach(rerenderIfRendered);
 }
 
 function cropCalc(c, opts) {
@@ -375,13 +384,13 @@ function moduleIconHtml(m) {
   crops: "全部", cropSort: "default", cropProf: "none", cropFert: "none", cropProc: "raw",
   collect: "全部",
   fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false, fishingPondOnly: false, fishingPondCracker: false,
-  mining: "全部", combat: "全部",
+  mining: "全部", miningQ: "", combat: "全部",
   npc: "全部",
-  quests: "全部", events: "全部",
+  quests: "全部", questsQ: "", events: "全部", eventsQ: "",
   bundles: "全部", bundleMode: "standard",
   artifactsTodo: false,
-  cooking: "全部", cookSort: "default", cookingTodo: false,
-  crafting: "全部", craftSort: "default", craftingTodo: false,
+  cooking: "全部", cookSort: "default", cookingTodo: false, cookingQ: "",
+  crafting: "全部", craftSort: "default", craftingTodo: false, craftingQ: "",
   achievementsTodo: false, achTab: "all",
   shippingCat: "全部", shippingTodo: false,
   artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
@@ -706,12 +715,44 @@ function renderFishing() {
   body.appendChild(grid);
 }
 
+let pendingFilterFocus = "";
+function matchPageQ(q, fields) {
+  const kw = String(q || "").trim().toLowerCase();
+  if (!kw) return true;
+  const hay = fields.filter(Boolean).join(" ").toLowerCase();
+  return hay.includes(kw);
+}
+function pageFilterInput(stateKey, placeholder, onRender) {
+  const inp = document.createElement("input");
+  inp.type = "search";
+  inp.className = "page-filter-input";
+  inp.placeholder = placeholder;
+  inp.value = state[stateKey] || "";
+  inp.setAttribute("aria-label", placeholder);
+  inp.addEventListener("input", () => {
+    state[stateKey] = inp.value;
+    pendingFilterFocus = stateKey;
+    onRender();
+  });
+  if (pendingFilterFocus === stateKey) {
+    pendingFilterFocus = "";
+    setTimeout(() => {
+      if (typeof inp.focus === "function") inp.focus();
+      if (typeof inp.setSelectionRange === "function") inp.setSelectionRange(inp.value.length, inp.value.length);
+    }, 0);
+  }
+  return inp;
+}
+
 /* ---- 采矿 ---- */
 function renderMining() {
   const body = $("#body-mining");
   body.innerHTML = "";
   const types = [...new Set(MINERALS.map((m) => m.type))];
-  const list = MINERALS.filter((m) => state.mining === "全部" || m.type === state.mining);
+  const list = MINERALS.filter((m) =>
+    (state.mining === "全部" || m.type === state.mining) &&
+    matchPageQ(state.miningQ, [m.name, m.id, m.type, m.level, m.use])
+  );
   const total = updateModuleCount(SECTION.mining);
   setShown("mining", list.length, total);
 
@@ -722,6 +763,7 @@ function renderMining() {
     state.mining,
     (v) => { state.mining = v; renderMining(); }
   ));
+  toolbar.appendChild(controlRow(pageFilterInput("miningQ", "本页过滤矿石 / 宝石 / 用途…", renderMining)));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -867,7 +909,10 @@ function renderQuests() {
   body.innerHTML = "";
   const isRaccoon = state.quests === "浣熊与奖品机";
   const types = [...new Set(QUESTS.map((q) => q.type))];
-  const list = isRaccoon ? [] : QUESTS.filter((q) => state.quests === "全部" || q.type === state.quests);
+  const list = isRaccoon ? [] : QUESTS.filter((q) =>
+    (state.quests === "全部" || q.type === state.quests) &&
+    matchPageQ(state.questsQ, [q.name, q.source, q.objective, q.need, q.reward])
+  );
   const total = updateModuleCount(SECTION.quests);
   setShown("quests", isRaccoon ? 2 : list.length, total);
 
@@ -878,6 +923,9 @@ function renderQuests() {
     state.quests,
     (v) => { state.quests = v; renderQuests(); }
   ));
+  if (!isRaccoon) {
+    toolbar.appendChild(controlRow(pageFilterInput("questsQ", "本页过滤任务名 / 委托人 / 奖励…", renderQuests)));
+  }
   body.appendChild(toolbar);
 
   if (isRaccoon) {
@@ -1279,7 +1327,8 @@ function renderCooking() {
     COOKING.filter((c) => {
       const okBuff = state.cooking === "全部" || (state.cooking === "有增益" ? (c.buffs || []).length > 0 : !(c.buffs || []).length);
       const okTodo = !state.cookingTodo || !isChecked("cooking", c.id);
-      return okBuff && okTodo;
+      const okQ = matchPageQ(state.cookingQ, [c.name, c.id, c.source].concat(c.buffs || [], (c.ingredients || []).map((i) => i.name)));
+      return okBuff && okTodo && okQ;
     }),
     state.cookSort
   );
@@ -1293,6 +1342,7 @@ function renderCooking() {
     state.cooking,
     (v) => { state.cooking = v; renderCooking(); }
   ));
+  toolbar.appendChild(controlRow(pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking)));
   toolbar.appendChild(todoFilterBar("cooking", state.cookingTodo, (v) => { state.cookingTodo = v; renderCooking(); }, "已烹"));
   toolbar.appendChild(controlRow(
     sortSelect(COOK_SORTS, state.cookSort, (v) => {
@@ -1854,7 +1904,8 @@ function renderCrafting() {
     CRAFTING.filter((c) => {
       const okCat = state.crafting === "全部" || c.cat === state.crafting;
       const okTodo = !state.craftingTodo || !isChecked("crafting", c.id);
-      return okCat && okTodo;
+      const okQ = matchPageQ(state.craftingQ, [c.name, c.id, c.cat, c.source].concat((c.ingredients || []).map((i) => i.name)));
+      return okCat && okTodo && okQ;
     }),
     state.craftSort
   );
@@ -1863,6 +1914,7 @@ function renderCrafting() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
+  toolbar.appendChild(controlRow(pageFilterInput("craftingQ", "本页过滤打造配方 / 所需材料…", renderCrafting)));
   toolbar.appendChild(chipBar(
     [{ value: "全部", label: "全部分类" }].concat(CRAFT_CATS.map((c) => ({ value: c, label: c }))),
     state.crafting,
@@ -3127,7 +3179,10 @@ function renderArtifacts() {
 function renderEvents() {
   const body = $("#body-events");
   body.innerHTML = "";
-  const list = EVENTS.filter((e) => state.events === "全部" || e.type === state.events);
+  const list = EVENTS.filter((e) =>
+    (state.events === "全部" || e.type === state.events) &&
+    matchPageQ(state.eventsQ, [e.name, e.npc, e.trigger, e.desc])
+  );
   const total = updateModuleCount(SECTION.events);
   setShown("events", list.length, total);
 
@@ -3138,6 +3193,7 @@ function renderEvents() {
     state.events,
     (v) => { state.events = v; renderEvents(); }
   ));
+  toolbar.appendChild(controlRow(pageFilterInput("eventsQ", "本页过滤事件名 / 村民 / 触发条件…", renderEvents)));
   body.appendChild(toolbar);
 
   const wrap = document.createElement("div");
@@ -3662,8 +3718,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "mining", stateKey: ["mining"], spriteFor: "", sprite: "diamond", icon: "⛏️", label: "采矿与材料",
+    id: "mining", stateKey: ["mining", "miningQ"], spriteFor: "", sprite: "diamond", icon: "⛏️", label: "采矿与材料",
     sub: "矿石、宝石、基础资源与怪物战利品的分布与获取", data: "MINERALS", render: renderMining,
+    resetFilter: (s) => { s.mining = "全部"; s.miningQ = ""; },
     indexExtra: (m) => [m.use, m.type, m.level],
     detail: (m) => {
       const mc = mineralSellCalc(m);
@@ -3702,8 +3759,9 @@ const REGISTRY = [
         (m.drops.some((d) => NAME_INDEX.has(d)) ? `<p class="muted">带下划线的掉落物可点击跳转。</p>` : "")),
   },
   {
-    id: "quests", stateKey: ["quests"], sprite: "star-shard", icon: "📜", label: "任务",
+    id: "quests", stateKey: ["quests", "questsQ"], sprite: "star-shard", icon: "📜", label: "任务",
     sub: "主线与委托任务的目标与奖励", data: "QUESTS", render: renderQuests,
+    resetFilter: (s) => { s.quests = "全部"; s.questsQ = ""; },
     /* 需求也进索引：玩家常按「金色核桃」「五彩碎片」这类**目标物**找任务，而不是按任务名 */
     indexExtra: (q) => [q.objective, q.source, q.type, q.need, q.prereq]
       .concat((q.stages || []).map((s) => s.objective + " " + (s.need || ""))),
@@ -3773,8 +3831,9 @@ const REGISTRY = [
       (f.rewards ? detailSection("核心兑换与奖励", `<p>${esc(f.rewards)}</p>`) : ""),
   },
   {
-    id: "events", stateKey: ["events"], sprite: "fairy-rose", icon: "✨", label: "事件",
+    id: "events", stateKey: ["events", "eventsQ"], sprite: "fairy-rose", icon: "✨", label: "事件",
     sub: "随机事件与心事件的触发条件", data: "EVENTS", render: renderEvents,
+    resetFilter: (s) => { s.events = "全部"; s.eventsQ = ""; },
     /* NPC 名与选项文案都进索引：玩家常按「阿比盖尔」「送花束」这类词找事件 */
     indexExtra: (e) => [e.trigger, e.type, e.npc]
       .concat((e.choices || []).map((c) => c.text)),
@@ -3896,9 +3955,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "crafting", stateKey: ["crafting", "craftSort", "craftingTodo"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
+    id: "crafting", stateKey: ["crafting", "craftSort", "craftingTodo", "craftingQ"], spriteFor: "", sprite: "furnace", icon: "🔨", label: "打造",
     sub: "制造配方的所需材料与获取方式", data: "CRAFTING", render: renderCrafting,
-    resetFilter: (s) => { s.crafting = "全部"; s.craftSort = "default"; s.craftingTodo = false; },
+    resetFilter: (s) => { s.crafting = "全部"; s.craftSort = "default"; s.craftingTodo = false; s.craftingQ = ""; },
     indexExtra: (c) => [c.cat, c.source].concat((c.ingredients || []).map((i) => i.name)),
     detail: (c) => {
       const mats = (c.ingredients || []);
@@ -3921,9 +3980,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "cooking", stateKey: ["cooking", "cookSort", "cookingTodo"], spriteFor: "", sprite: "cookout-kit", icon: "🍳", label: "料理",
+    id: "cooking", stateKey: ["cooking", "cookSort", "cookingTodo", "cookingQ"], spriteFor: "", sprite: "cookout-kit", icon: "🍳", label: "料理",
     sub: "菜肴的原料、回复体力和食用增益", data: "COOKING", render: renderCooking,
-    resetFilter: (s) => { s.cooking = "全部"; s.cookSort = "default"; s.cookingTodo = false; },
+    resetFilter: (s) => { s.cooking = "全部"; s.cookSort = "default"; s.cookingTodo = false; s.cookingQ = ""; },
     indexExtra: (c) => [c.source].concat(c.buffs || []).concat((c.ingredients || []).map((i) => i.name)),
     detail: (c) => {
       const ing = (c.ingredients || []).map(ingredientChip).join(" ");
@@ -4757,6 +4816,7 @@ function ensureNavVisible(btn) {
 }
 
 function switchModule(id) {
+  ensureModuleRendered(id);
   MODULES.forEach((m) => {
     const active = m.id === id;
     const sec = $(`#module-${m.id}`);
@@ -5069,18 +5129,7 @@ function profControlsHtml() {
 }
 
 function refreshAllAfterSaveImport(reopenFn) {
-  renderBundles();
-  renderArtifacts();
-  renderFishing();
-  renderCooking();
-  renderCrafting();
-  renderAchievements();
-  renderBooks();
-  renderWalnuts();
-  renderMastery();
-  renderNotes();
-  renderCombat();
-  renderCalendar();
+  ["bundles", "artifacts", "fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "notes", "combat", "calendar"].forEach(rerenderIfRendered);
   rerenderPricedModules();
   if (typeof reopenFn === "function") reopenFn();
 }
@@ -5657,6 +5706,23 @@ function aggregatePinMaterials(pins) {
     .sort((a, b) => (b.qty - a.qty) || a.name.localeCompare(b.name, "zh"));
   return { totalGold, materials };
 }
+let pinCopyNotice = "";
+function pinsToPlainText() {
+  const pins = readPins();
+  if (!pins.length) return "";
+  const agg = aggregatePinMaterials(pins);
+  const lines = ["【星露谷物语 · 本档待办清单】", "目标："];
+  pins.forEach((p) => {
+    const res = resolvePinItem(p);
+    if (res) lines.push(`- ${res.obj.name} ×${p.qty}（${res.sec.label}）`);
+  });
+  if (agg.totalGold > 0 || agg.materials.length) {
+    lines.push("", "汇总所需材料与金币：");
+    if (agg.totalGold > 0) lines.push(`- 金币：${agg.totalGold.toLocaleString("zh-CN")} 金`);
+    agg.materials.forEach((m) => lines.push(`- ${m.name} ×${m.qty}`));
+  }
+  return lines.join("\n");
+}
 function buildPinsModalHtml() {
   const pins = readPins();
   const agg = aggregatePinMaterials(pins);
@@ -5676,7 +5742,7 @@ function buildPinsModalHtml() {
             </span>
           </div>`;
       }).join("")}</div>` +
-      `<div class="pin-footer"><button type="button" class="progress-btn progress-btn-danger" data-pin-clear="1">清空全部待办</button></div>`
+      `<div class="pin-footer control-row"><button type="button" class="progress-btn" data-pin-copy="1">复制清单文本</button><button type="button" class="progress-btn progress-btn-danger" data-pin-clear="1">清空全部待办</button>${pinCopyNotice ? `<span class="progress-status">${esc(pinCopyNotice)}</span>` : ""}</div>`
     : `<p class="muted">还没有加入任何本档待办。打开任意作物、打造配方、建筑、料理或物品的详情弹窗，点击顶部的「加入本档待办」即可收藏到这里，并自动汇总所需材料。</p>`;
 
   const matHtml = (agg.materials.length || agg.totalGold > 0)
@@ -5974,7 +6040,8 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreDashPrefs();
   buildNav();
   buildSections();
-  MODULES.forEach((m) => m.render());
+  /* 首屏按需懒渲染：只写入 33 个模块的计数，实际卡片待首次切换模块时再渲染，大幅削减首屏 DOM */
+  REGISTRY.forEach((s) => updateModuleCount(s));
   /* 先按 URL 落地（支持直接打开 #模块/条目 的分享链接），无 hash 时回落到上次访问的模块 */
   switchModule(defaultModuleId());
   restoreRoute();
@@ -6166,7 +6233,24 @@ document.addEventListener("DOMContentLoaded", () => {
       openPinsModal();
       return;
     }
+    if (e.target.closest("[data-pin-copy]")) {
+      const txt = pinsToPlainText();
+      if (txt && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(txt).then(() => {
+          pinCopyNotice = "已复制待办与材料清单文本，可直接发给好友";
+          openPinsModal();
+        }, () => {
+          pinCopyNotice = "剪贴板权限受限，复制失败";
+          openPinsModal();
+        });
+      } else {
+        pinCopyNotice = "当前环境不支持一键复制";
+        openPinsModal();
+      }
+      return;
+    }
     if (e.target.closest("[data-pin-clear]")) {
+      pinCopyNotice = "";
       clearPins();
       openPinsModal();
       return;

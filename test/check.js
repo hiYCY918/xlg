@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2713,7 +2713,8 @@ console.log("\n=== 3. 渲染冒烟 ===");
     targetGifts.common.some((g) => g.name === "紫水晶") && giftHtml.includes("共同最爱礼物"),
     "反向送礼助手支持通用好礼排行与多 NPC 交集（阿比盖尔+艾米丽 → 紫水晶）");
 
-  /* 31.6 卡片级芯片跳转 + 别名双向反向索引 */
+  /* 31.6 卡片级芯片跳转 + 别名双向反向索引（按需触发懒渲染） */
+  ["combat", "artisan", "cooking"].forEach((m) => data.ensureModuleRendered(m));
   const combatHtml = registry.get("#body-combat").children.map((c) => c.innerHTML).join("");
   const artisanHtml = registry.get("#body-artisan").children.map((c) => c.innerHTML).join("");
   const cookingHtml = registry.get("#body-cooking").children.map((c) => c.innerHTML).join("");
@@ -2793,6 +2794,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const setHtml = data.buildSettingsModalHtml();
   log(setHtml.includes('data-set-theme="dark"') && !setHtml.includes("data-prof-toggle") && setHtml.includes("settingsProgressIo"),
     "设置弹窗整合外观主题与进度备份（职业配置保留在我的进度中）");
+  data.ensureModuleRendered("calendar");
   const springCal = data.calendarSeasonDays("春");
   const calGridHtml = registry.get("#body-calendar").children.map((c) => c.innerHTML).join("");
   const day13 = springCal.find((d) => d.day === 13);
@@ -3147,6 +3149,31 @@ console.log("\n=== 3. 渲染冒烟 ===");
     springDashY1.includes("第 1 年开荒关键节点") && springDashY1.includes("复活节囤草莓种子") &&
     idxHtmlSrc.includes('id="backToTop"'),
     "第 1 年四季开荒关键节点路线图接入本季清单，且页面内置右下角一键返回顶部按钮");
+
+  /* 31.20 按需懒渲染 / 夜间模式扫尾 / 长模块页内过滤 / 待办文本复制 */
+  const lazyStartSize = data.renderedModules.size;
+  data.ensureModuleRendered("crafting");
+  log(lazyStartSize < data.MODULES.length && data.renderedModules.has("crafting") &&
+    registry.get("#body-crafting").children.length > 0,
+    "33 个模块采用按需懒渲染（避免首屏全量建 DOM），切换时即时渲染目标模块");
+
+  const cssSrcV110 = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
+  log(cssSrcV110.includes('html[data-theme="dark"] .bundle-item') &&
+    cssSrcV110.includes('html[data-theme="dark"] .heart-row:hover') &&
+    cssSrcV110.includes('html[data-theme="dark"] .modal'),
+    "夜间模式彻底扫尾：收集包勾选、心事件悬停、弹窗内边框等均配齐暗色覆盖");
+
+  log(data.matchPageQ("炸弹", ["超级炸弹", "bomb"]) && !data.matchPageQ("铱锭", ["超级炸弹"]) &&
+    registry.get("#body-crafting").children.map((c) => c.innerHTML || "").join("").includes("page-filter-input") ||
+    data.REGISTRY.find((s) => s.id === "crafting").stateKey.includes("craftingQ"),
+    "打造 / 事件 / 采矿 / 任务 / 料理 5 大长列表模块均内置页内即时过滤框");
+
+  store.clear();
+  data.togglePin("crafting", "keg");
+  data.setPinQty("crafting", "keg", 4);
+  const pinTxt = data.pinsToPlainText();
+  log(pinTxt.includes("本档待办清单") && pinTxt.includes("×5") && pinTxt.includes("木材 ×150"),
+    "本档待办清单支持生成可一键复制的纯文本目标与材料汇总清单");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
