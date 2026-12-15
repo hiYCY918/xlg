@@ -570,7 +570,8 @@ function renderCrops() {
   batchBtn.className = "progress-btn";
   batchBtn.textContent = "批量采购计算器";
   batchBtn.addEventListener("click", () => openProfitCompareModal("batch"));
-  toolbar.appendChild(controlRow(cmpBtn, batchBtn, viewModeToggleBar(renderCrops)));
+  toolbar.appendChild(controlRow(cmpBtn, batchBtn));
+  toolbar.appendChild(viewModeToggleBar(renderCrops));
   body.appendChild(toolbar);
 
   if (state.viewMode === "grid") {
@@ -626,14 +627,12 @@ function renderCollect() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(controlRow(
-    chipBar(
-      [{ value: "全部", label: "全部" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
-      state.collect,
-      (v) => { state.collect = v; renderCollect(); }
-    ),
-    viewModeToggleBar(renderCollect)
+  toolbar.appendChild(chipBar(
+    [{ value: "全部", label: "全部" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
+    state.collect,
+    (v) => { state.collect = v; renderCollect(); }
   ));
+  toolbar.appendChild(viewModeToggleBar(renderCollect));
   body.appendChild(toolbar);
 
   if (state.viewMode === "grid") {
@@ -741,10 +740,8 @@ function renderFishing() {
         state.fishingSeason,
         (v) => { state.fishingSeason = v; renderFishing(); }
       ),
-      controlRow(
-        todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓"),
-        viewModeToggleBar(renderFishing)
-      )
+      todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓"),
+      viewModeToggleBar(renderFishing)
     );
   }
   body.appendChild(toolbar);
@@ -848,10 +845,8 @@ function renderMining() {
     state.mining,
     (v) => { state.mining = v; renderMining(); }
   ));
-  toolbar.appendChild(controlRow(
-    pageFilterInput("miningQ", "本页过滤矿石 / 宝石 / 用途…", renderMining),
-    viewModeToggleBar(renderMining)
-  ));
+  toolbar.appendChild(controlRow(pageFilterInput("miningQ", "本页过滤矿石 / 宝石 / 用途…", renderMining)));
+  toolbar.appendChild(viewModeToggleBar(renderMining));
   body.appendChild(toolbar);
 
   if (state.viewMode === "grid") {
@@ -1367,6 +1362,10 @@ function renderBundles() {
   row.appendChild(bundleBtns);
   row.appendChild(pa.panel);
   body.appendChild(row);
+  const viewRow = document.createElement("div");
+  viewRow.className = "toolbar";
+  viewRow.appendChild(viewModeToggleBar(renderArtifacts));
+  body.appendChild(viewRow);
 
   if (state.viewMode === "grid") {
     body.appendChild(renderCollectionWall(list, {
@@ -1448,10 +1447,7 @@ function renderCooking() {
     state.cooking,
     (v) => { state.cooking = v; renderCooking(); }
   ));
-  toolbar.appendChild(controlRow(
-    pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking),
-    viewModeToggleBar(renderCooking)
-  ));
+  toolbar.appendChild(controlRow(pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking)));
   toolbar.appendChild(todoFilterBar("cooking", state.cookingTodo, (v) => { state.cookingTodo = v; renderCooking(); }, "已烹"));
   toolbar.appendChild(controlRow(
     sortSelect(COOK_SORTS, state.cookSort, (v) => {
@@ -1461,6 +1457,7 @@ function renderCooking() {
     }, "cookSort"),
     hintNode(state.cookSort === "sell" ? "按基础售价排序（不含品质加成）" : "")
   ));
+  toolbar.appendChild(viewModeToggleBar(renderCooking));
   body.appendChild(toolbar);
 
   if (state.viewMode === "grid") {
@@ -2032,10 +2029,7 @@ function renderCrafting() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(controlRow(
-    pageFilterInput("craftingQ", "本页过滤打造配方 / 所需材料…", renderCrafting),
-    viewModeToggleBar(renderCrafting)
-  ));
+  toolbar.appendChild(controlRow(pageFilterInput("craftingQ", "本页过滤打造配方 / 所需材料…", renderCrafting)));
   toolbar.appendChild(chipBar(
     [{ value: "全部", label: "全部分类" }].concat(CRAFT_CATS.map((c) => ({ value: c, label: c }))),
     state.crafting,
@@ -2050,6 +2044,7 @@ function renderCrafting() {
     }, "craftSort"),
     hintNode(state.craftSort === "sell" ? "按基础售价排序（围栏/地板等无售价者排在后面）" : "")
   ));
+  toolbar.appendChild(viewModeToggleBar(renderCrafting));
   body.appendChild(toolbar);
 
   if (state.viewMode === "grid") {
@@ -3269,13 +3264,10 @@ function renderArtifacts() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(controlRow(
-    chipBar(
-      [{ value: "all", label: "全部古物（" + ARTIFACTS.length + "）" }, { value: "todo", label: "只看未捐赠（" + (ARTIFACTS.length - arfDonated) + "）" }],
-      state.artifactsTodo ? "todo" : "all",
-      (v) => { state.artifactsTodo = (v === "todo"); renderArtifacts(); }
-    ),
-    viewModeToggleBar(renderArtifacts)
+  toolbar.appendChild(chipBar(
+    [{ value: "all", label: "全部古物（" + ARTIFACTS.length + "）" }, { value: "todo", label: "只看未捐赠（" + (ARTIFACTS.length - arfDonated) + "）" }],
+    state.artifactsTodo ? "todo" : "all",
+    (v) => { state.artifactsTodo = (v === "todo"); renderArtifacts(); }
   ));
   body.appendChild(toolbar);
 
@@ -3300,6 +3292,10 @@ function renderArtifacts() {
   row.appendChild(museumBtns);
   row.appendChild(pa.panel);
   body.appendChild(row);
+  const viewRow = document.createElement("div");
+  viewRow.className = "toolbar";
+  viewRow.appendChild(viewModeToggleBar(renderArtifacts));
+  body.appendChild(viewRow);
 
   if (state.viewMode === "grid") {
     body.appendChild(renderCollectionWall(list, {
