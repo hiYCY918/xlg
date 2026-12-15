@@ -378,6 +378,52 @@ function moduleIconHtml(m) {
     `</span>`;
 }
 
+const NO_SPRITE_IDS = new Set(["gold-slime", "dusty"]);
+function chipMiniIconHtml(moduleId, id) {
+  const sec = SECTION[moduleId];
+  if (!sec || !Object.prototype.hasOwnProperty.call(sec, "spriteFor")) return "";
+  if (!id || NO_SPRITE_IDS.has(id)) return "";
+  return `<img class="chip-mini-icon" src="img/${esc(sec.spriteFor + id)}.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
+}
+
+/* 视图密度（卡片视图 / 游戏内收藏图鉴墙） */
+const VIEW_MODE_KEY = "xlg.viewMode.v1";
+function restoreViewMode() {
+  const v = readSetting(VIEW_MODE_KEY);
+  state.viewMode = v === "grid" ? "grid" : "cards";
+}
+function viewModeToggleBar(onRender) {
+  return chipBar(
+    [{ value: "cards", label: "卡片视图" }, { value: "grid", label: "图鉴墙" }],
+    state.viewMode || "cards",
+    (v) => {
+      state.viewMode = v === "grid" ? "grid" : "cards";
+      writeSetting(VIEW_MODE_KEY, state.viewMode);
+      onRender();
+    }
+  );
+}
+function renderCollectionWall(list, opts) {
+  const wall = document.createElement("div");
+  wall.className = "collection-wall";
+  const isDoneFn = opts && typeof opts.isDoneFn === "function" ? opts.isDoneFn : null;
+  const fallbackFn = opts && typeof opts.fallbackFn === "function" ? opts.fallbackFn : () => GENERIC_ICON;
+  const subFn = opts && typeof opts.subFn === "function" ? opts.subFn : null;
+  const emptyText = (opts && opts.emptyText) || "暂无条目";
+  wall.innerHTML = list.map((it) => {
+    const done = isDoneFn ? !!isDoneFn(it) : null;
+    const cls = done === null ? "is-neutral" : (done ? "is-done" : "is-undone");
+    const sub = subFn ? subFn(it) : "";
+    const tip = it.name + (sub ? " · " + sub : "") + (done === true ? "（已收集）" : (done === false ? "（未收集）" : ""));
+    return `
+      <div class="coll-tile clickable ${cls}" data-id="${esc(it.id)}" role="button" tabindex="0" title="${esc(tip)}">
+        ${itemIconHtml(it.id, it.name, fallbackFn(it))}
+        <span class="coll-name">${esc(it.name)}</span>
+      </div>`;
+  }).join("") || emptyState(emptyText);
+  return wall;
+}
+
 /* ============================================================
  * 各模块渲染
  * ============================================================ */const state = {
@@ -396,6 +442,10 @@ function moduleIconHtml(m) {
   artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
   profRancher: false, profBlacksmith: false, profGemologist: false,
   theme: "light",
+  viewMode: "cards",
+  layoutGhMode: "iridium6",
+  seasonFx: true,
+  compare: [],
   seeds: "全部", seedSort: "default",
   fruittrees: "全部", treeSort: "default",
   trees: "全部",
@@ -520,8 +570,17 @@ function renderCrops() {
   batchBtn.className = "progress-btn";
   batchBtn.textContent = "批量采购计算器";
   batchBtn.addEventListener("click", () => openProfitCompareModal("batch"));
-  toolbar.appendChild(controlRow(cmpBtn, batchBtn));
+  toolbar.appendChild(controlRow(cmpBtn, batchBtn, viewModeToggleBar(renderCrops)));
   body.appendChild(toolbar);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      fallbackFn: (c) => CROP_ICONS[c.id] || GENERIC_ICON,
+      subFn: (c) => `${seasonLabel(c.season)} · ${fmt1(cropCalc(c, opts).profit)} 金/天`,
+      emptyText: "该季节暂无作物数据",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -567,12 +626,24 @@ function renderCollect() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
-    state.collect,
-    (v) => { state.collect = v; renderCollect(); }
+  toolbar.appendChild(controlRow(
+    chipBar(
+      [{ value: "全部", label: "全部" }, ...SEASONS.map((s) => ({ value: s, label: s + "季" }))],
+      state.collect,
+      (v) => { state.collect = v; renderCollect(); }
+    ),
+    viewModeToggleBar(renderCollect)
   ));
   body.appendChild(toolbar);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      fallbackFn: (c) => COLLECT_ICONS[c.id] || GENERIC_ICON,
+      subFn: (c) => `${seasonLabel(c.season)} · 售价 ${c.sell} 金`,
+      emptyText: "该季节暂无采集物数据",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -670,10 +741,23 @@ function renderFishing() {
         state.fishingSeason,
         (v) => { state.fishingSeason = v; renderFishing(); }
       ),
-      todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓")
+      controlRow(
+        todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓"),
+        viewModeToggleBar(renderFishing)
+      )
     );
   }
   body.appendChild(toolbar);
+
+  if (!isPond && state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      isDoneFn: (f) => isChecked("fishing", f.id),
+      fallbackFn: () => (typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON),
+      subFn: (f) => `${f.location} · ${seasonLabel(f.season)} · ${f.time}`,
+      emptyText: "没有符合条件的鱼",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -764,8 +848,20 @@ function renderMining() {
     state.mining,
     (v) => { state.mining = v; renderMining(); }
   ));
-  toolbar.appendChild(controlRow(pageFilterInput("miningQ", "本页过滤矿石 / 宝石 / 用途…", renderMining)));
+  toolbar.appendChild(controlRow(
+    pageFilterInput("miningQ", "本页过滤矿石 / 宝石 / 用途…", renderMining),
+    viewModeToggleBar(renderMining)
+  ));
   body.appendChild(toolbar);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      fallbackFn: () => MINERAL_ICON,
+      subFn: (m) => `${m.type} · 售价 ${mineralSellCalc(m).sell} 金`,
+      emptyText: "没有符合条件的矿物",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -1209,7 +1305,7 @@ function clearBundleProgress() {
 function bundleItemChip(name) {
   const hit = BUNDLE_ITEM_INDEX.get(name);
   if (!hit) return `<span class="chip">${esc(name)}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${chipMiniIconHtml(hit.module, hit.id)}${esc(name)}</span>`;
 }
 function bundleQualityTag(q) {
   return q ? ` <span class="bundle-quality">${esc(BUNDLE_QUALITY_LABEL[q] || q)}</span>` : "";
@@ -1271,6 +1367,15 @@ function renderBundles() {
   row.appendChild(bundleBtns);
   row.appendChild(pa.panel);
   body.appendChild(row);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      isDoneFn: (a) => isDonated(a.name),
+      subFn: (a) => `售价 ${a.sell} 金`,
+      emptyText: state.artifactsTodo ? "全部古物均已捐赠完毕" : "暂无古物数据",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -1343,7 +1448,10 @@ function renderCooking() {
     state.cooking,
     (v) => { state.cooking = v; renderCooking(); }
   ));
-  toolbar.appendChild(controlRow(pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking)));
+  toolbar.appendChild(controlRow(
+    pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking),
+    viewModeToggleBar(renderCooking)
+  ));
   toolbar.appendChild(todoFilterBar("cooking", state.cookingTodo, (v) => { state.cookingTodo = v; renderCooking(); }, "已烹"));
   toolbar.appendChild(controlRow(
     sortSelect(COOK_SORTS, state.cookSort, (v) => {
@@ -1354,6 +1462,15 @@ function renderCooking() {
     hintNode(state.cookSort === "sell" ? "按基础售价排序（不含品质加成）" : "")
   ));
   body.appendChild(toolbar);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      isDoneFn: (c) => isChecked("cooking", c.id),
+      subFn: (c) => `售价 ${c.sell} 金 · 体力 ${c.edibility}`,
+      emptyText: "没有符合条件的料理",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -1510,7 +1627,7 @@ function renderFruitTrees() {
 function saplingChip(t) {
   const hit = NAME_INDEX.get(t.sapling);
   if (!hit) return `<span class="chip chip-plain">${esc(t.sapling)}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(t.sapling)}">${esc(t.sapling)}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(t.sapling)}">${chipMiniIconHtml(hit.module, hit.id)}${esc(t.sapling)}</span>`;
 }
 
 /* ---- 树木 ---- */
@@ -1554,7 +1671,7 @@ function nameChip(name, prefix) {
   const hit = NAME_INDEX.get(name);
   if (!hit) return `<span class="chip chip-plain">${esc(name)}</span>`;
   return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" ` +
-    `role="button" tabindex="0" title="查看${esc(name)}">${prefix || ""}${esc(name)}</span>`;
+    `role="button" tabindex="0" title="查看${esc(name)}">${chipMiniIconHtml(hit.module, hit.id)}${prefix || ""}${esc(name)}</span>`;
 }
 /* 种子 chip：落在种子模块（收口断言保证每棵树的 seed 都能在 SEEDS 里找到） */
 function seedChip(name) {
@@ -1896,7 +2013,7 @@ function craftMaterialChip(ing) {
   const hit = NAME_INDEX.get(ing.name);
   const label = esc(ing.name) + (ing.qty > 1 ? ` ×${ing.qty}` : "");
   if (!hit) return `<span class="chip">${label}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(ing.name)}">${label}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(ing.name)}">${chipMiniIconHtml(hit.module, hit.id)}${label}</span>`;
 }
 function renderCrafting() {
   const body = $("#body-crafting");
@@ -1915,7 +2032,10 @@ function renderCrafting() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(controlRow(pageFilterInput("craftingQ", "本页过滤打造配方 / 所需材料…", renderCrafting)));
+  toolbar.appendChild(controlRow(
+    pageFilterInput("craftingQ", "本页过滤打造配方 / 所需材料…", renderCrafting),
+    viewModeToggleBar(renderCrafting)
+  ));
   toolbar.appendChild(chipBar(
     [{ value: "全部", label: "全部分类" }].concat(CRAFT_CATS.map((c) => ({ value: c, label: c }))),
     state.crafting,
@@ -1931,6 +2051,15 @@ function renderCrafting() {
     hintNode(state.craftSort === "sell" ? "按基础售价排序（围栏/地板等无售价者排在后面）" : "")
   ));
   body.appendChild(toolbar);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      isDoneFn: (c) => isChecked("crafting", c.id),
+      subFn: (c) => c.cat + (c.sell ? ` · 售价 ${c.sell} 金` : ""),
+      emptyText: "该分类暂无配方",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -2899,6 +3028,7 @@ function applyStardewSaveXml(xmlText) {
     state.calSeason = parsed.meta.season;
     writeSetting(DASH_SEASON_KEY, parsed.meta.season);
     writeSetting(CAL_SEASON_KEY, parsed.meta.season);
+    applySeasonFx(state.seasonFx, parsed.meta.season);
   }
 
   return { ok: true, reason: "", meta: parsed.meta, counts: parsed.counts, perfection: parsed.perfection, added: added };
@@ -3139,10 +3269,13 @@ function renderArtifacts() {
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(chipBar(
-    [{ value: "all", label: "全部古物（" + ARTIFACTS.length + "）" }, { value: "todo", label: "只看未捐赠（" + (ARTIFACTS.length - arfDonated) + "）" }],
-    state.artifactsTodo ? "todo" : "all",
-    (v) => { state.artifactsTodo = (v === "todo"); renderArtifacts(); }
+  toolbar.appendChild(controlRow(
+    chipBar(
+      [{ value: "all", label: "全部古物（" + ARTIFACTS.length + "）" }, { value: "todo", label: "只看未捐赠（" + (ARTIFACTS.length - arfDonated) + "）" }],
+      state.artifactsTodo ? "todo" : "all",
+      (v) => { state.artifactsTodo = (v === "todo"); renderArtifacts(); }
+    ),
+    viewModeToggleBar(renderArtifacts)
   ));
   body.appendChild(toolbar);
 
@@ -3167,6 +3300,15 @@ function renderArtifacts() {
   row.appendChild(museumBtns);
   row.appendChild(pa.panel);
   body.appendChild(row);
+
+  if (state.viewMode === "grid") {
+    body.appendChild(renderCollectionWall(list, {
+      isDoneFn: (a) => isDonated(a.name),
+      subFn: (a) => `售价 ${a.sell} 金`,
+      emptyText: state.artifactsTodo ? "全部古物均已捐赠完毕" : "暂无古物数据",
+    }));
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -3471,12 +3613,192 @@ function renderWalnuts() {
   body.appendChild(grid);
 }
 
+/* ---- 农作物 28 天生长节奏条 & 鱼类 6:00–26:00 昼夜时间轴 ---- */
+function buildCropTimelineHtml(c, opts) {
+  const calc = cropCalc(c, opts);
+  const growth = Math.max(1, calc.growth || 1);
+  const regrow = c.regrow > 0 ? c.regrow : 0;
+  const harvestDays = new Set();
+  if (growth < SEASON_DAYS) {
+    let d = 1 + growth;
+    while (d <= SEASON_DAYS) {
+      harvestDays.add(d);
+      if (!regrow) break;
+      d += regrow;
+    }
+  }
+  const lastSafePlant = Math.max(1, SEASON_DAYS - growth);
+  const firstHarv = Math.min(SEASON_DAYS, 1 + growth);
+  const cells = [];
+  for (let d = 1; d <= SEASON_DAYS; d++) {
+    const isPlant = d === 1;
+    const isHarv = harvestDays.has(d);
+    const isDeadline = !regrow && d === lastSafePlant && d !== 1 && !isHarv;
+    const cls = isHarv ? "tl-harv" : (isPlant ? "tl-plant" : (isDeadline ? "tl-dead" : (d < firstHarv ? "tl-grow" : "tl-idle")));
+    const tag = isHarv ? "收" : (isPlant ? "播" : (isDeadline ? "止" : ""));
+    const tip = `第 ${d} 天` + (isPlant ? "：首日播种" : "") + (isHarv ? "：可收获" : "") + (isDeadline ? "：本季最晚播种截止日" : "");
+    cells.push(`<span class="tl-day ${cls}" title="${tip}"><b>${d}</b><i>${tag}</i></span>`);
+  }
+  const summary = `第 1 天播种 → 第 ${firstHarv} 天首收（28 天共 ${calc.harvests} 收）` +
+    (regrow ? ` · 每 ${regrow} 天复收` : ` · 本季最晚播种日：第 ${lastSafePlant} 天`);
+  return detailSection("28 天生长节奏图",
+    `<div class="crop-tl">${cells.join("")}</div>` +
+    `<div class="tl-legend">` +
+      `<span><i class="tl-dot tl-plant"></i>播种</span>` +
+      `<span><i class="tl-dot tl-grow"></i>生长期</span>` +
+      `<span><i class="tl-dot tl-harv"></i>收获日</span>` +
+      (!regrow ? `<span><i class="tl-dot tl-dead"></i>最晚播种</span>` : "") +
+      `<span class="muted">${esc(summary)}</span>` +
+    `</div>`);
+}
+
+function parseFishTimeRanges(timeStr) {
+  const s = String(timeStr || "").trim();
+  if (!s || /全天|任意|不限/.test(s)) return [[6, 26]];
+  const ranges = [];
+  const re = /(\d{1,2})\s*:\s*\d{2}\s*[-–—~至]\s*(\d{1,2})\s*:\s*\d{2}/g;
+  let m;
+  while ((m = re.exec(s))) {
+    let a = Number(m[1]);
+    let b = Number(m[2]);
+    if (a < 6) a += 24;
+    if (b <= 6) b += 24;
+    if (b <= a) b = Math.min(26, a + 2);
+    ranges.push([Math.max(6, Math.min(26, a)), Math.max(6, Math.min(26, b))]);
+  }
+  return ranges.length ? ranges : [[6, 26]];
+}
+
+function buildFishTimeBarHtml(timeStr) {
+  const ranges = parseFishTimeRanges(timeStr);
+  const segs = ranges.map(([a, b]) => {
+    const left = ((a - 6) / 20) * 100;
+    const width = Math.max(4, ((b - a) / 20) * 100);
+    return `<span class="ft-seg" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%" title="${esc(timeStr)}"></span>`;
+  }).join("");
+  return detailSection("出没时间轴（6:00 – 次日 2:00）",
+    `<div class="fish-time-wrap">` +
+      `<div class="fish-time-bar">${segs}</div>` +
+      `<div class="fish-time-ticks"><span>6:00 清晨</span><span>12:00 正午</span><span>18:00 傍晚</span><span>24:00 深夜</span><span>2:00 昏倒</span></div>` +
+    `</div>`);
+}
+
+/* ---- 温室 10×12 + 18 果树 / 祝尼魔屋 17×17 / 稻草人可视化格点图 ---- */
+function buildGreenhouseGridHtml(mode) {
+  const m = mode === "pressure4" ? "pressure4" : "iridium6";
+  /* 14 列 × 12 行（外圈为瓷砖地板放 18 棵果树，内圈 r=1..10, c=1..12 为 10×12 耕地） */
+  const trees = new Set([
+    "0,1", "0,3", "0,5", "0,8", "0,10", "0,12",
+    "2,0", "4,0", "7,0", "9,0",
+    "2,13", "4,13", "7,13", "9,13",
+    "11,2", "11,4", "11,9", "11,11",
+  ]);
+  const sprs = m === "pressure4"
+    ? new Set(["3,3", "3,10", "8,3", "8,10"])
+    : new Set(["3,3", "3,8", "8,3", "8,8", "3,13", "8,13"]);
+  const cells = [];
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 14; c++) {
+      const key = r + "," + c;
+      const inSoil = r >= 1 && r <= 10 && c >= 1 && c <= 12;
+      const isDoor = r === 11 && (c === 6 || c === 7);
+      let cls = "lg-floor";
+      let txt = "";
+      let tip = `外围瓷砖 (${r + 1}, ${c + 1})`;
+      if (sprs.has(key)) {
+        cls = "lg-spr";
+        txt = m === "pressure4" ? "压" : "铱";
+        tip = (inSoil ? `耕地内 (${r}, ${c})` : "木框边缘外置") + (m === "pressure4" ? " · 加压铱洒水器 (7×7)" : " · 铱洒水器 (5×5)");
+      } else if (trees.has(key)) {
+        cls = "lg-tree";
+        txt = "树";
+        tip = `外围果树位 (${r + 1}, ${c + 1}) · 保证周围 3×3 无障碍`;
+      } else if (isDoor) {
+        cls = "lg-door";
+        txt = "门";
+        tip = "温室入口";
+      } else if (inSoil) {
+        cls = "lg-soil";
+        tip = `可种耕地 第 ${r} 行 第 ${c} 列`;
+      }
+      cells.push(`<span class="lg-cell ${cls}" title="${tip}">${txt}</span>`);
+    }
+  }
+  return `
+    <div class="layout-viz">
+      <div class="filter-row" style="margin-bottom:8px">
+        <button type="button" class="filter-chip${m === "iridium6" ? " is-active" : ""}" data-gh-mode="iridium6">6 铱洒水器（116 格）</button>
+        <button type="button" class="filter-chip${m === "pressure4" ? " is-active" : ""}" data-gh-mode="pressure4">4 加压喷头（116 格）</button>
+      </div>
+      <div class="lg-grid lg-gh">${cells.join("")}</div>
+      <div class="tl-legend">
+        <span><i class="tl-dot lg-soil"></i>耕地（116 格）</span>
+        <span><i class="tl-dot lg-spr"></i>${m === "pressure4" ? "加压铱洒水器（4）" : "铱洒水器（内 4 外 2）"}</span>
+        <span><i class="tl-dot lg-tree"></i>果树位（18 棵）</span>
+        <span><i class="tl-dot lg-door"></i>入口</span>
+      </div>
+    </div>`;
+}
+
+function buildJunimoGridHtml() {
+  const sprs = new Set(["2,2", "2,8", "2,14", "8,2", "8,14", "14,2", "14,8", "14,14"]);
+  const cells = [];
+  for (let r = 0; r < 17; r++) {
+    for (let c = 0; c < 17; c++) {
+      const key = r + "," + c;
+      const isHut = r >= 6 && r <= 7 && c >= 7 && c <= 9;
+      const isDoor = r === 7 && c === 8;
+      const isPath = r === 5 || r === 11 || c === 5 || c === 11;
+      let cls = "lg-soil";
+      let txt = "";
+      let tip = `收获耕地 (${r + 1}, ${c + 1})`;
+      if (isDoor) { cls = "lg-door"; txt = "门"; tip = "祝尼魔屋正门（覆盖中心：左右各 8 / 上 7 / 下 9）"; }
+      else if (isHut) { cls = "lg-hut"; txt = "屋"; tip = "祝尼魔屋主体（3×2）"; }
+      else if (sprs.has(key)) { cls = "lg-spr"; txt = "铱"; tip = `铱洒水器 (${r + 1}, ${c + 1}) · 覆盖周围 5×5`; }
+      else if (isPath) { cls = "lg-floor"; tip = `走道 / 稻草人位 (${r + 1}, ${c + 1})`; }
+      cells.push(`<span class="lg-cell ${cls}" title="${tip}">${txt}</span>`);
+    }
+  }
+  return `
+    <div class="layout-viz">
+      <div class="lg-grid lg-jh">${cells.join("")}</div>
+      <div class="tl-legend">
+        <span><i class="tl-dot lg-hut"></i>祝尼魔屋（3×2）</span>
+        <span><i class="tl-dot lg-spr"></i>8 铱洒水器</span>
+        <span><i class="tl-dot lg-soil"></i>自动收割耕地（192 格）</span>
+        <span><i class="tl-dot lg-floor"></i>走道 / 稻草人位</span>
+      </div>
+    </div>`;
+}
+
+function buildScarecrowDiagramHtml() {
+  return `
+    <div class="scarecrow-viz">
+      <div class="sc-box">
+        <div class="sc-ring sc-ring-normal"><span class="sc-core">普通</span></div>
+        <div class="sc-caption"><b>半径 8 格</b> · 覆盖 248 格<br><span class="muted">每 4–6 个铱洒水器配 1 个</span></div>
+      </div>
+      <div class="sc-box">
+        <div class="sc-ring sc-ring-deluxe"><span class="sc-core">豪华</span></div>
+        <div class="sc-caption"><b>半径 16 格</b> · 覆盖 888 格（3.6×）<br><span class="muted">1 个罩住整片祝尼魔屋农田</span></div>
+      </div>
+    </div>`;
+}
+
+function layoutDiagramFor(guideId) {
+  if (guideId === "layout-greenhouse") return buildGreenhouseGridHtml(state.layoutGhMode);
+  if (guideId === "layout-junimo") return buildJunimoGridHtml();
+  if (guideId === "layout-scarecrow") return buildScarecrowDiagramHtml();
+  return "";
+}
+
 /* ---- 农场地图对比（1.6 全 8 种） ---- */
 function farmLayoutCardsHtml() {
   return `<div class="list">${FARM_LAYOUT_GUIDES.map((g) => `
     <div class="card">
       <h3>${esc(g.name)} <span class="badge green">${esc(g.badge)}</span></h3>
       <p class="desc">${esc(g.summary)}</p>
+      ${layoutDiagramFor(g.id)}
       <ul class="spot-list" style="margin:8px 0 0;padding-left:18px">${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
     </div>`).join("")}</div>`;
 }
@@ -3484,7 +3806,7 @@ function farmLayoutSectionFor(buildingId) {
   const g = FARM_LAYOUT_GUIDES.find((x) => x.buildingId === buildingId);
   if (!g) return "";
   return detailSection("高频格点布局速查 · " + g.badge,
-    `<p>${esc(g.summary)}</p><ul class="spot-list" style="margin-top:6px">${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`);
+    `<p>${esc(g.summary)}</p>${layoutDiagramFor(g.id)}<ul class="spot-list" style="margin-top:6px">${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`);
 }
 
 function renderFarmMaps() {
@@ -3695,6 +4017,7 @@ const REGISTRY = [
         esc(seasonLabel(c.season)) + " · " + (c.regrow > 0 ? "可多次收获" : "单次收获")
       ) +
         detailSection(isCustom ? "经济数据（按当前计算器配置）" : "经济数据", kvGrid(pairs)) +
+        buildCropTimelineHtml(c, opts) +
         qualityPriceSection(c.sell, opts.prof === "tiller" ? 1.1 : 1, opts.prof === "tiller" ? "品质售价对照（含农耕人 +10%）" : "品质售价对照") +
         detailSection("备注", `<p>${esc(c.note)}</p>`) +
         giftUsesSection(c.name) +
@@ -3747,6 +4070,7 @@ const REGISTRY = [
           ["天气", f.weather],
           ["难度", raw(stars(f.difficulty) + ` <span class="muted">(${f.difficulty})</span>`)],
         ])) +
+        buildFishTimeBarHtml(f.time) +
         detailSection("经济", kvGrid([
           [fc.badge ? "加成后售价" : "售价", fc.sell + " 金" + (fc.badge ? "（基础 " + f.sell + " 金 · " + fc.badge + "）" : "")],
         ])) +
@@ -4527,12 +4851,12 @@ function indexWithAlias(map, rawName, item, dedupeKey) {
 function linkChip(name) {
   const hit = NAME_INDEX.get(name);
   if (!hit) return `<span class="chip">${esc(name)}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${hit.module}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${hit.module}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${chipMiniIconHtml(hit.module, hit.id)}${esc(name)}</span>`;
 }
 function machineChip(name) {
   const hit = NAME_INDEX.get(name);
   if (!hit) return `<span class="chip chip-machine">${esc(name)}</span>`;
-  return `<span class="chip chip-machine chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+  return `<span class="chip chip-machine chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${chipMiniIconHtml(hit.module, hit.id)}${esc(name)}</span>`;
 }
 
 /* 收集包物品 → 站内条目（用于交叉跳转）。
@@ -4595,14 +4919,14 @@ function giftChip(name) {
   if (GIFT_PLACEHOLDERS.indexOf(name) >= 0) return `<span class="chip chip-plain">${esc(name)}</span>`;
   const hit = NAME_INDEX.get(name);
   if (!hit) return `<span class="chip">${esc(name)}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${esc(name)}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(name)}">${chipMiniIconHtml(hit.module, hit.id)}${esc(name)}</span>`;
 }
 /* 详情页附加区块：该物品能送给谁 */
 function giftUsesSection(name) {
   const list = GIFT_USES.get(name);
   if (!list || !list.length) return "";
   return detailSection("送礼对象", `<div class="chip-list">` +
-    list.map((n) => `<span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(n.id)}" role="button" tabindex="0" title="查看${esc(n.name)}">${esc(n.name)}</span>`).join("") +
+    list.map((n) => `<span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(n.id)}" role="button" tabindex="0" title="查看${esc(n.name)}">${chipMiniIconHtml("npc", n.id)}${esc(n.name)}</span>`).join("") +
     `</div>`);
 }
 
@@ -4616,7 +4940,7 @@ function cookedBySection(name) {
   const list = COOKED_BY.get(name);
   if (!list || !list.length) return "";
   return detailSection("用于料理", `<div class="chip-list">` +
-    list.map((c) => `<span class="chip chip-link" data-goto-module="cooking" data-goto-id="${esc(c.id)}" role="button" tabindex="0" title="查看${esc(c.name)}">${esc(c.name)}</span>`).join("") +
+    list.map((c) => `<span class="chip chip-link" data-goto-module="cooking" data-goto-id="${esc(c.id)}" role="button" tabindex="0" title="查看${esc(c.name)}">${chipMiniIconHtml("cooking", c.id)}${esc(c.name)}</span>`).join("") +
     `</div>`);
 }
 /* 料理的原料 chip 与增益 chip：原料能对上站内条目的可跳转（如「南瓜」→ 农作物） */
@@ -4624,7 +4948,7 @@ function ingredientChip(ing) {
   const hit = NAME_INDEX.get(ing.name);
   const label = esc(ing.name) + (ing.qty > 1 ? ` ×${ing.qty}` : "");
   if (!hit) return `<span class="chip">${label}</span>`;
-  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(ing.name)}">${label}</span>`;
+  return `<span class="chip chip-link" data-goto-module="${esc(hit.module)}" data-goto-id="${esc(hit.id)}" role="button" tabindex="0" title="查看${esc(ing.name)}">${chipMiniIconHtml(hit.module, hit.id)}${label}</span>`;
 }
 function buffChips(buffs) {
   if (!buffs || !buffs.length) return "";
@@ -5253,15 +5577,26 @@ function refreshAllAfterSaveImport(reopenFn) {
 
 function buildSettingsModalHtml() {
   const isDark = state.theme === "dark";
+  const fxOn = !!state.seasonFx;
+  const fxSea = state.calSeason || state.dashSeason || "春";
+  const fxNames = { 春: "春·樱瓣", 夏: "夏·萤火", 秋: "秋·枫叶", 冬: "冬·雪花" };
   return detailHead(
     itemIconHtml("furnace", "站点设置", GENERIC_ICON),
     "站点设置",
-    "外观主题与进度备份均保存在本机浏览器"
+    "外观主题、四季氛围动效与进度备份均保存在本机浏览器"
   ) +
   detailSection("外观主题", `
     <div class="filter-row">
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
+    </div>`) +
+  detailSection("四季氛围微动效", `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${fxOn ? " is-active" : ""}" data-set-fx="on">开启飘落微粒</button>
+      <button type="button" class="filter-chip${!fxOn ? " is-active" : ""}" data-set-fx="off">关闭动效</button>
+    </div>
+    <div class="filter-row" style="margin-top:6px">
+      ${SEASONS.map((s) => `<button type="button" class="filter-chip${fxOn && fxSea === s ? " is-active" : ""}" data-fx-season="${s}">${fxNames[s]}</button>`).join("")}
     </div>`) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="settingsSaveImport"></div>`) +
   detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
@@ -6110,6 +6445,199 @@ function openProfitCompareModal(tab) {
   });
 }
 
+/* ============================================================
+ * 四季氛围微动效（春樱 / 夏萤 / 秋枫 / 冬雪，纯 CSS 粒子）
+ * ============================================================ */
+const FX_KEY = "xlg.fx.v1";
+function applySeasonFx(enabled, season) {
+  state.seasonFx = !!enabled;
+  if (season && SEASONS.indexOf(season) >= 0) {
+    state.calSeason = season;
+    writeSetting(CAL_SEASON_KEY, season);
+  }
+  writeSetting(FX_KEY, state.seasonFx ? "on" : "off");
+  const el = $("#seasonFx");
+  if (el) {
+    el.hidden = !state.seasonFx;
+    el.dataset.season = state.calSeason || state.dashSeason || "春";
+  }
+}
+function restoreSeasonFx() {
+  const saved = readSetting(FX_KEY);
+  applySeasonFx(saved !== "off", state.calSeason || state.dashSeason || "春");
+}
+
+/* ============================================================
+ * 双物品 PK 对比浮条与对比弹窗
+ * ============================================================ */
+const COMPARE_MODS = new Set(["crops", "weapons", "rings", "animals", "products", "fishing", "artisan", "cooking", "tools", "buildings"]);
+function isCompared(mod, id) {
+  return state.compare.some((x) => x.mod === mod && x.id === id);
+}
+function toggleCompare(mod, id) {
+  if (!COMPARE_MODS.has(mod) || !SECTION[mod]) return false;
+  const idx = state.compare.findIndex((x) => x.mod === mod && x.id === id);
+  if (idx >= 0) {
+    state.compare.splice(idx, 1);
+  } else {
+    if (state.compare.length && state.compare[0].mod !== mod) state.compare = [];
+    if (state.compare.length >= 2) state.compare = [state.compare[1], { mod, id }];
+    else state.compare.push({ mod, id });
+  }
+  renderCompareTray();
+  return true;
+}
+function clearCompare() {
+  state.compare = [];
+  renderCompareTray();
+}
+function resolveCompareItem(entry) {
+  const sec = entry && SECTION[entry.mod];
+  const obj = sec && Array.isArray(sec.data) ? sec.data.find((x) => x.id === entry.id) : null;
+  return obj ? { mod: entry.mod, id: entry.id, sec, obj } : null;
+}
+function extractCompareMetrics(mod, it) {
+  if (mod === "crops") {
+    const calc = cropCalc(it, currentCropOpts());
+    return [
+      { label: "种子价", text: it.seed + " 金", num: it.seed, higher: false },
+      { label: "成熟天数", text: calc.growth + " 天", num: calc.growth, higher: false },
+      { label: "单次售价", text: calc.unitSell + " 金", num: calc.unitSell, higher: true },
+      { label: "28 天收获", text: calc.harvests + " 次", num: calc.harvests, higher: true },
+      { label: "每日净收益", text: fmt1(calc.profit) + " 金/天", num: calc.profit, higher: true },
+      { label: "季节总净利", text: (calc.harvests * calc.unitSell - it.seed) + " 金", num: calc.harvests * calc.unitSell - it.seed, higher: true },
+      { label: "季节", text: seasonLabel(it.season), num: null },
+    ];
+  }
+  if (mod === "weapons") {
+    const avg = it.min != null && it.max != null ? (it.min + it.max) / 2 : null;
+    const crit = it.crit != null ? Math.round(it.crit * 1000) / 10 : null;
+    return [
+      { label: "类型", text: it.type || "—", num: null },
+      { label: "伤害区间", text: it.min != null ? `${it.min}–${it.max}` : "—", num: avg, higher: true },
+      { label: "暴击率", text: crit != null ? crit + "%" : "—", num: crit, higher: true },
+      { label: "等级", text: it.level != null ? "Lv." + it.level : "—", num: it.level != null ? it.level : null, higher: true },
+      { label: "售价", text: it.sell ? it.sell + " 金" : "—", num: it.sell || null, higher: true },
+      { label: "附加属性", text: (it.stats || []).join("、") || "—", num: null },
+    ];
+  }
+  if (mod === "fishing") {
+    const fc = fishSellCalc(it);
+    return [
+      { label: "售价", text: fc.sell + " 金", num: fc.sell, higher: true },
+      { label: "钓鱼难度", text: String(it.difficulty || 0), num: it.difficulty || 0, higher: true },
+      { label: "水域", text: it.location, num: null },
+      { label: "季节", text: seasonLabel(it.season), num: null },
+      { label: "时间", text: it.time, num: null },
+      { label: "天气", text: it.weather, num: null },
+    ];
+  }
+  if (mod === "cooking") {
+    return [
+      { label: "售价", text: it.sell + " 金", num: it.sell, higher: true },
+      { label: "回复体力", text: String(it.edibility || 0), num: it.edibility || 0, higher: true },
+      { label: "原料种数", text: (it.ingredients || []).length + " 种", num: (it.ingredients || []).length, higher: false },
+      { label: "增益效果", text: (it.buffs || []).join(" / ") || "无", num: (it.buffs || []).length, higher: true },
+    ];
+  }
+  if (mod === "animals") {
+    return [
+      { label: "购买价", text: it.price ? it.price + " 金" : "不可购买", num: it.price || null, higher: false },
+      { label: "类型", text: it.type || "—", num: null },
+      { label: "所需建筑", text: it.building || "—", num: null },
+      { label: "产出", text: (it.products || []).join("、") || "—", num: (it.products || []).length, higher: true },
+    ];
+  }
+  if (mod === "tools" || mod === "buildings") {
+    const chain = (it.tiers && it.tiers.length > 1) ? sumTiersCostAndMats(it.tiers) : null;
+    const cost = chain ? chain.totalCost : (Number(it.cost) || null);
+    return [
+      { label: chain ? "全链总金币" : "造价", text: cost ? cost.toLocaleString("zh-CN") + " 金" : "—", num: cost, higher: false },
+      { label: "分类", text: it.cat || it.type || "—", num: null },
+      { label: "占地 / 档位", text: it.size || (it.tiers ? it.tiers.length + " 档" : "—"), num: null },
+      { label: "说明", text: it.note || it.desc || it.effect || "—", num: null },
+    ];
+  }
+  const sellNum = typeof it.sell === "number" ? it.sell : null;
+  return [
+    { label: "售价", text: sellNum != null ? sellNum + " 金" : String(it.sell || "—"), num: sellNum, higher: true },
+    { label: "分类 / 机器", text: (it.machines && it.machines.join("、")) || it.type || it.kind || "—", num: null },
+    { label: "效果 / 备注", text: it.effect || it.note || it.desc || it.use || "—", num: null },
+  ];
+}
+function buildCompareModalHtml() {
+  const items = state.compare.map(resolveCompareItem).filter(Boolean);
+  if (items.length < 2) {
+    return detailHead(itemIconHtml("galaxy-sword", "双物品对比", GENERIC_ICON), "双物品 PK 对比", "请选择 2 个同类条目进行参数对比") +
+      `<p class="muted" style="margin-top:12px">打开任意农作物、武器、鱼类、料理、动物、工匠制品、工具或建筑的详情弹窗，点击「+ 加入对比」选满 2 项即可并排 PK。</p>`;
+  }
+  const [a, b] = items;
+  const ma = extractCompareMetrics(a.mod, a.obj);
+  const mb = extractCompareMetrics(b.mod, b.obj);
+  const rows = ma.map((ra, i) => {
+    const rb = mb[i] || { text: "—", num: null };
+    let clsA = "", clsB = "";
+    if (typeof ra.num === "number" && typeof rb.num === "number" && ra.num !== rb.num) {
+      const aWin = ra.higher ? ra.num > rb.num : ra.num < rb.num;
+      clsA = aWin ? "cmp-win" : "";
+      clsB = aWin ? "" : "cmp-win";
+    }
+    return `
+      <tr>
+        <th scope="row">${esc(ra.label)}</th>
+        <td class="${clsA}">${esc(ra.text)}</td>
+        <td class="${clsB}">${esc(rb.text)}</td>
+      </tr>`;
+  }).join("");
+  return detailHead(
+    itemIconHtml(a.obj.id, a.obj.name, GENERIC_ICON),
+    `${a.obj.name} vs ${b.obj.name}`,
+    `${a.sec.label} · 绿字表示该项占优`
+  ) + `
+    <div class="compare-table-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th><span class="chip chip-link" data-goto-module="${esc(a.mod)}" data-goto-id="${esc(a.id)}" role="button" tabindex="0">${chipMiniIconHtml(a.mod, a.id)}${esc(a.obj.name)}</span></th>
+            <th><span class="chip chip-link" data-goto-module="${esc(b.mod)}" data-goto-id="${esc(b.id)}" role="button" tabindex="0">${chipMiniIconHtml(b.mod, b.id)}${esc(b.obj.name)}</span></th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="control-row" style="margin-top:12px">
+      <button type="button" class="progress-btn progress-btn-danger" data-cmp-clear="1">清空对比槽</button>
+    </div>`;
+}
+function openCompareModal() {
+  activePanelKind = "compare";
+  openPanelModal(buildCompareModalHtml());
+}
+function renderCompareTray() {
+  const tray = $("#compareTray");
+  if (!tray) return;
+  const items = state.compare.map(resolveCompareItem).filter(Boolean);
+  if (!items.length) {
+    tray.hidden = true;
+    tray.innerHTML = "";
+    return;
+  }
+  const names = items.map((x) => `<span class="cmp-pill">${chipMiniIconHtml(x.mod, x.id)}${esc(x.obj.name)}</span>`).join(`<span class="cmp-vs">VS</span>`);
+  tray.innerHTML = `
+    <div class="cmp-tray-inner">
+      <span class="cmp-tray-label">对比槽（${items.length}/2）</span>
+      <div class="cmp-tray-items">${names}</div>
+      <div class="cmp-tray-actions">
+        ${items.length >= 2
+          ? `<button type="button" class="progress-btn" data-cmp-open="1">展开 PK</button>`
+          : `<span class="muted cmp-hint">再选 1 项同类条目</span>`}
+        <button type="button" class="dash-jump-btn" data-cmp-clear="1">清空</button>
+      </div>
+    </div>`;
+  tray.hidden = false;
+}
+
 function openDetail(moduleId, id) {
   const renderer = DETAIL_RENDERERS[moduleId];
   if (!renderer) return;
@@ -6122,8 +6650,14 @@ function openDetail(moduleId, id) {
   activeDetailCtx = { moduleId, id };
   recordRecent(moduleId, id);
   const pinned = isPinned(moduleId, id);
+  const canCmp = COMPARE_MODS.has(moduleId);
+  const cmped = canCmp && isCompared(moduleId, id);
+  const cmpBtn = canCmp
+    ? `<button type="button" class="pin-toggle-btn${cmped ? " is-done" : ""}" data-cmp-toggle="1" data-cmp-mod="${esc(moduleId)}" data-cmp-id="${esc(id)}">${cmped ? "已在对比（" + state.compare.length + "/2）" : "+ 加入对比"}</button>`
+    : "";
   const pinBar = `<div class="detail-pin-bar">` +
     `<button type="button" class="pin-toggle-btn${pinned ? " is-done" : ""}" data-pin-toggle="1" data-pin-mod="${esc(moduleId)}" data-pin-id="${esc(id)}" aria-pressed="${pinned ? "true" : "false"}">${pinned ? "已在待办（点击移出）" : "+ 加入本档待办"}</button>` +
+    cmpBtn +
     `<button type="button" class="dash-jump-btn" data-open-pins="1">查看待办清单（${readPins().length}）</button>` +
     `</div>`;
   const prevIt = detailNeighbor(moduleId, id, -1);
@@ -6131,7 +6665,7 @@ function openDetail(moduleId, id) {
   const navBar = (prevIt && nextIt)
     ? `<div class="detail-nav-bar">` +
       `<button type="button" class="dash-jump-btn" data-detail-nav="-1">← ${esc(prevIt.name)}</button>` +
-      `<span class="muted detail-nav-hint">键盘 ← / → 切换</span>` +
+      `<span class="muted detail-nav-hint">键盘 ← / → 或左右滑动切换</span>` +
       `<button type="button" class="dash-jump-btn" data-detail-nav="1">${esc(nextIt.name)} →</button>` +
       `</div>`
     : "";
@@ -6177,6 +6711,8 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreTheme();
   restoreProfs();
   restoreDashPrefs();
+  restoreViewMode();
+  restoreSeasonFx();
   buildNav();
   buildSections();
   /* 首屏按需懒渲染：只写入 33 个模块的计数，实际卡片待首次切换模块时再渲染，大幅削减首屏 DOM */
@@ -6213,6 +6749,13 @@ document.addEventListener("DOMContentLoaded", () => {
     setRouteHash(sec.dataset.module, card.dataset.id, "push");
   }
   page.addEventListener("click", (e) => {
+    const ghBtn = e.target.closest("[data-gh-mode]");
+    if (ghBtn) {
+      if (e.stopPropagation) e.stopPropagation();
+      state.layoutGhMode = ghBtn.dataset.ghMode === "pressure4" ? "pressure4" : "iridium6";
+      renderFarmMaps();
+      return;
+    }
     /* 图鉴进度勾选按钮优先于卡片点击，避免勾选时顺手弹出详情 */
     const chk = e.target.closest("[data-check-cat]");
     if (chk) {
@@ -6360,6 +6903,36 @@ document.addEventListener("DOMContentLoaded", () => {
       openPinsModal();
       return;
     }
+    const fxBtn = e.target.closest("[data-set-fx]");
+    if (fxBtn) {
+      applySeasonFx(fxBtn.dataset.setFx !== "off");
+      openSettingsModal();
+      return;
+    }
+    const fxSea = e.target.closest("[data-fx-season]");
+    if (fxSea) {
+      applySeasonFx(true, fxSea.dataset.fxSeason);
+      openSettingsModal();
+      return;
+    }
+    const ghBtn = e.target.closest("[data-gh-mode]");
+    if (ghBtn) {
+      state.layoutGhMode = ghBtn.dataset.ghMode === "pressure4" ? "pressure4" : "iridium6";
+      if (activeDetailCtx) openDetail(activeDetailCtx.moduleId, activeDetailCtx.id);
+      return;
+    }
+    const cmpTog = e.target.closest("[data-cmp-toggle]");
+    if (cmpTog) {
+      toggleCompare(cmpTog.dataset.cmpMod, cmpTog.dataset.cmpId);
+      if (state.compare.length >= 2) openCompareModal();
+      else openDetail(cmpTog.dataset.cmpMod, cmpTog.dataset.cmpId);
+      return;
+    }
+    if (e.target.closest("[data-cmp-clear]")) {
+      clearCompare();
+      if (activePanelKind === "compare") closeModal();
+      return;
+    }
     const dnav = e.target.closest("[data-detail-nav]");
     if (dnav && activeDetailCtx) {
       const nb = detailNeighbor(activeDetailCtx.moduleId, activeDetailCtx.id, Number(dnav.dataset.detailNav) || 0);
@@ -6470,6 +7043,59 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("#modalClose").addEventListener("click", closeModal);
   $("#modal").addEventListener("click", (e) => { if (e.target === $("#modal")) closeModal(); });
+
+  /* 双物品对比浮条交互 */
+  const cmpTray = $("#compareTray");
+  if (cmpTray) {
+    cmpTray.addEventListener("click", (e) => {
+      if (e.target.closest("[data-cmp-open]")) { openCompareModal(); return; }
+      if (e.target.closest("[data-cmp-clear]")) { clearCompare(); return; }
+    });
+  }
+
+  /* 移动端详情弹窗左右滑动手势切上一条 / 下一条 */
+  const modalBox = $(".modal");
+  if (modalBox) {
+    let touchX = 0, touchY = 0;
+    modalBox.addEventListener("touchstart", (e) => {
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      touchX = t.clientX;
+      touchY = t.clientY;
+    }, { passive: true });
+    modalBox.addEventListener("touchend", (e) => {
+      if (!activeDetailCtx) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - touchX;
+      const dy = t.clientY - touchY;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        const nb = detailNeighbor(activeDetailCtx.moduleId, activeDetailCtx.id, dx < 0 ? 1 : -1);
+        if (nb) {
+          openDetail(activeDetailCtx.moduleId, nb.id);
+          setRouteHash(activeDetailCtx.moduleId, nb.id, "replace");
+        }
+      }
+    }, { passive: true });
+  }
+
+  /* 移动端底部拇指快捷 Dock */
+  const dock = $("#mobileDock");
+  if (dock) {
+    dock.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-dock]");
+      if (!btn) return;
+      const act = btn.dataset.dock;
+      if (act === "search") {
+        if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
+        const inp = $("#globalSearch");
+        if (inp && typeof inp.focus === "function") inp.focus();
+      } else if (act === "season") openSeasonDashboard();
+      else if (act === "pins") openPinsModal();
+      else if (act === "progress") openProgressDashboard();
+      else if (act === "settings") openSettingsModal();
+    });
+  }
   document.addEventListener("keydown", (e) => {
     const modal = $("#modal");
     if (!modal || modal.hidden) return;

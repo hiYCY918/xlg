@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,applySeasonFx,toggleCompare,clearCompare,buildCompareModalHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3209,6 +3209,55 @@ console.log("\n=== 3. 渲染冒烟 ===");
     ghHtml.includes("116 耕地 + 18 果树") && jhHtml.includes("17×17") &&
     layoutHits.length === 3 && data.SHIPPING_ITEMS.some((s) => s.sid === "395"),
     "温室 18 果树 / 祝尼魔屋 17×17 / 稻草人布局速查接入建筑与农场地图并进全局搜索，全出货清单补齐咖啡(395)");
+
+  /* 31.22 六大前端视图升级：芯片小图标 / 图鉴墙 / 可视化格点与时间条 / 四季微动效 / PK对比 / 移动端手势与Dock */
+  const giftChipMini = data.DETAIL_RENDERERS.npc("abigail");
+  log(giftChipMini.includes("chip-mini-icon") && data.chipMiniIconHtml("crops", "parsnip").includes("img/parsnip.png") &&
+    data.chipMiniIconHtml("combat", "gold-slime") === "",
+    "物品/礼物/材料/原料芯片自动内嵌 16px 真实像素小图标并自动跳过缺图白名单");
+
+  store.clear();
+  data.toggleChecked("fishing", "legend");
+  const wallEl = data.renderCollectionWall(data.FISH.slice(0, 4).concat([data.FISH.find((f) => f.id === "legend")]), {
+    isDoneFn: (f) => data.isChecked("fishing", f.id),
+  });
+  log(wallEl.innerHTML.includes("coll-tile") && wallEl.innerHTML.includes("is-done") && wallEl.innerHTML.includes("is-undone"),
+    "游戏内收藏图鉴墙支持已收集亮彩与未收集暗影剪影切换");
+
+  const ghViz6 = data.buildGreenhouseGridHtml("iridium6");
+  const ghViz4 = data.buildGreenhouseGridHtml("pressure4");
+  const jhViz = data.buildJunimoGridHtml();
+  const cropTl = data.buildCropTimelineHtml(data.CROPS.find((c) => c.id === "parsnip"), { prof: "none", fert: "none", proc: "raw" });
+  const fishBar = data.buildFishTimeBarHtml("6:00 - 11:00 / 18:00 - 26:00");
+  log((ghViz6.match(/lg-tree/g) || []).length >= 18 && ghViz4.includes("加压铱洒水器") &&
+    (jhViz.match(/class="lg-cell /g) || []).length === 289 &&
+    (cropTl.match(/class="tl-day /g) || []).length === 28 &&
+    data.parseFishTimeRanges("6:00 - 11:00 / 18:00 - 26:00").length === 2 && fishBar.includes("ft-seg"),
+    "温室 18 果树(6铱/4加压双案) / 祝尼魔屋 17×17(289格) / 作物 28 天节奏条 / 鱼类 6:00-26:00 时间轴渲染准确");
+
+  store.clear();
+  data.applySeasonFx(true, "秋");
+  const fxOnOk = data.state.seasonFx === true && store.get("xlg.fx.v1") === "on" && data.state.calSeason === "秋";
+  data.applySeasonFx(false);
+  const fxOffOk = data.state.seasonFx === false && store.get("xlg.fx.v1") === "off";
+  log(fxOnOk && fxOffOk,
+    "四季氛围飘落微动效支持春/夏/秋/冬切换与设置开关持久化");
+
+  data.clearCompare();
+  data.toggleCompare("crops", "parsnip");
+  data.toggleCompare("crops", "starfruit");
+  const cmpHtml = data.buildCompareModalHtml();
+  data.toggleCompare("weapons", "galaxy-sword");
+  const switchedLen = data.state.compare.length;
+  data.clearCompare();
+  log(cmpHtml.includes("防风草 vs 杨桃") && cmpHtml.includes("cmp-win") && switchedLen === 1 && data.state.compare.length === 0,
+    "双物品 PK 对比浮条支持同类双列数值比拼、占优项绿字标出与跨类自动重置");
+
+  const idxV113 = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const mainV113 = fs.readFileSync(path.join(root, "js", "main.js"), "utf8");
+  log(idxV113.includes('id="mobileDock"') && idxV113.includes('id="compareTray"') && idxV113.includes('id="seasonFx"') &&
+    mainV113.includes("touchstart") && mainV113.includes("touchend"),
+    "移动端底部单手快捷 Dock、PK 对比浮条、四季粒子层与详情弹窗左右滑动手势完整挂载");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
