@@ -926,6 +926,26 @@ body::before {
 .pin-step-btn:hover { border-color: var(--accent); color: var(--accent); }
 .pin-qty { min-width: 30px; text-align: center; font-weight: 700; font-size: 13px; color: var(--text); }
 .pin-footer { margin-top: 8px; }
+.memo-box { width: 100%; resize: vertical; line-height: 1.6; }
+.search-head {
+  padding: 6px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.detail-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.detail-nav-hint { font-size: 11px; }
 
 /* ===== 技能：等级表与职业块 =====
  * 这一块的信息量比别的模块大（8 档配方 + 6 个职业），所以详情里用行式列表而不是卡片网格：

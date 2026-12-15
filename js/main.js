@@ -412,6 +412,7 @@ function moduleIconHtml(m) {
   trinkets: "全部",
   notes: "全部", notesTodo: false,
   locationsShopMode: false,
+  farmMapsMode: "maps",
   giftNpcs: [],
   batchCropId: "parsnip", batchTiles: 96, batchSprinkler: "iridium",
 };
@@ -2237,6 +2238,7 @@ function progressSnapshot() {
     museum: readMuseum(),
     checklist: readChecklist(),
     pins: readPins(),
+    memo: readMemo(),
     profs: {
       cropProf: state.cropProf,
       profRancher: !!state.profRancher,
@@ -2270,7 +2272,8 @@ function normalizeImported(raw) {
   const hasMuseum = !!raw.museum && typeof raw.museum === "object" && !Array.isArray(raw.museum);
   const hasChecklist = !!raw.checklist && typeof raw.checklist === "object" && !Array.isArray(raw.checklist);
   const hasPins = Array.isArray(raw.pins);
-  if (!hasBundle && !hasMuseum && !hasChecklist && !hasPins) {
+  const hasMemo = typeof raw.memo === "string";
+  if (!hasBundle && !hasMuseum && !hasChecklist && !hasPins && !hasMemo) {
     return { ok: false, reason: "既没有 bundle、museum，也没有 checklist 或 pins 字段" };
   }
   const bundle = {};
@@ -2299,11 +2302,12 @@ function normalizeImported(raw) {
         .map((x) => ({ mod: x.mod, id: x.id, qty: Math.max(1, Math.min(999, Math.round(Number(x.qty) || 1))) }))
     : [];
   const profs = (raw.profs && typeof raw.profs === "object" && !Array.isArray(raw.profs)) ? raw.profs : null;
-  return { ok: true, reason: "", bundle: bundle, museum: museum, checklist: checklist, pins: pins, profs: profs };
+  const memo = hasMemo ? raw.memo.slice(0, 4000) : "";
+  return { ok: true, reason: "", bundle: bundle, museum: museum, checklist: checklist, pins: pins, profs: profs, memo: memo };
 }
 
 /* 并集合并并落盘。返回新增加了多少，便于给用户一句确切的回执。 */
-function mergeProgress(bundle, museum, checklist, pins, profs) {
+function mergeProgress(bundle, museum, checklist, pins, profs, memo) {
   const cur = readBundleProgress();
   let addedSlots = 0;
   for (const id of Object.keys(bundle || {})) {
@@ -2356,6 +2360,11 @@ function mergeProgress(bundle, museum, checklist, pins, profs) {
     if (typeof profs.profGemologist === "boolean") state.profGemologist = profs.profGemologist;
     saveProfsFromState();
   }
+  if (typeof memo === "string" && memo.trim()) {
+    const curMemo = readMemo().trim();
+    if (!curMemo) writeMemo(memo.trim());
+    else if (!curMemo.includes(memo.trim())) writeMemo(curMemo + "\n" + memo.trim());
+  }
   return { addedSlots: addedSlots, addedDonations: addedDonations, addedChecks: addedChecks, addedPins: addedPins };
 }
 
@@ -2372,7 +2381,7 @@ function applyProgressText(text) {
   }
   const norm = normalizeImported(raw);
   if (!norm.ok) return norm;
-  const added = mergeProgress(norm.bundle, norm.museum, norm.checklist, norm.pins, norm.profs);
+  const added = mergeProgress(norm.bundle, norm.museum, norm.checklist, norm.pins, norm.profs, norm.memo);
   return { ok: true, reason: "", added: added };
 }
 
@@ -2960,6 +2969,7 @@ function resetAllProgress() {
   writeMuseum({});
   writeChecklist({});
   writePerfectionMeta(null);
+  writeMemo("");
   state.cropProf = "none";
   state.profRancher = false;
   state.artisanProf = false;
@@ -3462,11 +3472,43 @@ function renderWalnuts() {
 }
 
 /* ---- 农场地图对比（1.6 全 8 种） ---- */
+function farmLayoutCardsHtml() {
+  return `<div class="list">${FARM_LAYOUT_GUIDES.map((g) => `
+    <div class="card">
+      <h3>${esc(g.name)} <span class="badge green">${esc(g.badge)}</span></h3>
+      <p class="desc">${esc(g.summary)}</p>
+      <ul class="spot-list" style="margin:8px 0 0;padding-left:18px">${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+    </div>`).join("")}</div>`;
+}
+function farmLayoutSectionFor(buildingId) {
+  const g = FARM_LAYOUT_GUIDES.find((x) => x.buildingId === buildingId);
+  if (!g) return "";
+  return detailSection("高频格点布局速查 · " + g.badge,
+    `<p>${esc(g.summary)}</p><ul class="spot-list" style="margin-top:6px">${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`);
+}
+
 function renderFarmMaps() {
   const body = $("#body-farmmaps");
   body.innerHTML = "";
+  const isLayout = state.farmMapsMode === "layouts";
   const total = updateModuleCount(SECTION.farmmaps);
-  setShown("farmmaps", FARM_MAPS.length, total);
+  setShown("farmmaps", isLayout ? FARM_LAYOUT_GUIDES.length : FARM_MAPS.length, total);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "toolbar";
+  toolbar.appendChild(chipBar(
+    [{ value: "maps", label: `农场地图（${FARM_MAPS.length} 种）` }, { value: "layouts", label: "布局速查（温室/祝尼魔/稻草人）" }],
+    state.farmMapsMode,
+    (v) => { state.farmMapsMode = v; renderFarmMaps(); }
+  ));
+  body.appendChild(toolbar);
+
+  if (isLayout) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = farmLayoutCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -4174,6 +4216,7 @@ const REGISTRY = [
           ? "镇上的固定设施，按营业时间开放；节日或休息日可能不营业。"
           : "在木匠的商店找罗宾建造，通常需要三天完工；部分建筑可以继续升级。")}</p>`) +
         bTierTotal +
+        farmLayoutSectionFor(b.id) +
         specialShopSection(b.id) +
         (b.id === "movie-theater"
           ? detailSection("全年 8 部排片 & 村民喜好零食", `<p class="muted">${esc(MOVIE_GUIDE.tip)}</p><div class="dash-list">${MOVIE_GUIDE.movies.map((m) => `<div class="dash-item"><span class="badge brown">${esc(m.season)}</span><b>${esc(m.name)}</b><span class="dash-sub">最爱：${esc(m.loves)} · 零食：<b>${esc(m.snack)}</b></span></div>`).join("")}</div>`)
@@ -4898,6 +4941,9 @@ function buildIndex() {
   pushExtra("quests", "extras-raccoon", "1.6 浣熊家族任务线 & 镇长家奖品机", ["浣熊", "大树桩", "奖品机", "奖品券", "星之果茶", "胡萝卜种子", "妖精粉"], "extras:raccoon", "1.6 专题");
   pushExtra("npc", "extras-movie", "电影院轮播排片 & 村民喜好零食", ["电影院", "电影", "零食", "星之果冰沙", "松露爆米花"], "extras:movie", "1.6 专题");
   pushExtra("animals", "extras-pet", "1.6 宠物 5 心回礼 & 黄金动物饼干排行", ["宠物", "猫", "狗", "乌龟", "黄金动物饼干", "双倍产出"], "extras:pet", "1.6 专题");
+  FARM_LAYOUT_GUIDES.forEach((g) => {
+    pushExtra("farmmaps", g.id, g.name, [g.badge, g.summary].concat(g.steps || []), "farm-layout", "布局速查");
+  });
   return out;
 }
 function searchIndexEntries(index, kw) {
@@ -4931,9 +4977,29 @@ function initGlobalSearch() {
     return searchIndexEntries(index, kw);
   }
 
+  function recentHits() {
+    return readRecent().map((r) => {
+      const sec = SECTION[r.module];
+      const item = sec && Array.isArray(sec.data) ? sec.data.find((x) => x.id === r.id) : null;
+      return item ? { module: r.module, id: r.id, name: item.name, action: "", tagLabel: MODULE_LABEL[r.module] } : null;
+    }).filter(Boolean);
+  }
+
   function renderDrop(kw) {
     const q = String(kw || "").trim().toLowerCase();
-    if (!q) { curHits = []; activeIdx = 0; drop.hidden = true; drop.innerHTML = ""; return; }
+    if (!q) {
+      curHits = recentHits();
+      if (!curHits.length) { activeIdx = 0; drop.hidden = true; drop.innerHTML = ""; return; }
+      if (activeIdx >= curHits.length) activeIdx = 0;
+      drop.innerHTML = `<div class="search-head">最近浏览</div>` + curHits.map((h, i) => `
+        <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="" data-idx="${i}">
+          <span class="mod-tag">${esc(h.tagLabel)}</span>
+          <span class="name">${esc(h.name)}</span>
+          <span class="search-id">${esc(h.id)}</span>
+        </div>`).join("");
+      drop.hidden = false;
+      return;
+    }
     curHits = searchHits(kw).slice(0, 8);
     if (activeIdx >= curHits.length) activeIdx = 0;
     if (!curHits.length) {
@@ -4982,6 +5048,10 @@ function initGlobalSearch() {
       state.animals = "宠物与饼干";
       switchModule("animals");
       renderAnimals();
+    } else if (act === "farm-layout") {
+      state.farmMapsMode = "layouts";
+      switchModule("farmmaps");
+      renderFarmMaps();
     } else {
       gotoItem(hit.module, hit.id);
     }
@@ -5074,7 +5144,43 @@ function kvGrid(pairs) {
 
 
 let lastFocused = null;
+let activeDetailCtx = null;
+const RECENT_KEY = "xlg.recent.v1";
+const MEMO_KEY = "xlg.memo.v1";
+function readRecent() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((x) => x && SECTION[x.module] && typeof x.id === "string").slice(0, 6);
+  } catch (err) { return []; }
+}
+function recordRecent(moduleId, id) {
+  if (!SECTION[moduleId] || !id) return;
+  const list = readRecent().filter((x) => !(x.module === moduleId && x.id === id));
+  list.unshift({ module: moduleId, id });
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6))); } catch (err) { /* 忽略 */ }
+}
+function readMemo() {
+  try { return String(localStorage.getItem(MEMO_KEY) || ""); } catch (err) { return ""; }
+}
+function writeMemo(text) {
+  try {
+    const s = String(text || "").slice(0, 4000);
+    if (!s) localStorage.removeItem(MEMO_KEY);
+    else localStorage.setItem(MEMO_KEY, s);
+  } catch (err) { /* 忽略 */ }
+}
+function detailNeighbor(moduleId, id, delta) {
+  const sec = SECTION[moduleId];
+  if (!sec || !Array.isArray(sec.data) || sec.data.length < 2) return null;
+  const idx = sec.data.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  const nextIdx = (idx + delta + sec.data.length) % sec.data.length;
+  return sec.data[nextIdx] || null;
+}
+
 function openPanelModal(html) {
+  activeDetailCtx = null;
   const content = $("#modalContent");
   const modal = $("#modal");
   if (!content || !modal) return null;
@@ -5709,18 +5815,23 @@ function aggregatePinMaterials(pins) {
 let pinCopyNotice = "";
 function pinsToPlainText() {
   const pins = readPins();
-  if (!pins.length) return "";
-  const agg = aggregatePinMaterials(pins);
-  const lines = ["【星露谷物语 · 本档待办清单】", "目标："];
-  pins.forEach((p) => {
-    const res = resolvePinItem(p);
-    if (res) lines.push(`- ${res.obj.name} ×${p.qty}（${res.sec.label}）`);
-  });
-  if (agg.totalGold > 0 || agg.materials.length) {
-    lines.push("", "汇总所需材料与金币：");
-    if (agg.totalGold > 0) lines.push(`- 金币：${agg.totalGold.toLocaleString("zh-CN")} 金`);
-    agg.materials.forEach((m) => lines.push(`- ${m.name} ×${m.qty}`));
+  const memo = readMemo().trim();
+  if (!pins.length && !memo) return "";
+  const lines = ["【星露谷物语 · 本档待办清单】"];
+  if (pins.length) {
+    const agg = aggregatePinMaterials(pins);
+    lines.push("目标：");
+    pins.forEach((p) => {
+      const res = resolvePinItem(p);
+      if (res) lines.push(`- ${res.obj.name} ×${p.qty}（${res.sec.label}）`);
+    });
+    if (agg.totalGold > 0 || agg.materials.length) {
+      lines.push("", "汇总所需材料与金币：");
+      if (agg.totalGold > 0) lines.push(`- 金币：${agg.totalGold.toLocaleString("zh-CN")} 金`);
+      agg.materials.forEach((m) => lines.push(`- ${m.name} ×${m.qty}`));
+    }
   }
+  if (memo) lines.push("", "本档备忘录：", memo);
   return lines.join("\n");
 }
 function buildPinsModalHtml() {
@@ -5756,16 +5867,21 @@ function buildPinsModalHtml() {
         : "")
     : `<p class="muted">加入「打造 / 建筑 / 料理 / 工匠制品」类目标后，这里会自动按数量乘算并汇总全部所需材料。</p>`;
 
+  const memoHtml = `<textarea id="farmMemoInput" class="progress-text memo-box" rows="4" placeholder="记录本档自由备忘：如明天去铁匠铺取金斧头、周五找科罗布斯买铱洒水器…（输入即自动保存，并随 JSON 备份带走）">${esc(readMemo())}</textarea>`;
+
   return detailHead(
     itemIconHtml("chest", "本档待办清单", GENERIC_ICON),
     "本档待办 / 目标清单",
     "收藏本档正在攒的物品、配方与建筑，调整数量即可自动汇总全部所需材料"
   ) +
   detailSection(`已收藏目标（${pins.length}）`, listHtml) +
-  detailSection("汇总所需材料与金币", matHtml);
+  detailSection("汇总所需材料与金币", matHtml) +
+  detailSection("本档自由备忘录（自动保存）", memoHtml);
 }
 function openPinsModal() {
-  openPanelModal(buildPinsModalHtml());
+  const content = openPanelModal(buildPinsModalHtml());
+  const ta = content && content.querySelector("#farmMemoInput");
+  if (ta) ta.addEventListener("input", () => writeMemo(ta.value));
 }
 
 /* ============================================================
@@ -5992,12 +6108,23 @@ function openDetail(moduleId, id) {
   const content = $("#modalContent");
   const modal = $("#modal");
   if (!content || !modal) return;
+  activeDetailCtx = { moduleId, id };
+  recordRecent(moduleId, id);
   const pinned = isPinned(moduleId, id);
   const pinBar = `<div class="detail-pin-bar">` +
     `<button type="button" class="pin-toggle-btn${pinned ? " is-done" : ""}" data-pin-toggle="1" data-pin-mod="${esc(moduleId)}" data-pin-id="${esc(id)}" aria-pressed="${pinned ? "true" : "false"}">${pinned ? "已在待办（点击移出）" : "+ 加入本档待办"}</button>` +
     `<button type="button" class="dash-jump-btn" data-open-pins="1">查看待办清单（${readPins().length}）</button>` +
     `</div>`;
-  content.innerHTML = pinBar + html;
+  const prevIt = detailNeighbor(moduleId, id, -1);
+  const nextIt = detailNeighbor(moduleId, id, 1);
+  const navBar = (prevIt && nextIt)
+    ? `<div class="detail-nav-bar">` +
+      `<button type="button" class="dash-jump-btn" data-detail-nav="-1">← ${esc(prevIt.name)}</button>` +
+      `<span class="muted detail-nav-hint">键盘 ← / → 切换</span>` +
+      `<button type="button" class="dash-jump-btn" data-detail-nav="1">${esc(nextIt.name)} →</button>` +
+      `</div>`
+    : "";
+  content.innerHTML = pinBar + html + navBar;
   modal.hidden = false;
   document.body.style.overflow = "hidden";
   if (document.activeElement) lastFocused = document.activeElement;
@@ -6005,6 +6132,7 @@ function openDetail(moduleId, id) {
   if (btn && typeof btn.focus === "function") btn.focus();
 }
 function closeModal() {
+  activeDetailCtx = null;
   const modal = $("#modal");
   if (modal) modal.hidden = true;
   document.body.style.overflow = "";
@@ -6221,6 +6349,15 @@ document.addEventListener("DOMContentLoaded", () => {
       openPinsModal();
       return;
     }
+    const dnav = e.target.closest("[data-detail-nav]");
+    if (dnav && activeDetailCtx) {
+      const nb = detailNeighbor(activeDetailCtx.moduleId, activeDetailCtx.id, Number(dnav.dataset.detailNav) || 0);
+      if (nb) {
+        openDetail(activeDetailCtx.moduleId, nb.id);
+        setRouteHash(activeDetailCtx.moduleId, nb.id, "replace");
+      }
+      return;
+    }
     const pinStep = e.target.closest("[data-pin-step]");
     if (pinStep) {
       setPinQty(pinStep.dataset.pinMod, pinStep.dataset.pinId, Number(pinStep.dataset.pinStep) || 0);
@@ -6326,6 +6463,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const modal = $("#modal");
     if (!modal || modal.hidden) return;
     if (e.key === "Escape") { closeModal(); return; }
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && activeDetailCtx) {
+      const ae = document.activeElement;
+      const tag = ae && ae.tagName ? String(ae.tagName).toUpperCase() : "";
+      if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        const nb = detailNeighbor(activeDetailCtx.moduleId, activeDetailCtx.id, e.key === "ArrowLeft" ? -1 : 1);
+        if (nb) {
+          if (e.preventDefault) e.preventDefault();
+          openDetail(activeDetailCtx.moduleId, nb.id);
+          setRouteHash(activeDetailCtx.moduleId, nb.id, "replace");
+        }
+        return;
+      }
+    }
     /* 焦点陷阱：弹窗打开时 Tab / Shift+Tab 仅在弹窗内部循环，不逃逸到背后页面 */
     if (e.key === "Tab" && typeof modal.querySelectorAll === "function") {
       const focusables = Array.from(modal.querySelectorAll(

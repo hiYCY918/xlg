@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3174,6 +3174,41 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const pinTxt = data.pinsToPlainText();
   log(pinTxt.includes("本档待办清单") && pinTxt.includes("×5") && pinTxt.includes("木材 ×150"),
     "本档待办清单支持生成可一键复制的纯文本目标与材料汇总清单");
+
+  /* 31.21 最近浏览 / 详情弹窗上下连看 / 本档自由备忘录 / 农场布局速查 / 全出货核验 */
+  store.clear();
+  data.recordRecent("crops", "parsnip");
+  data.recordRecent("fishing", "legend");
+  data.recordRecent("crops", "parsnip");
+  const recList = data.readRecent();
+  log(recList.length === 2 && recList[0].module === "crops" && recList[0].id === "parsnip" &&
+    recList[1].module === "fishing" && recList[1].id === "legend",
+    "全局搜索最近浏览记录支持去重置顶与最多 6 条持久化");
+
+  const nextCrop = data.detailNeighbor("crops", "parsnip", 1);
+  const prevCrop = data.detailNeighbor("crops", "parsnip", -1);
+  log(nextCrop && nextCrop.id && nextCrop.id !== "parsnip" && prevCrop && prevCrop.id && prevCrop.id !== "parsnip",
+    "详情弹窗支持同模块 ← / → 上一条与下一条循环连看");
+
+  store.clear();
+  data.writeMemo("周五买铱洒水器");
+  const memoJson = data.progressToJson();
+  const pinWithMemo = data.pinsToPlainText();
+  store.clear();
+  const memoImp = data.applyProgressText(memoJson);
+  const restoredMemo = data.readMemo();
+  data.resetAllProgress();
+  log(memoJson.includes("周五买铱洒水器") && pinWithMemo.includes("本档备忘录") &&
+    memoImp.ok && restoredMemo === "周五买铱洒水器" && data.readMemo() === "",
+    "本档自由备忘录支持自动持久化、JSON v2 备份恢复、纯文本待办导出与重置清理");
+
+  const ghHtml = data.DETAIL_RENDERERS.buildings("greenhouse");
+  const jhHtml = data.DETAIL_RENDERERS.buildings("junimo-hut");
+  const layoutHits = data.buildIndex().filter((e) => e.action === "farm-layout");
+  log(data.FARM_LAYOUT_GUIDES.length === 3 &&
+    ghHtml.includes("116 耕地 + 18 果树") && jhHtml.includes("17×17") &&
+    layoutHits.length === 3 && data.SHIPPING_ITEMS.some((s) => s.sid === "395"),
+    "温室 18 果树 / 祝尼魔屋 17×17 / 稻草人布局速查接入建筑与农场地图并进全局搜索，全出货清单补齐咖啡(395)");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();
