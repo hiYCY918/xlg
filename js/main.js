@@ -446,7 +446,6 @@ function renderCollectionWall(list, opts) {
   theme: "light",
   viewMode: "cards",
   layoutGhMode: "iridium6",
-  seasonFx: true,
   compare: [],
   seeds: "全部", seedSort: "default",
   fruittrees: "全部", treeSort: "default",
@@ -1151,7 +1150,7 @@ function renderCalendar() {
   toolbar.appendChild(chipBar(
     SEASONS.map((x) => ({ value: x, label: x + "季" })),
     s,
-    (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); applySeasonFx(state.seasonFx, v); renderCalendar(); }
+    (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); renderCalendar(); }
   ));
   toolbar.appendChild(chipBar(
     [{ value: true, label: "显示固定日程（货车/酱料女皇）" }, { value: false, label: "仅看生日与节日" }],
@@ -3012,7 +3011,6 @@ function applyStardewSaveXml(xmlText) {
     state.calSeason = parsed.meta.season;
     writeSetting(DASH_SEASON_KEY, parsed.meta.season);
     writeSetting(CAL_SEASON_KEY, parsed.meta.season);
-    applySeasonFx(state.seasonFx, parsed.meta.season);
   }
 
   return { ok: true, reason: "", meta: parsed.meta, counts: parsed.counts, perfection: parsed.perfection, added: added };
@@ -5562,26 +5560,15 @@ function refreshAllAfterSaveImport(reopenFn) {
 
 function buildSettingsModalHtml() {
   const isDark = state.theme === "dark";
-  const fxOn = !!state.seasonFx;
-  const fxSea = state.calSeason || state.dashSeason || "春";
-  const fxNames = { 春: "春·樱瓣", 夏: "夏·萤火", 秋: "秋·枫叶", 冬: "冬·雪花" };
   return detailHead(
     itemIconHtml("furnace", "站点设置", GENERIC_ICON),
     "站点设置",
-    "外观主题、四季氛围动效与进度备份均保存在本机浏览器"
+    "外观主题与进度备份均保存在本机浏览器"
   ) +
   detailSection("外观主题", `
     <div class="filter-row">
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
-    </div>`) +
-  detailSection("四季氛围微动效", `
-    <div class="filter-row">
-      <button type="button" class="filter-chip${fxOn ? " is-active" : ""}" data-set-fx="on">开启飘落微粒</button>
-      <button type="button" class="filter-chip${!fxOn ? " is-active" : ""}" data-set-fx="off">关闭动效</button>
-    </div>
-    <div class="filter-row" style="margin-top:6px">
-      ${SEASONS.map((s) => `<button type="button" class="filter-chip${fxOn && fxSea === s ? " is-active" : ""}" data-fx-season="${s}">${fxNames[s]}</button>`).join("")}
     </div>`) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="settingsSaveImport"></div>`) +
   detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
@@ -6431,30 +6418,6 @@ function openProfitCompareModal(tab) {
 }
 
 /* ============================================================
- * 四季氛围微动效（春樱 / 夏萤 / 秋枫 / 冬雪，纯 CSS 粒子）
- * ============================================================ */
-const FX_KEY = "xlg.fx.v1";
-function applySeasonFx(enabled, season, userExplicit) {
-  state.seasonFx = !!enabled;
-  if (season && SEASONS.indexOf(season) >= 0) {
-    state.calSeason = season;
-    writeSetting(CAL_SEASON_KEY, season);
-  }
-  writeSetting(FX_KEY, state.seasonFx ? "on" : "off");
-  const el = $("#seasonFx");
-  if (el) {
-    el.hidden = !state.seasonFx;
-    el.dataset.season = state.calSeason || state.dashSeason || "春";
-    if (userExplicit && state.seasonFx) el.dataset.fxUser = "on";
-    else if (!state.seasonFx) delete el.dataset.fxUser;
-  }
-}
-function restoreSeasonFx() {
-  const saved = readSetting(FX_KEY);
-  applySeasonFx(saved !== "off", state.calSeason || state.dashSeason || "春", saved === "on");
-}
-
-/* ============================================================
  * 双物品 PK 对比浮条与对比弹窗
  * ============================================================ */
 const COMPARE_MODS = new Set(["crops", "weapons", "rings", "animals", "products", "fishing", "artisan", "cooking", "tools", "buildings"]);
@@ -6699,7 +6662,6 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreProfs();
   restoreDashPrefs();
   restoreViewMode();
-  restoreSeasonFx();
   buildNav();
   buildSections();
   /* 首屏按需懒渲染：只写入 33 个模块的计数，实际卡片待首次切换模块时再渲染，大幅削减首屏 DOM */
@@ -6888,18 +6850,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (e.target.closest("[data-open-pins]")) {
       openPinsModal();
-      return;
-    }
-    const fxBtn = e.target.closest("[data-set-fx]");
-    if (fxBtn) {
-      applySeasonFx(fxBtn.dataset.setFx !== "off", null, true);
-      openSettingsModal();
-      return;
-    }
-    const fxSea = e.target.closest("[data-fx-season]");
-    if (fxSea) {
-      applySeasonFx(true, fxSea.dataset.fxSeason, true);
-      openSettingsModal();
       return;
     }
     const ghBtn = e.target.closest("[data-gh-mode]");

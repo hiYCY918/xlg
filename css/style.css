@@ -2236,84 +2236,6 @@ html[data-theme="dark"] .lg-soil, html[data-theme="dark"] .tl-dot.lg-soil { back
 html[data-theme="dark"] .lg-floor, html[data-theme="dark"] .tl-dot.lg-floor { background: #3b3025; color: #b9a48a; }
 html[data-theme="dark"] .sc-ring-normal, html[data-theme="dark"] .sc-ring-deluxe { color: var(--text); }
 
-/* ===== 4. 四季氛围微动效（纯 CSS 飘落微粒） ===== */
-.season-fx {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 55;
-  overflow: hidden;
-}
-.season-fx[hidden] { display: none; }
-.season-fx i {
-  position: absolute;
-  top: -18px;
-  width: 12px;
-  height: 9px;
-  border-radius: 2px 9px 2px 9px;
-  opacity: 0;
-  will-change: transform, opacity;
-  animation: fx-fall 11s linear infinite;
-}
-.season-fx i:nth-child(1)  { left: 4%;  animation-delay: -1.2s;  animation-duration: 9.5s; }
-.season-fx i:nth-child(2)  { left: 12%; animation-delay: -5.4s;  animation-duration: 12.5s; }
-.season-fx i:nth-child(3)  { left: 19%; animation-delay: -2.8s;  animation-duration: 10.5s; }
-.season-fx i:nth-child(4)  { left: 27%; animation-delay: -7.6s;  animation-duration: 13.2s; }
-.season-fx i:nth-child(5)  { left: 34%; animation-delay: -0.6s;  animation-duration: 11.4s; }
-.season-fx i:nth-child(6)  { left: 42%; animation-delay: -6.1s;  animation-duration: 12.8s; }
-.season-fx i:nth-child(7)  { left: 49%; animation-delay: -3.4s;  animation-duration: 10.2s; }
-.season-fx i:nth-child(8)  { left: 57%; animation-delay: -8.9s;  animation-duration: 13.8s; }
-.season-fx i:nth-child(9)  { left: 64%; animation-delay: -1.9s;  animation-duration: 11.0s; }
-.season-fx i:nth-child(10) { left: 71%; animation-delay: -4.8s;  animation-duration: 12.2s; }
-.season-fx i:nth-child(11) { left: 78%; animation-delay: -9.5s;  animation-duration: 10.8s; }
-.season-fx i:nth-child(12) { left: 85%; animation-delay: -2.3s;  animation-duration: 13.0s; }
-.season-fx i:nth-child(13) { left: 91%; animation-delay: -6.7s;  animation-duration: 11.6s; }
-.season-fx i:nth-child(14) { left: 96%; animation-delay: -4.1s;  animation-duration: 10.0s; }
-
-.season-fx[data-season="春"] i {
-  background: linear-gradient(135deg, #ff9ebb, #f05a89);
-  box-shadow: 0 1px 4px rgba(212, 62, 114, 0.35);
-}
-.season-fx[data-season="夏"] i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ffd43b;
-  box-shadow: 0 0 10px 3px rgba(255, 196, 0, 0.72), 0 0 2px rgba(180, 110, 0, 0.65);
-  animation-name: fx-firefly;
-}
-.season-fx[data-season="秋"] i {
-  width: 13px;
-  height: 10px;
-  border-radius: 1px 10px 1px 10px;
-  background: linear-gradient(135deg, #f27c22, #c43d12);
-  box-shadow: 0 1px 4px rgba(145, 42, 12, 0.38);
-}
-.season-fx[data-season="冬"] i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 7px 2px rgba(90, 160, 235, 0.75), inset 0 0 2px rgba(120, 185, 250, 0.7);
-}
-@keyframes fx-fall {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-  8%   { opacity: 0.88; }
-  50%  { transform: translate3d(34px, 52vh, 0) rotate(170deg); opacity: 0.82; }
-  90%  { opacity: 0.72; }
-  100% { transform: translate3d(-12px, 104vh, 0) rotate(340deg); opacity: 0; }
-}
-@keyframes fx-firefly {
-  0%   { transform: translate3d(0, 102vh, 0) scale(0.8); opacity: 0; }
-  15%  { opacity: 0.92; }
-  45%  { transform: translate3d(26px, 58vh, 0) scale(1.15); opacity: 0.45; }
-  75%  { transform: translate3d(-18px, 24vh, 0) scale(1.05); opacity: 0.95; }
-  100% { transform: translate3d(14px, -4vh, 0) scale(0.75); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .season-fx:not([data-fx-user="on"]) { display: none; }
-}
-
 /* ===== 5. 双物品 PK 对比浮条与对比表 ===== */
 .compare-tray {
   position: fixed;
@@ -2427,7 +2349,6 @@ html[data-theme="dark"] .compare-table td.cmp-win {
   .lg-jh { grid-template-columns: repeat(17, 13px); }
 }
 @media print {
-  .season-fx,
   .compare-tray,
   .mobile-dock {
     display: none !important;
