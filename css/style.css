@@ -1668,6 +1668,39 @@ html[data-theme="dark"] .q-iridium { background: #3e294e; color: #e2beff; }
   border-radius: var(--radius);
   padding: 12px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ===== 一键返回顶部悬浮按钮 & 移动端窄屏精修 ===== */
+.back-to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 40;
+  padding: 8px 14px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wood-deep);
+  background: linear-gradient(180deg, var(--parchment), var(--parchment-deep));
+  border: 2px solid var(--frame);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.back-to-top:hover { transform: translateY(-2px); border-color: var(--accent); color: var(--accent); }
+.back-to-top[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .topbar-inner { gap: 8px; }
+  .topbar-actions { width: 100%; justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+  .topbar-btn { padding: 5px 10px; font-size: 12px; }
+  .topbar-search { width: 100%; max-width: none; }
+  .modal-content { padding: 18px 14px; }
+  .detail-kv { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .perf-grid { grid-template-columns: 1fr; }
+  .back-to-top { right: 12px; bottom: 16px; padding: 6px 12px; font-size: 12px; }
 }
 .cal-weekdays,
 .cal-grid {
@@ -1772,6 +1805,7 @@ html[data-theme="dark"] .cal-bday { background: linear-gradient(180deg, #293c21,
   .check-toggle,
   .detail-check-bar,
   .detail-pin-bar,
+  .back-to-top,
   .progress-actions,
   .bundle-actions {
     display: none !important;

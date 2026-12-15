@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3117,6 +3117,36 @@ console.log("\n=== 3. 渲染冒烟 ===");
     movieBldDetail.includes("全年 8 部排片") &&
     data.petCrackerCardsHtml().includes("黄金动物饼干"),
     "1.6 浣熊奖品机(任务页)、电影院排片(NPC页+电影院详情)及宠物回礼与黄金饼干(动物页)各归其位且完整渲染");
+
+  /* 31.19 升级链总账 / 鱼塘黄金饼干×2 / 存档精准缺口 / 第一年路线图 / 返回顶部 */
+  const axeObj = data.TOOLS.find((t) => t.id === "axe");
+  const axeSum = data.sumTiersCostAndMats(axeObj.tiers);
+  const axeHtml = data.DETAIL_RENDERERS.tools("axe");
+  log(axeSum.totalGold === 42000 && axeSum.materials.length === 4 && axeHtml.includes("全升级链总账") && axeHtml.includes("42,000"),
+    "工具与建筑升级链准确汇总总金币(斧头 42,000 金)与全套材料并在详情页渲染");
+
+  data.state.artisanProf = false;
+  data.state.fishingPondCracker = true;
+  const legPondHtml = data.DETAIL_RENDERERS.fishing("legend");
+  data.state.fishingPondCracker = false;
+  log(legPondHtml.includes("黄金饼干 ×2") && legPondHtml.includes("10120"),
+    "鱼塘产出速查支持黄金动物饼干 ×2 实时双倍换算（传说之鱼陈酿鱼籽 5060 → 10120）");
+
+  store.clear();
+  data.applyStardewSaveXml("<SaveGame><player><name>缺口农夫</name><friendshipData><item><key><string>Abigail</string></key><value><Friendship><Points>1750</Points></Friendship></value></item></friendshipData><fishCaught><item><key><string>(O)163</string></key><value><ArrayOfInt><int>1</int><int>50</int></ArrayOfInt></value></item></fishCaught></player><currentSeason>spring</currentSeason><year>1</year><dayOfMonth>10</dayOfMonth></SaveGame>");
+  const adv2 = data.saveAdvisorData();
+  const adv2Html = data.buildSaveAdvisorHtml();
+  log(adv2.unmaxedFriends.some((u) => u.id === "abigail" && u.hearts === 7) &&
+    adv2Html.includes("临近满心村民") && adv2Html.includes("未钓之鱼"),
+    "存档体检升级支持展示临近满心村民(阿比盖尔 7/8 心)与未钓之鱼/未做料理缺口");
+  store.clear();
+
+  const springDashY1 = data.buildSeasonDashboardHtml("春", "全部");
+  const idxHtmlSrc = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  log(Object.keys(data.YEAR1_ROADMAP).length === 4 &&
+    springDashY1.includes("第 1 年开荒关键节点") && springDashY1.includes("复活节囤草莓种子") &&
+    idxHtmlSrc.includes('id="backToTop"'),
+    "第 1 年四季开荒关键节点路线图接入本季清单，且页面内置右下角一键返回顶部按钮");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

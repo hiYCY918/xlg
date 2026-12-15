@@ -374,7 +374,7 @@ function moduleIconHtml(m) {
  * ============================================================ */const state = {
   crops: "全部", cropSort: "default", cropProf: "none", cropFert: "none", cropProc: "raw",
   collect: "全部",
-  fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false, fishingPondOnly: false,
+  fishingLoc: "全部", fishingSeason: "全部", fishingTodo: false, fishingPondOnly: false, fishingPondCracker: false,
   mining: "全部", combat: "全部",
   npc: "全部",
   quests: "全部", events: "全部",
@@ -584,9 +584,14 @@ function fishPondSection(fishId) {
   const p = FISH_POND_MAP.get(fishId);
   if (!p) return "";
   const art = state.artisanProf ? 1.4 : 1;
+  const mult = state.fishingPondCracker ? 2 : 1;
   const agedPrice = p.aged > 0 ? Math.round(p.aged * art) : 0;
+  const agedTotal = agedPrice * mult;
+  const tagParts = [];
+  if (state.artisanProf) tagParts.push("工匠 +40%");
+  if (state.fishingPondCracker) tagParts.push("黄金饼干 ×2");
   const agedText = p.aged > 0
-    ? (agedPrice + " 金" + (state.artisanProf ? "（含工匠 +40%，基础 " + p.aged + " 金）" : "") + (fishId === "sturgeon" ? " · 鱼子酱" : ""))
+    ? (agedTotal + " 金" + (tagParts.length ? "（" + tagParts.join(" + ") + "，基础 " + p.aged + " 金）" : "") + (fishId === "sturgeon" ? " · 鱼子酱" : ""))
     : "不产鱼籽";
   return detailSection("鱼塘养殖与高价值副产物",
     kvGrid([
@@ -635,7 +640,15 @@ function renderFishing() {
       (v) => { state.fishingPondOnly = v; renderFishing(); }
     )
   );
-  if (!isPond) {
+  if (isPond) {
+    toolbar.append(
+      chipBar(
+        [{ value: false, label: "普通产量" }, { value: true, label: "已喂黄金动物饼干（×2）" }],
+        !!state.fishingPondCracker,
+        (v) => { state.fishingPondCracker = v; renderFishing(); }
+      )
+    );
+  } else {
     toolbar.append(
       chipBar(
         FISH_LOCS.map((l) => ({ value: l, label: l === "全部" ? "全部水域" : l })),
@@ -656,14 +669,18 @@ function renderFishing() {
   grid.className = "grid";
   if (isPond) {
     const art = state.artisanProf ? 1.4 : 1;
+    const mult = state.fishingPondCracker ? 2 : 1;
     grid.innerHTML = list.map(({ pond: p, fish: f }) => {
-      const aged = p.aged > 0 ? Math.round(p.aged * art) : 0;
+      const aged = p.aged > 0 ? Math.round(p.aged * art) * mult : 0;
+      const tags = [];
+      if (state.artisanProf) tags.push("工匠");
+      if (state.fishingPondCracker) tags.push("饼干×2");
       return `
       <div ${cardAttrs(f.id)}>
         ${itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON)}
         <h3>${esc(f.name)}</h3>
         <div><span class="badge blue">容量 ${p.cap} 条</span> <span class="badge brown">繁殖 ${esc(p.breed)}</span>${p.water !== "标准" ? ` <span class="badge green">${esc(p.water)}水</span>` : ""}</div>
-        <div class="meta">陈酿鱼籽：${aged > 0 ? `<b class="gold-text">${aged} 金</b>${state.artisanProf ? "（工匠）" : ""}` : "不产鱼籽"}</div>
+        <div class="meta">陈酿鱼籽：${aged > 0 ? `<b class="gold-text">${aged.toLocaleString("zh-CN")} 金</b>${tags.length ? "（" + tags.join("+") + "）" : ""}` : "不产鱼籽"}</div>
         <div class="meta">特色副产：<span class="chip-list">${p.drops.map(linkChip).join("")}</span></div>
         <div class="foot muted">${esc(p.tip)}</div>
       </div>`;
@@ -2727,9 +2744,29 @@ function parseStardewSaveXml(xmlText) {
   }
   const friendBlock = xmlBlock(playerXml, "friendshipData");
   let greatFriends = 0;
-  for (const m of friendBlock.matchAll(/<Points>(\d+)<\/Points>/g)) {
-    if (Number(m[1]) >= 2000) greatFriends++;
+  const npcByEng = new Map();
+  NPCS.forEach((n) => {
+    if (!NPC_SCHEDULES[n.id]) return;
+    const key = n.id === "rasmodius" ? "wizard" : n.id;
+    npcByEng.set(key, n);
+  });
+  const friendPts = new Map();
+  for (const m of friendBlock.matchAll(/<item>\s*<key>\s*<string>([^<]+)<\/string>\s*<\/key>\s*<value>\s*<Friendship>[\s\S]*?<Points>(\d+)<\/Points>[\s\S]*?<\/Friendship>\s*<\/value>\s*<\/item>/g)) {
+    const k = m[1].trim().toLowerCase();
+    const pts = Number(m[2]) || 0;
+    friendPts.set(k, pts);
+    if (pts >= 2000) greatFriends++;
   }
+  const unmaxedFriends = [];
+  npcByEng.forEach((n, engKey) => {
+    const pts = friendPts.get(engKey) || 0;
+    const needHearts = n.marriageable ? 8 : 10;
+    const hearts = Math.floor(pts / 250);
+    if (hearts < needHearts) {
+      unmaxedFriends.push({ id: n.id, name: n.name, hearts, needHearts });
+    }
+  });
+  unmaxedFriends.sort((a, b) => (b.hearts / b.needHearts) - (a.hearts / a.needHearts));
   const lvSum = ["farmingLevel", "fishingLevel", "foragingLevel", "miningLevel", "combatLevel"]
     .reduce((s, tag) => s + Math.min(10, Number(xmlTagText(playerXml, tag)) || 0), 0);
   const farmerLevel = Math.min(25, Math.floor(lvSum / 2));
@@ -2745,6 +2782,7 @@ function parseStardewSaveXml(xmlText) {
     goldenClock,
     slayerDone,
     greatFriends: Math.min(34, greatFriends),
+    unmaxedFriends: unmaxedFriends.slice(0, 12),
     farmerLevel,
     stardrops,
     walnutsFound: Math.min(130, walnutsFound),
@@ -4035,7 +4073,7 @@ const REGISTRY = [
         ["购买地点", t.soldby || "—"],
         ["升级档数", t.tiers && t.tiers.length ? t.tiers.length + " 级" : "不可升级"],
       ])) +
-      (t.tiers && t.tiers.length ? detailSection("升级链", tierRows(t)) : "") +
+      (t.tiers && t.tiers.length ? detailSection("升级链", tierRows(t)) + tierTotalSection(t.tiers, "全升级链总账（从初阶升至满级）") : "") +
       (t.source ? detailSection("获取方式", `<p>${esc(t.source)}</p>`) : "") +
       detailSection("说明", `<p>${esc(t.tiers && t.tiers.length
         ? "基础工具在游戏开始时获得，可在铁匠铺用金币与金属锭逐级升级；升级同时提升效率与可破坏的对象范围。"
@@ -4052,6 +4090,7 @@ const REGISTRY = [
       .concat((b.tiers || []).flatMap((t) => (t.materials || []).map((m) => m.name))),
     detail: (b) => {
       const isLoc = b.type === "城镇地点";
+      const bTierTotal = b.tiers && b.tiers.length > 1 ? tierTotalSection(b.tiers, "全升级链总账（连升至最高档）") : "";
       return detailHead(itemIconHtml(b.id, b.name, GENERIC_ICON, "icon-lg"), b.name,
         b.type + (b.tiers && b.tiers.length ? " · 可升级 " + b.tiers.length + " 档" : "")) +
         detailSection("数值", kvGrid(isLoc ? [
@@ -4075,6 +4114,7 @@ const REGISTRY = [
         detailSection("说明", `<p>${esc(isLoc
           ? "镇上的固定设施，按营业时间开放；节日或休息日可能不营业。"
           : "在木匠的商店找罗宾建造，通常需要三天完工；部分建筑可以继续升级。")}</p>`) +
+        bTierTotal +
         specialShopSection(b.id) +
         (b.id === "movie-theater"
           ? detailSection("全年 8 部排片 & 村民喜好零食", `<p class="muted">${esc(MOVIE_GUIDE.tip)}</p><div class="dash-list">${MOVIE_GUIDE.movies.map((m) => `<div class="dash-item"><span class="badge brown">${esc(m.season)}</span><b>${esc(m.name)}</b><span class="dash-sub">最爱：${esc(m.loves)} · 零食：<b>${esc(m.snack)}</b></span></div>`).join("")}</div>`)
@@ -4272,7 +4312,33 @@ const REGISTRY = [
   },
 ];
 
-/* 数据数组名 → 数组（在浏览器里等价于全局 const，自检时由数据侧驱动遍历） */
+function sumTiersCostAndMats(tiers) {
+  let totalGold = 0;
+  const matMap = new Map();
+  (tiers || []).forEach((t) => {
+    const g = Number(String(t.cost == null ? "" : t.cost).replace(/,/g, ""));
+    if (Number.isFinite(g) && g > 0) totalGold += g;
+    (t.materials || []).forEach((m) => {
+      if (!m || !m.name) return;
+      matMap.set(m.name, (matMap.get(m.name) || 0) + (Number(m.qty) || 1));
+    });
+  });
+  const materials = [...matMap.entries()].map(([name, qty]) => ({ name, qty }));
+  return { totalGold, materials };
+}
+function tierTotalSection(tiers, title) {
+  if (!Array.isArray(tiers) || tiers.length < 2) return "";
+  const sum = sumTiersCostAndMats(tiers);
+  if (!sum.totalGold && !sum.materials.length) return "";
+  const chips = sum.materials.map((m) =>
+    NAME_INDEX.has(m.name)
+      ? `<span class="chip chip-link" data-goto-module="${esc(NAME_INDEX.get(m.name).module)}" data-goto-id="${esc(NAME_INDEX.get(m.name).id)}" role="button" tabindex="0">${esc(m.name)} ×${m.qty}</span>`
+      : `<span class="chip">${esc(m.name)} ×${m.qty}</span>`
+  ).join("");
+  return detailSection(title || "全升级链总账（连升至满级）",
+    `<p>累计金币：<b class="gold-text">${sum.totalGold.toLocaleString("zh-CN")} 金</b></p>` +
+    (chips ? `<div class="chip-list" style="margin-top:6px">${chips}</div>` : ""));
+}
 const MODULE_DATA = {
   CROPS, COLLECTIBLES, FISH, MINERALS, MONSTERS, QUESTS, NPCS, FESTIVALS, EVENTS,
   BUNDLES, BUNDLE_ROOMS, COOKING, CRAFTING, ARTISAN, ARTIFACTS, MUSEUM_MINERALS, SEEDS, FRUIT_TREES, TREES, ANIMALS,
@@ -5134,6 +5200,10 @@ function saveAdvisorData() {
     .sort((a, b) => b.calc.profit - a.calc.profit)
     .slice(0, 4);
 
+  const missingFish = FISH.filter((f) => !isChecked("fishing", f.id));
+  const missingCooking = COOKING.filter((c) => !isChecked("cooking", c.id));
+  const unmaxedFriends = (sv && Array.isArray(sv.unmaxedFriends)) ? sv.unmaxedFriends : [];
+
   return {
     hasSave: !!sv,
     year: sv ? sv.year : 0,
@@ -5146,6 +5216,9 @@ function saveAdvisorData() {
     nearDone,
     weakest: pf.weakest,
     plantableCrops,
+    missingFish,
+    missingCooking,
+    unmaxedFriends,
   };
 }
 
@@ -5159,6 +5232,24 @@ function buildSaveAdvisorHtml() {
   }
   if (adv.nextMuseum) {
     lines.push(`<div class="dash-item"><span class="badge brown">博物馆里程碑</span><span class="dash-sub">当前 ${adv.donated}/95 件，再捐 <b>${adv.nextMuseum.need - adv.donated}</b> 件可领：${esc(adv.nextMuseum.reward)}</span><button type="button" class="dash-jump-btn" data-dash-jump="artifacts">前往</button></div>`);
+  }
+  if (adv.unmaxedFriends.length) {
+    const fChips = adv.unmaxedFriends.slice(0, 5).map((u) =>
+      `<span class="chip chip-link" data-goto-module="npc" data-goto-id="${esc(u.id)}" role="button" tabindex="0">${esc(u.name)} ${u.hearts}/${u.needHearts}心</span>`
+    ).join(" ");
+    lines.push(`<div class="dash-item"><span class="badge blue">临近满心村民</span><span class="dash-sub">${fChips}</span></div>`);
+  }
+  if (adv.missingFish.length && adv.missingFish.length < FISH.length) {
+    const fishChips = adv.missingFish.slice(0, 5).map((f) =>
+      `<span class="chip chip-link" data-goto-module="fishing" data-goto-id="${esc(f.id)}" role="button" tabindex="0">${esc(f.name)}</span>`
+    ).join(" ");
+    lines.push(`<div class="dash-item"><span class="badge blue">未钓之鱼（余 ${adv.missingFish.length}）</span><span class="dash-sub">${fishChips}</span></div>`);
+  }
+  if (adv.missingCooking.length && adv.missingCooking.length < COOKING.length) {
+    const cookChips = adv.missingCooking.slice(0, 5).map((c) =>
+      `<span class="chip chip-link" data-goto-module="cooking" data-goto-id="${esc(c.id)}" role="button" tabindex="0">${esc(c.name)}</span>`
+    ).join(" ");
+    lines.push(`<div class="dash-item"><span class="badge brown">未做料理（余 ${adv.missingCooking.length}）</span><span class="dash-sub">${cookChips}</span></div>`);
   }
   if (adv.nearDone.length) {
     lines.push(`<div class="dash-item"><span class="badge blue">临门一脚</span><span class="dash-sub">${adv.nearDone.map((x) => `${esc(x.label)}（${x.done}/${x.total}）`).join("、")} 即将满格</span></div>`);
@@ -5348,6 +5439,16 @@ function buildSeasonDashboardHtml(season, weather) {
         </div>`).join("")}</div>`
     : `<p class="muted">本季暂无作物。</p>`;
 
+  const y1List = YEAR1_ROADMAP[d.season] || [];
+  const y1Html = y1List.length
+    ? `<div class="dash-list">${y1List.map((r) => `
+        <div class="dash-item">
+          <span class="dash-date">${esc(r.day)}</span>
+          <b>${esc(r.goal)}</b>
+          <span class="dash-sub">${esc(r.tip)}</span>
+        </div>`).join("")}</div>`
+    : "";
+
   const seasonSprite = { 春: "parsnip", 夏: "melon", 秋: "pumpkin", 冬: "powder-melon" }[d.season] || "parsnip";
   return detailHead(
     itemIconHtml(seasonSprite, `${d.season}季行动清单`, GENERIC_ICON),
@@ -5355,6 +5456,7 @@ function buildSeasonDashboardHtml(season, weather) {
     "联动本机收集包与钓鱼进度，点击任意条目可直接跳至详情"
   ) +
   `<div class="dash-controls"><div class="filter-row">${seasonBtns}</div><div class="filter-row">${weatherBtns}</div></div>` +
+  (y1Html ? detailSection(`第 1 年开荒关键节点（${d.season}季）`, y1Html) : "") +
   detailSection(`本季限定待捐收集包（${d.bundleTodos.length}）`, bundleHtml) +
   detailSection(`当季可钓之鱼（${d.fish.length}）`, fishHtml) +
   detailSection(`当季高收益作物 Top ${d.topCrops.length}`, cropHtml) +
@@ -5883,6 +5985,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const active = $(".nav-item.is-active");
     if (active) ensureNavVisible(active);
   });
+
+  /* 右下角一键返回顶部悬浮按钮 */
+  const btt = $("#backToTop");
+  if (btt) {
+    const syncBtt = () => { btt.hidden = (window.scrollY || 0) < 400; };
+    window.addEventListener("scroll", syncBtt, { passive: true });
+    btt.addEventListener("click", () => {
+      if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    syncBtt();
+  }
 
   /* 卡片 → 详情弹窗（事件委托，新渲染的卡片无需重新绑定） */
   const page = $("#page");
