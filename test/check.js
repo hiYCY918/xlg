@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,buildExtrasGuideHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3109,12 +3109,14 @@ console.log("\n=== 3. 渲染冒烟 ===");
     "存档开档体检报告准确计算星之果实缺口与当季剩余天数可种熟的高收益作物");
   store.clear();
 
+  const movieBldDetail = data.DETAIL_RENDERERS.buildings("movie-theater");
   log(data.RACCOON_AND_PRIZE.raccoon.length === 9 && data.RACCOON_AND_PRIZE.prizeMachine.length === 10 &&
     data.MOVIE_GUIDE.movies.length === 8 && data.PET_AND_CRACKER.pets.length === 3 &&
-    data.buildExtrasGuideHtml("raccoon").includes("浣熊家族") &&
-    data.buildExtrasGuideHtml("movie").includes("嚎叫在雨中") &&
-    data.buildExtrasGuideHtml("pet").includes("黄金动物饼干"),
-    "1.6 浣熊任务与奖品机、电影院 8 部排片及宠物回礼与黄金动物饼干速查完整渲染");
+    data.raccoonPrizeCardsHtml().includes("浣熊家族") &&
+    data.movieGuideCardsHtml().includes("嚎叫在雨中") &&
+    movieBldDetail.includes("全年 8 部排片") &&
+    data.petCrackerCardsHtml().includes("黄金动物饼干"),
+    "1.6 浣熊奖品机(任务页)、电影院排片(NPC页+电影院详情)及宠物回礼与黄金饼干(动物页)各归其位且完整渲染");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

@@ -783,28 +783,92 @@ function renderCombat() {
 }
 
 /* ---- 任务 ---- */
+function raccoonPrizeCardsHtml() {
+  return `
+    <div class="list">
+      <div class="card">
+        <h3>1.6 浣熊家族任务线（大树桩 · 9 轮）</h3>
+        <div class="dash-list" style="margin-top:8px">${RACCOON_AND_PRIZE.raccoon.map((r) => `
+          <div class="dash-item">
+            <span class="badge green">${esc(r.step)}</span>
+            <span class="dash-sub"><b>需求：</b>${esc(r.req)} · <b>奖励：</b>${esc(r.reward)}</span>
+          </div>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h3>镇长家奖品机（22 档核心奖励表）</h3>
+        <div class="dash-list" style="margin-top:8px">${RACCOON_AND_PRIZE.prizeMachine.map((p) => `
+          <div class="dash-item">
+            <span class="badge gold">${esc(p.tier)}</span>
+            <span class="dash-sub"><b>${esc(p.reward)}</b>（${esc(p.note)}）</span>
+          </div>`).join("")}</div>
+      </div>
+    </div>`;
+}
+function movieGuideCardsHtml() {
+  return `
+    <div class="list">
+      <div class="card">
+        <h3>电影院观影好感机制</h3>
+        <p class="desc">${esc(MOVIE_GUIDE.tip)}</p>
+      </div>
+      <div class="card">
+        <h3>全年 8 部轮播排片 & 最爱村民与零食</h3>
+        <div class="dash-list" style="margin-top:8px">${MOVIE_GUIDE.movies.map((m) => `
+          <div class="dash-item">
+            <span class="badge brown">${esc(m.season)}</span>
+            <b>${esc(m.name)}</b>
+            <span class="dash-sub">最爱村民：${esc(m.loves)} · 推荐零食：<b>${esc(m.snack)}</b></span>
+          </div>`).join("")}</div>
+      </div>
+    </div>`;
+}
+function petCrackerCardsHtml() {
+  return `
+    <div class="list">
+      <div class="card">
+        <h3>1.6 宠物 5 心满好感每日回礼（20% 概率）</h3>
+        <div class="dash-list" style="margin-top:8px">${PET_AND_CRACKER.pets.map((p) => `
+          <div class="dash-item">
+            <span class="badge blue">${esc(p.kind)}</span>
+            <span class="dash-sub"><b>回礼：</b>${esc(p.gift)}（${esc(p.tip)}）</span>
+          </div>`).join("")}</div>
+      </div>
+      <div class="card">
+        <h3>黄金动物饼干喂养优先级（永久双倍产出）</h3>
+        <div class="dash-list" style="margin-top:8px">${PET_AND_CRACKER.crackerRank.map((c) => `
+          <div class="dash-item">
+            <span class="badge ${c.rank === "注意" ? "red" : "gold"}">${esc(c.rank)}</span>
+            <b>${esc(c.target)}</b>
+            <span class="dash-sub">${esc(c.effect)} — ${esc(c.note)}</span>
+          </div>`).join("")}</div>
+      </div>
+    </div>`;
+}
+
 function renderQuests() {
   const body = $("#body-quests");
   body.innerHTML = "";
+  const isRaccoon = state.quests === "浣熊与奖品机";
   const types = [...new Set(QUESTS.map((q) => q.type))];
-  const list = QUESTS.filter((q) => state.quests === "全部" || q.type === state.quests);
+  const list = isRaccoon ? [] : QUESTS.filter((q) => state.quests === "全部" || q.type === state.quests);
   const total = updateModuleCount(SECTION.quests);
-  setShown("quests", list.length, total);
+  setShown("quests", isRaccoon ? 2 : list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部" }, ...types.map((t) => ({ value: t, label: t }))],
+    [{ value: "全部", label: "全部" }, ...types.map((t) => ({ value: t, label: t })), { value: "浣熊与奖品机", label: "浣熊与奖品机" }],
     state.quests,
     (v) => { state.quests = v; renderQuests(); }
   ));
-  const racBtn = document.createElement("button");
-  racBtn.type = "button";
-  racBtn.className = "progress-btn";
-  racBtn.textContent = "浣熊家族 & 奖品机速查";
-  racBtn.addEventListener("click", () => openExtrasGuideModal("raccoon"));
-  toolbar.appendChild(controlRow(racBtn));
   body.appendChild(toolbar);
+
+  if (isRaccoon) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = raccoonPrizeCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   const wrap = document.createElement("div");
   wrap.className = "list";
@@ -824,26 +888,28 @@ function npcAvatar(i) { return NPC_AVATARS[i % NPC_AVATARS.length]; }
 function renderNpc() {
   const body = $("#body-npc");
   body.innerHTML = "";
-  const list = NPCS.filter((n) =>
+  const isMovie = state.npc === "电影院喜好";
+  const list = isMovie ? [] : NPCS.filter((n) =>
     state.npc === "全部" || (state.npc === "可婚" ? n.marriageable : !n.marriageable)
   );
   const total = updateModuleCount(SECTION.npc);
-  setShown("npc", list.length, total);
+  setShown("npc", isMovie ? MOVIE_GUIDE.movies.length : list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部" }, { value: "可婚", label: "可结婚" }, { value: "不可婚", label: "不可结婚" }],
+    [{ value: "全部", label: "全部" }, { value: "可婚", label: "可结婚" }, { value: "不可婚", label: "不可结婚" }, { value: "电影院喜好", label: "电影院喜好（8 部）" }],
     state.npc,
     (v) => { state.npc = v; renderNpc(); }
   ));
-  const movBtn = document.createElement("button");
-  movBtn.type = "button";
-  movBtn.className = "progress-btn";
-  movBtn.textContent = "电影院喜好速查";
-  movBtn.addEventListener("click", () => openExtrasGuideModal("movie"));
-  toolbar.appendChild(controlRow(movBtn));
   body.appendChild(toolbar);
+
+  if (isMovie) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = movieGuideCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -1437,20 +1503,29 @@ const ANIMAL_FILTERS = [
 function renderAnimals() {
   const body = $("#body-animals");
   body.innerHTML = "";
-  const list = ANIMALS.filter((a) => state.animals === "全部" || a.type === state.animals);
+  const isPetGuide = state.animals === "宠物与饼干";
+  const list = isPetGuide ? [] : ANIMALS.filter((a) => state.animals === "全部" || a.type === state.animals);
   const total = updateModuleCount(SECTION.animals);
-  setShown("animals", list.length, total);
+  setShown("animals", isPetGuide ? PET_AND_CRACKER.pets.length : list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(chipBar(ANIMAL_FILTERS, state.animals, (v) => { state.animals = v; renderAnimals(); }));
-  const petBtn = document.createElement("button");
-  petBtn.type = "button";
-  petBtn.className = "progress-btn";
-  petBtn.textContent = "宠物回礼 & 黄金饼干";
-  petBtn.addEventListener("click", () => openExtrasGuideModal("pet"));
-  toolbar.appendChild(controlRow(petBtn, hintNode("先建好对应建筑才能在玛妮的牧场购买；除宠物外都会产出可加工的动物制品")));
+  toolbar.appendChild(chipBar(
+    ANIMAL_FILTERS.concat([{ value: "宠物与饼干", label: "宠物回礼 & 黄金饼干" }]),
+    state.animals,
+    (v) => { state.animals = v; renderAnimals(); }
+  ));
+  if (!isPetGuide) {
+    toolbar.appendChild(controlRow(hintNode("先建好对应建筑才能在玛妮的牧场购买；除宠物外都会产出可加工的动物制品")));
+  }
   body.appendChild(toolbar);
+
+  if (isPetGuide) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = petCrackerCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -4000,7 +4075,10 @@ const REGISTRY = [
         detailSection("说明", `<p>${esc(isLoc
           ? "镇上的固定设施，按营业时间开放；节日或休息日可能不营业。"
           : "在木匠的商店找罗宾建造，通常需要三天完工；部分建筑可以继续升级。")}</p>`) +
-        specialShopSection(b.id);
+        specialShopSection(b.id) +
+        (b.id === "movie-theater"
+          ? detailSection("全年 8 部排片 & 村民喜好零食", `<p class="muted">${esc(MOVIE_GUIDE.tip)}</p><div class="dash-list">${MOVIE_GUIDE.movies.map((m) => `<div class="dash-item"><span class="badge brown">${esc(m.season)}</span><b>${esc(m.name)}</b><span class="dash-sub">最爱：${esc(m.loves)} · 零食：<b>${esc(m.snack)}</b></span></div>`).join("")}</div>`)
+          : "");
     },
   },
   {
@@ -4766,8 +4844,18 @@ function initGlobalSearch() {
       state.achTab = act;
       switchModule("achievements");
       renderAchievements();
-    } else if (act.startsWith("extras:")) {
-      openExtrasGuideModal(act.slice(7));
+    } else if (act === "extras:raccoon") {
+      state.quests = "浣熊与奖品机";
+      switchModule("quests");
+      renderQuests();
+    } else if (act === "extras:movie") {
+      state.npc = "电影院喜好";
+      switchModule("npc");
+      renderNpc();
+    } else if (act === "extras:pet") {
+      state.animals = "宠物与饼干";
+      switchModule("animals");
+      renderAnimals();
     } else {
       gotoItem(hit.module, hit.id);
     }
@@ -5554,72 +5642,6 @@ function openShippingModal() {
 }
 
 /* ============================================================
- * 1.6 趣味进阶速查弹窗（浣熊与奖品机 / 电影院喜好 / 宠物回礼与黄金饼干）
- * ============================================================ */
-function buildExtrasGuideHtml(tab) {
-  const cur = tab === "movie" ? "movie" : (tab === "pet" ? "pet" : "raccoon");
-  const tabsHtml = `
-    <div class="filter-row">
-      <button type="button" class="filter-chip${cur === "raccoon" ? " is-active" : ""}" data-extras-tab="raccoon">浣熊任务 & 奖品机</button>
-      <button type="button" class="filter-chip${cur === "movie" ? " is-active" : ""}" data-extras-tab="movie">电影院喜好速查</button>
-      <button type="button" class="filter-chip${cur === "pet" ? " is-active" : ""}" data-extras-tab="pet">宠物回礼 & 黄金饼干</button>
-    </div>`;
-
-  let bodyHtml = "";
-  if (cur === "raccoon") {
-    bodyHtml =
-      detailSection("1.6 浣熊家族任务线（大树桩 · 9 轮）",
-        `<div class="dash-list">${RACCOON_AND_PRIZE.raccoon.map((r) => `
-          <div class="dash-item">
-            <span class="badge green">${esc(r.step)}</span>
-            <span class="dash-sub"><b>需求：</b>${esc(r.req)} · <b>奖励：</b>${esc(r.reward)}</span>
-          </div>`).join("")}</div>`) +
-      detailSection("镇长家奖品机（22 档核心奖励表）",
-        `<div class="dash-list">${RACCOON_AND_PRIZE.prizeMachine.map((p) => `
-          <div class="dash-item">
-            <span class="badge gold">${esc(p.tier)}</span>
-            <span class="dash-sub"><b>${esc(p.reward)}</b>（${esc(p.note)}）</span>
-          </div>`).join("")}</div>`);
-  } else if (cur === "movie") {
-    bodyHtml =
-      detailSection("观影好感机制", `<p>${esc(MOVIE_GUIDE.tip)}</p>`) +
-      detailSection("全年 8 部轮播排片 & 最爱村民",
-        `<div class="dash-list">${MOVIE_GUIDE.movies.map((m) => `
-          <div class="dash-item">
-            <span class="badge brown">${esc(m.season)}</span>
-            <b>${esc(m.name)}</b>
-            <span class="dash-sub">最爱村民：${esc(m.loves)} · 推荐零食：<b>${esc(m.snack)}</b></span>
-          </div>`).join("")}</div>`);
-  } else {
-    bodyHtml =
-      detailSection("1.6 宠物 5 心满好感每日回礼（20% 概率）",
-        `<div class="dash-list">${PET_AND_CRACKER.pets.map((p) => `
-          <div class="dash-item">
-            <span class="badge blue">${esc(p.kind)}</span>
-            <span class="dash-sub"><b>回礼：</b>${esc(p.gift)}（${esc(p.tip)}）</span>
-          </div>`).join("")}</div>`) +
-      detailSection("黄金动物饼干喂养优先级（永久双倍产出）",
-        `<div class="dash-list">${PET_AND_CRACKER.crackerRank.map((c) => `
-          <div class="dash-item">
-            <span class="badge ${c.rank === "注意" ? "red" : "gold"}">${esc(c.rank)}</span>
-            <b>${esc(c.target)}</b>
-            <span class="dash-sub">${esc(c.effect)} — ${esc(c.note)}</span>
-          </div>`).join("")}</div>`);
-  }
-
-  return detailHead(
-    itemIconHtml("book-queen-of-sauce", "1.6 趣味进阶速查", GENERIC_ICON),
-    "1.6 趣味进阶速查",
-    "浣熊家族与奖品机 · 电影院喜好排片 · 宠物回礼与黄金动物饼干优先级"
-  ) +
-  `<div class="dash-controls">${tabsHtml}</div>` +
-  bodyHtml;
-}
-function openExtrasGuideModal(tab) {
-  openPanelModal(buildExtrasGuideHtml(tab));
-}
-
-/* ============================================================
  * 批量种地采购计算器（种子花费 / 洒水器 / 稻草人 / 季节净利）
  * ============================================================ */
 const SPRINKLER_SPECS = [
@@ -6001,11 +6023,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const ptTab = e.target.closest("[data-profit-tab]");
     if (ptTab) {
       openProfitCompareModal(ptTab.dataset.profitTab);
-      return;
-    }
-    const exTab = e.target.closest("[data-extras-tab]");
-    if (exTab) {
-      openExtrasGuideModal(exTab.dataset.extrasTab);
       return;
     }
     const btTiles = e.target.closest("[data-batch-tiles]");
