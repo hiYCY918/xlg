@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,buildExtrasGuideHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -1763,7 +1763,7 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const idxFails = [];
   for (const [countId, label, arr] of groups) {
     const modId = String(countId).replace(/Count$/, "");
-    const hit = idx.filter((e) => e.module === modId).length;
+    const hit = idx.filter((e) => e.module === modId && !e.action).length;
     if (hit !== arr.length) idxFails.push(label + " " + hit + "/" + arr.length);
   }
   const emptyKw = idx.filter((e) => !e.kw || !e.kw.trim()).map((e) => e.module + "/" + e.id);
@@ -3072,6 +3072,49 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(qiIds.length === 10 && qiIds.every((id) => !!data.QI_QUEST_GUIDES[id]) &&
     qiCuisineDetail.includes("齐先生周常攻略与性价比") && qiCuisineDetail.includes("25 齐钻"),
     "全部 10 项齐先生核桃房周常任务均附性价比评级与省时攻略并在详情页渲染");
+
+  /* 31.18 JSON 备份完全体(含待办与职业) / 全局搜索死角补齐 / 存档体检报告 / 1.6 趣味进阶速查 */
+  store.clear();
+  data.togglePin("crafting", "keg");
+  data.setPinQty("crafting", "keg", 4);
+  data.state.artisanProf = true;
+  data.state.profBlacksmith = true;
+  const fullJson = data.progressToJson();
+  data.clearPins();
+  data.state.artisanProf = false;
+  data.state.profBlacksmith = false;
+  store.clear();
+  const fullRes = data.applyProgressText(fullJson);
+  log(fullRes.ok && fullRes.added.addedPins === 1 &&
+    data.readPins().length === 1 && data.readPins()[0].qty === 5 &&
+    data.state.artisanProf === true && data.state.profBlacksmith === true,
+    "JSON v2 备份完整包含本档待办(含数量)与全局技能职业并支持无损恢复");
+  data.state.artisanProf = false;
+  data.state.profBlacksmith = false;
+  store.clear();
+
+  const fullIdx = data.buildIndex();
+  log(data.searchIndexEntries(fullIdx, "粘性收集包").some((e) => e.action === "remix-bundle") &&
+    data.searchIndexEntries(fullIdx, "马笛").some((e) => e.action === "shop") &&
+    data.searchIndexEntries(fullIdx, "特别魅力").some((e) => e.action === "wallet") &&
+    data.searchIndexEntries(fullIdx, "黄金动物饼干").some((e) => e.action === "extras:pet"),
+    "全局搜索完整覆盖混搭收集包、4 大特色商店、钱包物品与 1.6 趣味专题");
+
+  data.applyStardewSaveXml("<SaveGame><player><name>体检农夫</name><mailReceived><string>CF_Fair</string></mailReceived></player><currentSeason>spring</currentSeason><year>1</year><dayOfMonth>20</dayOfMonth></SaveGame>");
+  const adv = data.saveAdvisorData();
+  const advHtml = data.buildSaveAdvisorHtml();
+  log(adv.hasSave && adv.remainDays === 8 && adv.missingStardrops.length === 6 &&
+    adv.plantableCrops.length > 0 && adv.plantableCrops.every((x) => x.calc.growth <= 8) &&
+    advHtml.includes("星之果实缺口") && advHtml.includes("余 8 天"),
+    "存档开档体检报告准确计算星之果实缺口与当季剩余天数可种熟的高收益作物");
+  store.clear();
+
+  log(data.RACCOON_AND_PRIZE.raccoon.length === 9 && data.RACCOON_AND_PRIZE.prizeMachine.length === 10 &&
+    data.MOVIE_GUIDE.movies.length === 8 && data.PET_AND_CRACKER.pets.length === 3 &&
+    data.buildExtrasGuideHtml("raccoon").includes("浣熊家族") &&
+    data.buildExtrasGuideHtml("movie").includes("嚎叫在雨中") &&
+    data.buildExtrasGuideHtml("pet").includes("黄金动物饼干"),
+    "1.6 浣熊任务与奖品机、电影院 8 部排片及宠物回礼与黄金动物饼干速查完整渲染");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

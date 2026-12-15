@@ -798,6 +798,12 @@ function renderQuests() {
     state.quests,
     (v) => { state.quests = v; renderQuests(); }
   ));
+  const racBtn = document.createElement("button");
+  racBtn.type = "button";
+  racBtn.className = "progress-btn";
+  racBtn.textContent = "浣熊家族 & 奖品机速查";
+  racBtn.addEventListener("click", () => openExtrasGuideModal("raccoon"));
+  toolbar.appendChild(controlRow(racBtn));
   body.appendChild(toolbar);
 
   const wrap = document.createElement("div");
@@ -831,6 +837,12 @@ function renderNpc() {
     state.npc,
     (v) => { state.npc = v; renderNpc(); }
   ));
+  const movBtn = document.createElement("button");
+  movBtn.type = "button";
+  movBtn.className = "progress-btn";
+  movBtn.textContent = "电影院喜好速查";
+  movBtn.addEventListener("click", () => openExtrasGuideModal("movie"));
+  toolbar.appendChild(controlRow(movBtn));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -1432,7 +1444,12 @@ function renderAnimals() {
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(ANIMAL_FILTERS, state.animals, (v) => { state.animals = v; renderAnimals(); }));
-  toolbar.appendChild(controlRow(hintNode("先建好对应建筑才能在玛妮的牧场购买；除宠物外都会产出可加工的动物制品")));
+  const petBtn = document.createElement("button");
+  petBtn.type = "button";
+  petBtn.className = "progress-btn";
+  petBtn.textContent = "宠物回礼 & 黄金饼干";
+  petBtn.addEventListener("click", () => openExtrasGuideModal("pet"));
+  toolbar.appendChild(controlRow(petBtn, hintNode("先建好对应建筑才能在玛妮的牧场购买；除宠物外都会产出可加工的动物制品")));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -2075,6 +2092,16 @@ function progressSnapshot() {
     bundle: readBundleProgress(),
     museum: readMuseum(),
     checklist: readChecklist(),
+    pins: readPins(),
+    profs: {
+      cropProf: state.cropProf,
+      profRancher: !!state.profRancher,
+      artisanProf: !!state.artisanProf,
+      artisanFishProf: state.artisanFishProf || "none",
+      artisanTapper: !!state.artisanTapper,
+      profBlacksmith: !!state.profBlacksmith,
+      profGemologist: !!state.profGemologist,
+    },
   };
 }
 function progressToJson() {
@@ -2082,8 +2109,8 @@ function progressToJson() {
 }
 
 /* 校验并归一化外部数据。bundle 只收「包 id → 非负整数下标数组」，
- * museum 只收「名字 → true」，checklist 只收允许的 4 类「id → true」；
- * 其余一律丢弃而不是报错，且完全兼容 v1（不含 checklist）的旧进度文件。 */
+ * museum 只收「名字 → true」，checklist 只收允许的分类「id → true」，
+ * pins 与 profs 为可选扩展字段（完全兼容 v1 与早期 v2 进度文件）。 */
 function normalizeImported(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, reason: "内容不是一个 JSON 对象" };
@@ -2098,8 +2125,9 @@ function normalizeImported(raw) {
   const hasBundle = !!raw.bundle && typeof raw.bundle === "object" && !Array.isArray(raw.bundle);
   const hasMuseum = !!raw.museum && typeof raw.museum === "object" && !Array.isArray(raw.museum);
   const hasChecklist = !!raw.checklist && typeof raw.checklist === "object" && !Array.isArray(raw.checklist);
-  if (!hasBundle && !hasMuseum && !hasChecklist) {
-    return { ok: false, reason: "既没有 bundle、museum，也没有 checklist 字段" };
+  const hasPins = Array.isArray(raw.pins);
+  if (!hasBundle && !hasMuseum && !hasChecklist && !hasPins) {
+    return { ok: false, reason: "既没有 bundle、museum，也没有 checklist 或 pins 字段" };
   }
   const bundle = {};
   if (hasBundle) {
@@ -2122,11 +2150,16 @@ function normalizeImported(raw) {
       if (Object.keys(sub).length) checklist[cat] = sub;
     }
   }
-  return { ok: true, reason: "", bundle: bundle, museum: museum, checklist: checklist };
+  const pins = hasPins
+    ? raw.pins.filter((x) => x && typeof x.mod === "string" && typeof x.id === "string" && SECTION[x.mod])
+        .map((x) => ({ mod: x.mod, id: x.id, qty: Math.max(1, Math.min(999, Math.round(Number(x.qty) || 1))) }))
+    : [];
+  const profs = (raw.profs && typeof raw.profs === "object" && !Array.isArray(raw.profs)) ? raw.profs : null;
+  return { ok: true, reason: "", bundle: bundle, museum: museum, checklist: checklist, pins: pins, profs: profs };
 }
 
 /* 并集合并并落盘。返回新增加了多少，便于给用户一句确切的回执。 */
-function mergeProgress(bundle, museum, checklist) {
+function mergeProgress(bundle, museum, checklist, pins, profs) {
   const cur = readBundleProgress();
   let addedSlots = 0;
   for (const id of Object.keys(bundle || {})) {
@@ -2157,7 +2190,29 @@ function mergeProgress(bundle, museum, checklist) {
     }
   }
   writeChecklist(ck);
-  return { addedSlots: addedSlots, addedDonations: addedDonations, addedChecks: addedChecks };
+
+  let addedPins = 0;
+  if (Array.isArray(pins) && pins.length) {
+    const curPins = readPins();
+    for (let i = 0; i < pins.length; i++) {
+      const p = pins[i];
+      const hit = curPins.find((x) => x.mod === p.mod && x.id === p.id);
+      if (hit) hit.qty = Math.max(hit.qty, p.qty);
+      else { curPins.push({ mod: p.mod, id: p.id, qty: p.qty }); addedPins++; }
+    }
+    writePins(curPins);
+  }
+  if (profs && typeof profs === "object") {
+    if (profs.cropProf === "none" || profs.cropProf === "tiller" || profs.cropProf === "artisan") state.cropProf = profs.cropProf;
+    if (typeof profs.profRancher === "boolean") state.profRancher = profs.profRancher;
+    if (typeof profs.artisanProf === "boolean") state.artisanProf = profs.artisanProf;
+    if (profs.artisanFishProf === "none" || profs.artisanFishProf === "fisher" || profs.artisanFishProf === "angler") state.artisanFishProf = profs.artisanFishProf;
+    if (typeof profs.artisanTapper === "boolean") state.artisanTapper = profs.artisanTapper;
+    if (typeof profs.profBlacksmith === "boolean") state.profBlacksmith = profs.profBlacksmith;
+    if (typeof profs.profGemologist === "boolean") state.profGemologist = profs.profGemologist;
+    saveProfsFromState();
+  }
+  return { addedSlots: addedSlots, addedDonations: addedDonations, addedChecks: addedChecks, addedPins: addedPins };
 }
 
 /* 从文本导入。**任何**输入都只返回 {ok, reason}，不抛异常、失败时不碰存储。 */
@@ -2173,7 +2228,7 @@ function applyProgressText(text) {
   }
   const norm = normalizeImported(raw);
   if (!norm.ok) return norm;
-  const added = mergeProgress(norm.bundle, norm.museum, norm.checklist);
+  const added = mergeProgress(norm.bundle, norm.museum, norm.checklist, norm.pins, norm.profs);
   return { ok: true, reason: "", added: added };
 }
 
@@ -2607,7 +2662,10 @@ function parseStardewSaveXml(xmlText) {
   const perfection = {
     farmer,
     farmName,
-    shipped: Math.min(145, shippedCount),
+    year,
+    season,
+    day,
+    shipped: Math.min(SHIPPING_ITEMS.length, shippedCount),
     obelisks: obeliskSet.size,
     goldenClock,
     slayerDone,
@@ -4594,6 +4652,17 @@ function indexTerms(item) {
 }
 function buildIndex() {
   const out = [];
+  const pushExtra = (module, id, name, extraTerms, action, tagLabel) => {
+    const idLower = String(id || "").toLowerCase();
+    const nameLower = String(name || "").toLowerCase();
+    out.push({
+      module, id, name, nameLower, idLower,
+      idSpace: idLower.replace(/-/g, " "),
+      action: action || "",
+      tagLabel: tagLabel || "",
+      kw: [name, id, idLower.replace(/-/g, " ")].concat(extraTerms || []).filter(Boolean).join(" ").toLowerCase(),
+    });
+  };
   REGISTRY.forEach((sec) => {
     sec.data.forEach((item) => {
       const idLower = String(item.id || "").toLowerCase();
@@ -4609,6 +4678,22 @@ function buildIndex() {
       });
     });
   });
+  /* 补齐搜索死角：混搭收集包 / 公会清除目标 / 4 大特色商店 / 星之果实与钱包 / 1.6 趣味专题 */
+  REMIXED_BUNDLES.forEach((b) => {
+    pushExtra("bundles", b.id, b.name, [b.room, b.replaces, "混搭收集包", "remixed"].concat((b.items || []).map((i) => i.name)), "remix-bundle", "混搭收集包");
+  });
+  SLAYER_GOALS.forEach((g) => {
+    pushExtra("combat", g.id, "公会清除目标 · " + g.name, [g.reward, g.loc, g.effect, "冒险家公会"], "slayer", "公会目标");
+  });
+  SPECIAL_SHOPS.forEach((s) => {
+    pushExtra("locations", s.locId, s.name, [s.where, "特色兑换商店"].concat(s.items.flatMap((i) => [i.get, i.cost, i.when])), "shop", "兑换商店");
+  });
+  WALLET_ITEMS.forEach((w) => {
+    pushExtra("achievements", w.id, w.name, [w.cat, w.source, w.effect], w.cat === "星之果实" ? "stardrops" : "wallet", w.cat);
+  });
+  pushExtra("quests", "extras-raccoon", "1.6 浣熊家族任务线 & 镇长家奖品机", ["浣熊", "大树桩", "奖品机", "奖品券", "星之果茶", "胡萝卜种子", "妖精粉"], "extras:raccoon", "1.6 专题");
+  pushExtra("npc", "extras-movie", "电影院轮播排片 & 村民喜好零食", ["电影院", "电影", "零食", "星之果冰沙", "松露爆米花"], "extras:movie", "1.6 专题");
+  pushExtra("animals", "extras-pet", "1.6 宠物 5 心回礼 & 黄金动物饼干排行", ["宠物", "猫", "狗", "乌龟", "黄金动物饼干", "双倍产出"], "extras:pet", "1.6 专题");
   return out;
 }
 function searchIndexEntries(index, kw) {
@@ -4651,8 +4736,8 @@ function initGlobalSearch() {
       drop.innerHTML = `<div class="search-empty">没有匹配「${esc(q)}」的结果</div>`;
     } else {
       drop.innerHTML = curHits.map((h, i) => `
-        <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-idx="${i}">
-          <span class="mod-tag">${esc(MODULE_LABEL[h.module])}</span>
+        <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="${esc(h.action || "")}" data-idx="${i}">
+          <span class="mod-tag">${esc(h.tagLabel || MODULE_LABEL[h.module])}</span>
           <span class="name">${esc(h.name)}</span>
           <span class="search-id">${esc(h.id)}</span>
         </div>`).join("");
@@ -4662,7 +4747,30 @@ function initGlobalSearch() {
 
   function pickHit(hit) {
     if (!hit) return;
-    gotoItem(hit.module, hit.id);
+    const act = hit.action || "";
+    if (act === "remix-bundle") {
+      state.bundleMode = "remixed";
+      state.bundles = "全部";
+      switchModule("bundles");
+      renderBundles();
+      openDetail("bundles", hit.id);
+    } else if (act === "slayer") {
+      state.combat = "公会目标";
+      switchModule("combat");
+      renderCombat();
+    } else if (act === "shop") {
+      state.locationsShopMode = true;
+      switchModule("locations");
+      renderLocations();
+    } else if (act === "stardrops" || act === "wallet") {
+      state.achTab = act;
+      switchModule("achievements");
+      renderAchievements();
+    } else if (act.startsWith("extras:")) {
+      openExtrasGuideModal(act.slice(7));
+    } else {
+      gotoItem(hit.module, hit.id);
+    }
     curHits = [];
     activeIdx = 0;
     drop.hidden = true;
@@ -4704,7 +4812,7 @@ function initGlobalSearch() {
     const item = e.target.closest(".search-item");
     if (!item) return;
     e.preventDefault();
-    pickHit({ module: item.dataset.module, id: item.dataset.id });
+    pickHit({ module: item.dataset.module, id: item.dataset.id, action: item.dataset.action || "" });
   });
 
   document.addEventListener("click", (e) => {
@@ -4919,6 +5027,63 @@ function buildPerfectionTrackerHtml() {
     </div>`;
 }
 
+function saveAdvisorData() {
+  const sv = readPerfectionMeta();
+  const pf = perfectionTrackerData();
+  const wlSub = readChecklist().wallet || {};
+  const missingStardrops = WALLET_ITEMS.filter((w) => w.cat === "星之果实" && wlSub[w.id] !== true);
+  const donated = museumDonatedCount();
+  const nextMuseum = MUSEUM_REWARDS.find((r) => donated < r.need) || null;
+  const nearDone = pf.items.filter((x) => x.ratio >= 0.6 && x.done < x.total).sort((a, b) => b.ratio - a.ratio).slice(0, 2);
+
+  const curSeason = (sv && sv.season) || state.dashSeason || "春";
+  const curDay = (sv && sv.day) ? Number(sv.day) : 1;
+  const remainDays = Math.max(0, SEASON_DAYS - curDay);
+  const opts = currentCropOpts();
+  const plantableCrops = CROPS.filter((c) => Array.isArray(c.season) && c.season.includes(curSeason))
+    .map((c) => ({ crop: c, calc: cropCalc(c, opts) }))
+    .filter((x) => x.calc.growth > 0 && x.calc.growth <= remainDays)
+    .sort((a, b) => b.calc.profit - a.calc.profit)
+    .slice(0, 4);
+
+  return {
+    hasSave: !!sv,
+    year: sv ? sv.year : 0,
+    season: curSeason,
+    day: curDay,
+    remainDays,
+    missingStardrops,
+    nextMuseum,
+    donated,
+    nearDone,
+    weakest: pf.weakest,
+    plantableCrops,
+  };
+}
+
+function buildSaveAdvisorHtml() {
+  const adv = saveAdvisorData();
+  const lines = [];
+  if (adv.missingStardrops.length) {
+    lines.push(`<div class="dash-item"><span class="badge gold">星之果实缺口</span><span class="dash-sub">还差 <b>${adv.missingStardrops.length}</b> 颗：${adv.missingStardrops.slice(0, 4).map((s) => esc(s.name.replace("星之果实 · ", ""))).join("、")}${adv.missingStardrops.length > 4 ? "…" : ""}</span><button type="button" class="dash-jump-btn" data-dash-jump="stardrops-tab">查看</button></div>`);
+  } else {
+    lines.push(`<div class="dash-item"><span class="badge green">星之果实</span><span class="dash-sub">全部 7 颗星之果实已集齐！</span></div>`);
+  }
+  if (adv.nextMuseum) {
+    lines.push(`<div class="dash-item"><span class="badge brown">博物馆里程碑</span><span class="dash-sub">当前 ${adv.donated}/95 件，再捐 <b>${adv.nextMuseum.need - adv.donated}</b> 件可领：${esc(adv.nextMuseum.reward)}</span><button type="button" class="dash-jump-btn" data-dash-jump="artifacts">前往</button></div>`);
+  }
+  if (adv.nearDone.length) {
+    lines.push(`<div class="dash-item"><span class="badge blue">临门一脚</span><span class="dash-sub">${adv.nearDone.map((x) => `${esc(x.label)}（${x.done}/${x.total}）`).join("、")} 即将满格</span></div>`);
+  }
+  if (adv.hasSave && adv.day > 0) {
+    const cropTxt = adv.plantableCrops.length
+      ? adv.plantableCrops.map((x) => `<span class="chip chip-link" data-goto-module="crops" data-goto-id="${esc(x.crop.id)}" role="button" tabindex="0">${esc(x.crop.name)}</span>`).join(" ")
+      : "本季剩余天数已不足以种熟常规作物，建议囤下季种子或下矿/钓鱼";
+    lines.push(`<div class="dash-item"><span class="badge green">第 ${adv.year || 1} 年${esc(adv.season)} ${adv.day} 日（余 ${adv.remainDays} 天）</span><span class="dash-sub">还来得及种熟的高收益作物：${cropTxt}</span></div>`);
+  }
+  return `<div class="dash-list">${lines.join("")}</div>`;
+}
+
 function buildProgressDashboardHtml() {
   const ov = progressOverviewData();
   const rowsHtml = ov.rows.map((r) => {
@@ -4941,10 +5106,11 @@ function buildProgressDashboardHtml() {
     "社区中心、博物馆与图鉴进度自动存于本机，支持 PC 存档 XML 一键导入与 JSON 跨设备备份"
   ) +
   detailSection("1.6 齐先生完美度追踪仪（Perfection）", buildPerfectionTrackerHtml()) +
+  detailSection("本档体检与下一步行动建议", buildSaveAdvisorHtml()) +
   detailSection("9 大收集系统总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="dashSaveImport"></div>`) +
   detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
-  detailSection("跨设备备份 / 恢复", `<div id="dashProgressIo"></div>`);
+  detailSection("跨设备备份 / 恢复（含待办与职业）", `<div id="dashProgressIo"></div>`);
 }
 function openProgressDashboard() {
   activePanelKind = "progress";
@@ -5388,6 +5554,72 @@ function openShippingModal() {
 }
 
 /* ============================================================
+ * 1.6 趣味进阶速查弹窗（浣熊与奖品机 / 电影院喜好 / 宠物回礼与黄金饼干）
+ * ============================================================ */
+function buildExtrasGuideHtml(tab) {
+  const cur = tab === "movie" ? "movie" : (tab === "pet" ? "pet" : "raccoon");
+  const tabsHtml = `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${cur === "raccoon" ? " is-active" : ""}" data-extras-tab="raccoon">浣熊任务 & 奖品机</button>
+      <button type="button" class="filter-chip${cur === "movie" ? " is-active" : ""}" data-extras-tab="movie">电影院喜好速查</button>
+      <button type="button" class="filter-chip${cur === "pet" ? " is-active" : ""}" data-extras-tab="pet">宠物回礼 & 黄金饼干</button>
+    </div>`;
+
+  let bodyHtml = "";
+  if (cur === "raccoon") {
+    bodyHtml =
+      detailSection("1.6 浣熊家族任务线（大树桩 · 9 轮）",
+        `<div class="dash-list">${RACCOON_AND_PRIZE.raccoon.map((r) => `
+          <div class="dash-item">
+            <span class="badge green">${esc(r.step)}</span>
+            <span class="dash-sub"><b>需求：</b>${esc(r.req)} · <b>奖励：</b>${esc(r.reward)}</span>
+          </div>`).join("")}</div>`) +
+      detailSection("镇长家奖品机（22 档核心奖励表）",
+        `<div class="dash-list">${RACCOON_AND_PRIZE.prizeMachine.map((p) => `
+          <div class="dash-item">
+            <span class="badge gold">${esc(p.tier)}</span>
+            <span class="dash-sub"><b>${esc(p.reward)}</b>（${esc(p.note)}）</span>
+          </div>`).join("")}</div>`);
+  } else if (cur === "movie") {
+    bodyHtml =
+      detailSection("观影好感机制", `<p>${esc(MOVIE_GUIDE.tip)}</p>`) +
+      detailSection("全年 8 部轮播排片 & 最爱村民",
+        `<div class="dash-list">${MOVIE_GUIDE.movies.map((m) => `
+          <div class="dash-item">
+            <span class="badge brown">${esc(m.season)}</span>
+            <b>${esc(m.name)}</b>
+            <span class="dash-sub">最爱村民：${esc(m.loves)} · 推荐零食：<b>${esc(m.snack)}</b></span>
+          </div>`).join("")}</div>`);
+  } else {
+    bodyHtml =
+      detailSection("1.6 宠物 5 心满好感每日回礼（20% 概率）",
+        `<div class="dash-list">${PET_AND_CRACKER.pets.map((p) => `
+          <div class="dash-item">
+            <span class="badge blue">${esc(p.kind)}</span>
+            <span class="dash-sub"><b>回礼：</b>${esc(p.gift)}（${esc(p.tip)}）</span>
+          </div>`).join("")}</div>`) +
+      detailSection("黄金动物饼干喂养优先级（永久双倍产出）",
+        `<div class="dash-list">${PET_AND_CRACKER.crackerRank.map((c) => `
+          <div class="dash-item">
+            <span class="badge ${c.rank === "注意" ? "red" : "gold"}">${esc(c.rank)}</span>
+            <b>${esc(c.target)}</b>
+            <span class="dash-sub">${esc(c.effect)} — ${esc(c.note)}</span>
+          </div>`).join("")}</div>`);
+  }
+
+  return detailHead(
+    itemIconHtml("book-queen-of-sauce", "1.6 趣味进阶速查", GENERIC_ICON),
+    "1.6 趣味进阶速查",
+    "浣熊家族与奖品机 · 电影院喜好排片 · 宠物回礼与黄金动物饼干优先级"
+  ) +
+  `<div class="dash-controls">${tabsHtml}</div>` +
+  bodyHtml;
+}
+function openExtrasGuideModal(tab) {
+  openPanelModal(buildExtrasGuideHtml(tab));
+}
+
+/* ============================================================
  * 批量种地采购计算器（种子花费 / 洒水器 / 稻草人 / 季节净利）
  * ============================================================ */
 const SPRINKLER_SPECS = [
@@ -5769,6 +6001,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const ptTab = e.target.closest("[data-profit-tab]");
     if (ptTab) {
       openProfitCompareModal(ptTab.dataset.profitTab);
+      return;
+    }
+    const exTab = e.target.closest("[data-extras-tab]");
+    if (exTab) {
+      openExtrasGuideModal(exTab.dataset.extrasTab);
       return;
     }
     const btTiles = e.target.closest("[data-batch-tiles]");
