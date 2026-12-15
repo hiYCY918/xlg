@@ -3221,8 +3221,14 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const wallEl = data.renderCollectionWall(data.FISH.slice(0, 4).concat([data.FISH.find((f) => f.id === "legend")]), {
     isDoneFn: (f) => data.isChecked("fishing", f.id),
   });
-  log(wallEl.innerHTML.includes("coll-tile") && wallEl.innerHTML.includes("is-done") && wallEl.innerHTML.includes("is-undone"),
-    "游戏内收藏图鉴墙支持已收集亮彩与未收集暗影剪影切换");
+  const renderBundlesFn = data.REGISTRY.find((s) => s.id === "bundles").render;
+  data.state.viewMode = "grid";
+  renderBundlesFn();
+  const bundleGridOk = registry.get("#body-bundles").children.some((c) => (c.innerHTML || "").includes("bundle-card"));
+  data.state.viewMode = "cards";
+  renderBundlesFn();
+  log(wallEl.innerHTML.includes("coll-tile") && wallEl.innerHTML.includes("is-done") && wallEl.innerHTML.includes("is-undone") && bundleGridOk,
+    "游戏内收藏图鉴墙支持已收集亮彩与未收集暗影剪影切换，且不影响收集包卡片渲染");
 
   const ghViz6 = data.buildGreenhouseGridHtml("iridium6");
   const ghViz4 = data.buildGreenhouseGridHtml("pressure4");

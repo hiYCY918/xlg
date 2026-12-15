@@ -388,6 +388,7 @@ function chipMiniIconHtml(moduleId, id) {
 
 /* 视图密度（卡片视图 / 游戏内收藏图鉴墙） */
 const VIEW_MODE_KEY = "xlg.viewMode.v1";
+const VIEW_MODE_MODS = ["crops", "collect", "fishing", "mining", "cooking", "crafting", "artifacts"];
 function restoreViewMode() {
   const v = readSetting(VIEW_MODE_KEY);
   state.viewMode = v === "grid" ? "grid" : "cards";
@@ -399,7 +400,8 @@ function viewModeToggleBar(onRender) {
     (v) => {
       state.viewMode = v === "grid" ? "grid" : "cards";
       writeSetting(VIEW_MODE_KEY, state.viewMode);
-      onRender();
+      VIEW_MODE_MODS.forEach(rerenderIfRendered);
+      if (typeof onRender === "function" && !VIEW_MODE_MODS.some((id) => renderedModules.has(id))) onRender();
     }
   );
 }
@@ -1362,19 +1364,6 @@ function renderBundles() {
   row.appendChild(bundleBtns);
   row.appendChild(pa.panel);
   body.appendChild(row);
-  const viewRow = document.createElement("div");
-  viewRow.className = "toolbar";
-  viewRow.appendChild(viewModeToggleBar(renderArtifacts));
-  body.appendChild(viewRow);
-
-  if (state.viewMode === "grid") {
-    body.appendChild(renderCollectionWall(list, {
-      isDoneFn: (a) => isDonated(a.name),
-      subFn: (a) => `售价 ${a.sell} 金`,
-      emptyText: state.artifactsTodo ? "全部古物均已捐赠完毕" : "暂无古物数据",
-    }));
-    return;
-  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
