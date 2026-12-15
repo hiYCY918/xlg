@@ -4807,9 +4807,9 @@ function gotoItem(moduleId, itemId) {
   writeSetting(LAST_MODULE_KEY, moduleId);
   setRouteHash(moduleId, itemId);
   const body = $(`#body-${moduleId}`);
+  document.querySelectorAll(".is-highlight").forEach((n) => n.classList.remove("is-highlight"));
   const el = body && itemId ? body.querySelector(`[data-id="${itemId}"]`) : null;
   if (el) {
-    el.classList.remove("is-highlight");
     void el.offsetWidth;   // 重新触发动画
     el.classList.add("is-highlight");
     if (typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -4985,6 +4985,17 @@ function initGlobalSearch() {
     }).filter(Boolean);
   }
 
+  function highlightMatchHtml(text, q) {
+    const raw = String(text || "");
+    const needle = String(q || "").trim();
+    if (!needle) return esc(raw);
+    const idx = raw.toLowerCase().indexOf(needle.toLowerCase());
+    if (idx < 0) return esc(raw);
+    return esc(raw.slice(0, idx)) +
+      `<mark class="search-mark">${esc(raw.slice(idx, idx + needle.length))}</mark>` +
+      esc(raw.slice(idx + needle.length));
+  }
+
   function renderDrop(kw) {
     const q = String(kw || "").trim().toLowerCase();
     if (!q) {
@@ -5008,7 +5019,7 @@ function initGlobalSearch() {
       drop.innerHTML = curHits.map((h, i) => `
         <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="${esc(h.action || "")}" data-idx="${i}">
           <span class="mod-tag">${esc(h.tagLabel || MODULE_LABEL[h.module])}</span>
-          <span class="name">${esc(h.name)}</span>
+          <span class="name">${highlightMatchHtml(h.name, q)}</span>
           <span class="search-id">${esc(h.id)}</span>
         </div>`).join("");
     }

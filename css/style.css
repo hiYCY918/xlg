@@ -214,7 +214,17 @@ body::before {
 }
 .search-item:last-child { border-bottom: none; }
 .search-item:hover,
-.search-item.is-active { background: #f6ecd7; }
+.search-item.is-active {
+  background: #f6ecd7;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.search-mark {
+  background: #ffe08a;
+  color: #6b2b06;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-weight: 800;
+}
 .search-item .mod-tag {
   font-size: 12px;
   color: var(--wood);
@@ -586,15 +596,52 @@ body::before {
 .npc-fallback { font-size: 28px; line-height: 1; }
 .modal-head .item-icon { margin: 0; flex: 0 0 auto; }
 
-/* 高亮（全局搜索跳转） */
-.card.is-highlight {
-  outline: 3px solid var(--gold);
+/* 高亮（全局搜索跳转）：与羊皮纸/木框拉开强对比，并用顶部角标与光晕锁定目标 */
+.card.is-highlight,
+.list-item.is-highlight {
+  position: relative;
+  z-index: 3;
+  border-color: #d94e1f;
+  outline: 3px solid #ff6b1a;
   outline-offset: 2px;
-  animation: pulse 1.2s ease 2;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffe08a 100%);
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 6px rgba(255, 107, 26, 0.30),
+    0 12px 28px rgba(217, 78, 31, 0.32);
+  animation: pulse 0.85s ease 3;
+}
+.card.is-highlight::after,
+.list-item.is-highlight::after {
+  content: "搜索定位";
+  position: absolute;
+  top: -12px;
+  left: 14px;
+  z-index: 4;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  line-height: 1.4;
+  color: #fff;
+  background: linear-gradient(180deg, #ff7b29, #d94e1f);
+  box-shadow: 0 2px 8px rgba(217, 78, 31, 0.45);
+  pointer-events: none;
 }
 @keyframes pulse {
-  0%, 100% { box-shadow: var(--shadow); }
-  50% { box-shadow: 0 0 0 6px rgba(224, 165, 58, 0.35); }
+  0%, 100% {
+    transform: translateY(-3px) scale(1);
+    box-shadow:
+      0 0 0 6px rgba(255, 107, 26, 0.30),
+      0 12px 28px rgba(217, 78, 31, 0.32);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.022);
+    box-shadow:
+      0 0 0 13px rgba(255, 107, 26, 0.46),
+      0 16px 34px rgba(217, 78, 31, 0.44);
+  }
 }
 
 /* ===== 徽章 ===== */
@@ -1296,11 +1343,6 @@ body::before {
   border-color: var(--accent-soft);
   box-shadow: 0 10px 24px rgba(107, 69, 38, 0.2);
 }
-.list-item.is-highlight {
-  outline: 3px solid var(--gold);
-  outline-offset: 2px;
-  animation: pulse 1.2s ease 2;
-}
 
 /* ===== 键盘可达性 ===== */
 .card.clickable:focus-visible,
@@ -1616,6 +1658,25 @@ html[data-theme="dark"] .topbar-btn:hover,
 html[data-theme="dark"] .search-item:hover,
 html[data-theme="dark"] .search-item.is-active {
   background: #3d3228;
+}
+html[data-theme="dark"] .search-mark {
+  background: #705019;
+  color: #ffe599;
+}
+html[data-theme="dark"] .card.is-highlight,
+html[data-theme="dark"] .list-item.is-highlight {
+  border-color: #ff9f43;
+  outline-color: #ffb84d;
+  background: linear-gradient(180deg, #4b3614 0%, #36250d 100%);
+  box-shadow:
+    0 0 0 6px rgba(255, 168, 52, 0.34),
+    0 12px 28px rgba(0, 0, 0, 0.58);
+}
+html[data-theme="dark"] .card.is-highlight::after,
+html[data-theme="dark"] .list-item.is-highlight::after {
+  background: linear-gradient(180deg, #ffb84d, #e07a16);
+  color: #1c1308;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 html[data-theme="dark"] .search-item .mod-tag,
 html[data-theme="dark"] .dash-date {
