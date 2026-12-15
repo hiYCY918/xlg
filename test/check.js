@@ -26,7 +26,8 @@ const log = (ok, msg) => {
 
 /* ---------- 1. 语法检查 ---------- */
 console.log("=== 1. JS 语法 ===");
-for (const f of ["js/data.js", "js/icons.js", "js/main.js"]) {
+const APP_JS_FILES = ["js/core.js", "js/storage.js", "js/renderers.js", "js/panels.js", "js/main.js"];
+for (const f of ["js/data.js", "js/icons.js"].concat(APP_JS_FILES)) {
   try {
     new Function(fs.readFileSync(path.join(root, f), "utf8"));
     log(true, f + " 语法正常");
@@ -124,9 +125,8 @@ globalThis.localStorage = {
 for (const id of ["nav", "page", "globalSearch", "searchDrop", "modal", "modalClose", "modalContent"]) registry.set("#" + id, new El("div"));
 
 const src =
-  fs.readFileSync(path.join(root, "js/data.js"), "utf8") + "\n" +
-  fs.readFileSync(path.join(root, "js/icons.js"), "utf8") + "\n" +
-  fs.readFileSync(path.join(root, "js/main.js"), "utf8") + "\n" +
+  ["js/data.js", "js/icons.js"].concat(APP_JS_FILES)
+    .map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n") + "\n" +
   "; return {CROPS,COLLECTIBLES,FISH,MINERALS,MONSTERS,QUESTS,NPCS,FESTIVALS,EVENTS," +
   "cropProfit,cropHarvests,cropGrowthDays,DETAIL_RENDERERS,CROP_SEASON_FILTERS,FISH_LOCS," +
   "MODULES,REGISTRY,MODULE_DATA,buildIndex,BUNDLES,BUNDLE_ROOMS,BUNDLE_ITEM_INDEX,BUNDLE_USES," +
@@ -2484,19 +2484,19 @@ console.log("\n=== 3. 渲染冒烟 ===");
     (headBad.length ? "：" + headBad.slice(0, 6).join("；") : ""));
 
   /* 那个只吐 emoji 的旧助手不该再被用到（留成死代码会诱使人再用它） */
-  const mainSrc2 = fs.readFileSync(path.join(__dirname, "..", "js", "main.js"), "utf8");
-  log(!/emojiIcon\s*\(/.test(mainSrc2),
+  const allAppJsSrc = APP_JS_FILES.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
+  log(!/emojiIcon\s*\(/.test(allAppJsSrc),
     "已移除只吐 emoji 的 emojiIcon 助手（避免又有人拿它当模块图标）");
 
   /* ---------- 29.8 行内标签（文字形式） ----------
-   * 卡片上「生日 / 地点 / 售价…」这些标签现在的形态是**文字**，由 main.js 的 label() 生成。
+   * 卡片上「生日 / 地点 / 售价…」这些标签现在的形态是**文字**，由 core.js 的 label() 生成。
    * 演进：emoji → 游戏贴图（两步）→ 文字。这一步要守住三件事：
    *   ① 标签确实是文字、且带全角冒号（与正文中文标点一致）；
    *   ② 不得退回图标版 —— 贴图那版的问题不是难看，而是**图标本身不说明它是什么**
    *      （map-tab 地图与 weather-icon 天气很容易认混），而且 emoji 那版还随系统字体变样；
    *   ③ 文案里不得有裸露的标签 emoji（只能作为兜底参数或数据出现）。
    * 之所以要断言：这三类退化都不会报错、不会白屏，只会「悄悄变回原样」。 */
-  const labelSrc = fs.readFileSync(path.join(__dirname, "..", "js", "main.js"), "utf8");
+  const labelSrc = allAppJsSrc;
   const labelCss = fs.readFileSync(path.join(__dirname, "..", "css", "style.css"), "utf8");
 
   /* ① 有 label() 调用，标签文本都非空 */

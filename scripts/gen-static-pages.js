@@ -70,10 +70,9 @@ globalThis.localStorage = {
 };
 
 /* ---------- 加载站点代码 ---------- */
+const JS_FILES = ["js/data.js", "js/icons.js", "js/core.js", "js/storage.js", "js/renderers.js", "js/panels.js", "js/main.js"];
 const src =
-  fs.readFileSync(path.join(ROOT, "js/data.js"), "utf8") + "\n" +
-  fs.readFileSync(path.join(ROOT, "js/icons.js"), "utf8") + "\n" +
-  fs.readFileSync(path.join(ROOT, "js/main.js"), "utf8") + "\n" +
+  JS_FILES.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n") + "\n" +
   "; return {REGISTRY,MODULE_DATA,MODULES,DETAIL_RENDERERS,esc};";
 
 let api;
