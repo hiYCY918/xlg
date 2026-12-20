@@ -1655,8 +1655,8 @@ function initGlobalSearch() {
 
   function cmdSpriteHtml(h) {
     let src = "";
-    if (h.action === "artisan-compare") src = "item-keg";
-    else if (h.action === "dungeon-guide") src = "item-galaxy-sword";
+    if (h.action === "artisan-compare") src = "keg";
+    else if (h.action === "dungeon-guide") src = "galaxy-sword";
     else if (h.action === "marriage-perks") src = "npc-" + h.id;
     else {
       const sec = SECTION[h.module];
