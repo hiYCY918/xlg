@@ -76,6 +76,7 @@ class El {
   }
 }
 const document = {
+  documentElement: new El("html"),
   body: new El("body"),
   createElement(t) { const e = new El(t); allEls.push(e); return e; },
   createElementNS() { return new El("svg"); },
@@ -153,7 +154,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml,navigateModuleSmooth,navOrderIndex,moveNavPill," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3346,6 +3347,23 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(data.DUNGEON_GUIDES.length === 3 && dgHtml.includes("头骨钥匙") && dgHtml.includes("魔法糖冰棍") && dgHtml.includes("火山晶石") &&
     data.MARRIAGE_PERKS.length === 12 && mpHtml.includes("魔法靴子") && mpHtml.includes("青蛙玻璃生态缸"),
     "下矿三副本终局速查（普通矿井/骷髅洞穴/火山锻造）与 12 位配偶婚后福利 & 14 心奖励完整渲染");
+
+  /* 31.25 丝滑页面切换（View Transitions 方向感知 / 侧栏滑动指示胶囊 / 去重渲染 / 离屏虚拟化 / 减弱动态兼容） */
+  data.navigateModuleSmooth("crops");
+  data.navigateModuleSmooth("npc");
+  const dirDown = document.documentElement.dataset.navDir;
+  data.navigateModuleSmooth("seeds");
+  const dirUp = document.documentElement.dataset.navDir;
+  const cssV122 = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
+  const mainV122 = fs.readFileSync(path.join(root, "js", "main.js"), "utf8");
+  log(dirDown === "down" && dirUp === "up" && data.currentModuleId() === "seeds" &&
+    data.navOrderIndex("crops") < data.navOrderIndex("npc") &&
+    mainV122.includes("startViewTransition") &&
+    cssV122.includes("::view-transition-new(main-stage)") &&
+    cssV122.includes(".nav-pill") &&
+    cssV122.includes("content-visibility: auto") &&
+    cssV122.includes("prefers-reduced-motion: reduce"),
+    "丝滑页面切换完备（方向感知 View Transitions / 侧栏滑动指示胶囊 / 离屏卡片虚拟化 / 减弱动态兼容）");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

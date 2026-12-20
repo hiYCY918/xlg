@@ -1034,6 +1034,12 @@ const NAV_GROUPS = [
 
 function buildNav() {
   const nav = $("#nav");
+  /* 丝滑跟随滑动指示胶囊（绝对定位，脱离文档流，不影响木板缝 44px 周期对齐） */
+  const pill = document.createElement("div");
+  pill.className = "nav-pill";
+  pill.setAttribute("aria-hidden", "true");
+  nav.appendChild(pill);
+
   /* 侧栏小标题：窄屏的图标条模式里由 CSS 隐藏 */
   const title = document.createElement("div");
   title.className = "nav-title";
@@ -1054,7 +1060,7 @@ function buildNav() {
     b.innerHTML = moduleIconHtml(m) +
       `<span class="nav-label">${esc(m.label)}</span>` +
       `<span class="nav-count">${count}</span>`;
-    b.addEventListener("click", () => gotoItem(m.id, null));
+    b.addEventListener("click", () => navigateModuleSmooth(m.id));
     nav.appendChild(b);
     rendered.add(m.id);
   }
@@ -1203,28 +1209,137 @@ function ensureNavVisible(btn) {
 
   /* 横向：装在窄屏顶部的那条 */
   if (typeof nav.scrollWidth === "number" && nav.scrollWidth > nav.clientWidth + 1) {
-    if (br.left < nr.left) nav.scrollLeft -= (nr.left - br.left) + 8;
-    else if (br.right > nr.right) nav.scrollLeft += (br.right - nr.right) + 8;
+    let nextL = nav.scrollLeft;
+    if (br.left < nr.left + 12) nextL -= (nr.left + 12 - br.left) + 12;
+    else if (br.right > nr.right - 12) nextL += (br.right - (nr.right - 12)) + 12;
+    if (nextL !== nav.scrollLeft) {
+      if (typeof nav.scrollTo === "function") nav.scrollTo({ left: nextL, behavior: "smooth" });
+      else nav.scrollLeft = nextL;
+    }
   }
   /* 纵向：装在宽屏左侧的那一列 */
   if (typeof nav.scrollHeight === "number" && nav.scrollHeight > nav.clientHeight + 1) {
-    if (br.top < nr.top) nav.scrollTop -= (nr.top - br.top) + 8;
-    else if (br.bottom > nr.bottom) nav.scrollTop += (br.bottom - nr.bottom) + 8;
+    let nextT = nav.scrollTop;
+    if (br.top < nr.top + 12) nextT -= (nr.top + 12 - br.top) + 12;
+    else if (br.bottom > nr.bottom - 12) nextT += (br.bottom - (nr.bottom - 12)) + 12;
+    if (nextT !== nav.scrollTop) {
+      if (typeof nav.scrollTo === "function") nav.scrollTo({ top: nextT, behavior: "smooth" });
+      else nav.scrollTop = nextT;
+    }
   }
 }
 
-function switchModule(id) {
+const NAV_VISUAL_ORDER = (() => {
+  const list = [];
+  NAV_GROUPS.forEach((g) => g.modules.forEach((id) => { if (list.indexOf(id) < 0) list.push(id); }));
+  MODULES.forEach((m) => { if (list.indexOf(m.id) < 0) list.push(m.id); });
+  return list;
+})();
+function navOrderIndex(id) {
+  const i = NAV_VISUAL_ORDER.indexOf(id);
+  return i >= 0 ? i : 0;
+}
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function moveNavPill(btn, instant) {
+  const nav = $("#nav");
+  if (!nav || !btn || typeof btn.offsetTop !== "number" || typeof btn.offsetWidth !== "number") return;
+  if (!btn.offsetWidth || !btn.offsetHeight) return;
+  const pill = typeof nav.querySelector === "function" ? nav.querySelector(".nav-pill") : null;
+  if (!pill) return;
+  const firstTime = !nav.classList.contains("has-nav-pill");
+  if (instant || firstTime) pill.style.transition = "none";
+  pill.style.width = btn.offsetWidth + "px";
+  pill.style.height = btn.offsetHeight + "px";
+  pill.style.transform = `translate3d(${btn.offsetLeft}px, ${btn.offsetTop}px, 0)`;
+  nav.classList.add("has-nav-pill");
+  pill.classList.add("is-ready");
+  if (instant || firstTime) {
+    void pill.offsetWidth;
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { pill.style.transition = ""; });
+    else pill.style.transition = "";
+  }
+}
+
+let activePageTransition = null;
+function switchModule(id, opts) {
+  const o = opts || {};
+  const prevId = currentModuleId();
   ensureModuleRendered(id);
   MODULES.forEach((m) => {
     const active = m.id === id;
     const sec = $(`#module-${m.id}`);
-    if (sec) sec.hidden = !active;
+    if (sec) {
+      sec.hidden = !active;
+      if (sec.classList) {
+        sec.classList.remove("is-entering");
+        if (active && !o.viaVT && prevId !== id) {
+          void sec.offsetWidth;
+          sec.classList.add("is-entering");
+        }
+      }
+    }
     const navBtn = $(`.nav-item[data-module="${m.id}"]`);
     if (navBtn) {
       navBtn.classList.toggle("is-active", active);
-      if (active) ensureNavVisible(navBtn);
+      if (active) {
+        moveNavPill(navBtn, !!o.instantPill);
+        ensureNavVisible(navBtn);
+      }
     }
   });
+}
+
+/* 丝滑页面切换：
+ * 1. 先在目标 section 仍 hidden 时完成首次懒渲染，避免 View Transition 捕获帧卡顿；
+ * 2. 现代浏览器走原生 View Transitions API（仅对 .page 舞台做方向感知淡入滑动，顶栏与侧栏纹丝不动）；
+ * 3. 快速连点自动跳过上一帧过渡不积压；不支持 API 时优雅回退到三段交错入场动效。 */
+function navigateModuleSmooth(id) {
+  if (!SECTION[id]) return false;
+  const prevId = currentModuleId();
+  if (prevId === id) {
+    setRouteHash(id, null);
+    if (typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
+    return true;
+  }
+  const dir = navOrderIndex(id) >= navOrderIndex(prevId) ? "down" : "up";
+  if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
+    document.documentElement.dataset.navDir = dir;
+  }
+  writeSetting(LAST_MODULE_KEY, id);
+  setRouteHash(id, null);
+  document.querySelectorAll(".is-highlight").forEach((n) => n.classList.remove("is-highlight"));
+  /* 先在隐藏态建好目标模块 DOM，让过渡回调本身 < 1ms */
+  ensureModuleRendered(id);
+
+  if (typeof document !== "undefined" && typeof document.startViewTransition === "function" && !prefersReducedMotion()) {
+    if (activePageTransition && typeof activePageTransition.skipTransition === "function") {
+      try { activePageTransition.skipTransition(); } catch (err) { /* 忽略 */ }
+    }
+    document.documentElement.classList.add("is-page-vt");
+    const t = document.startViewTransition(() => {
+      switchModule(id, { viaVT: true });
+      if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
+    });
+    activePageTransition = t;
+    if (t && t.finished && typeof t.finished.finally === "function") {
+      t.finished.finally(() => {
+        if (activePageTransition === t) {
+          activePageTransition = null;
+          document.documentElement.classList.remove("is-page-vt");
+        }
+      });
+    }
+    return true;
+  }
+
+  switchModule(id);
+  if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
+  return true;
 }
 
 /* 全局搜索跳转前清空该模块筛选，避免目标条目被当前筛选条件挡住（R18）。
@@ -1233,6 +1348,7 @@ function resetModuleFilter(moduleId) {
   const sec = SECTION[moduleId];
   if (!sec) return;
   sec.resetFilter(state);
+  renderedModules.add(moduleId);
   sec.render();
 }
 
@@ -1695,10 +1811,13 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreRoute();
   initGlobalSearch();
 
-  /* 窗口变窄会让当前模块的导航按钮滑出可视区（导航是横向滚动的单行），拉回视野 */
+  /* 窗口变窄会让当前模块的导航按钮滑出可视区（导航是横向滚动的单行），拉回视野并同步指示胶囊 */
   window.addEventListener("resize", () => {
     const active = $(".nav-item.is-active");
-    if (active) ensureNavVisible(active);
+    if (active) {
+      moveNavPill(active, true);
+      ensureNavVisible(active);
+    }
   });
 
   /* 右下角一键返回顶部悬浮按钮 */
@@ -2006,9 +2125,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       closeModal();
       if (SECTION[mod]) {
-        switchModule(mod);
-        writeSetting(LAST_MODULE_KEY, mod);
-        setRouteHash(mod, null, "push");
+        navigateModuleSmooth(mod);
       }
       return;
     }

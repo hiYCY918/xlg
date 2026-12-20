@@ -361,6 +361,8 @@ body::before {
 }
 /* 横排时（窄屏）用首尾 auto margin 居中；竖排时不需要，故限定在纵向媒体查询里 */
 .nav-item {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -379,8 +381,28 @@ body::before {
   text-align: left;
   white-space: nowrap;
   flex: 0 0 auto;
-  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  transition: background 0.16s ease, color 0.18s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
+.nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 7px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, #68a84c, var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 3px 10px rgba(34, 68, 22, 0.32);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+  will-change: transform, width, height;
+}
+.nav-pill.is-ready { opacity: 1; }
 .nav-item .mod-icon { width: 26px; height: 26px; }
 /* 条目数徽标：横排时完全没有地方放，竖排才排得下 */
 .nav-item .nav-count {
@@ -442,6 +464,11 @@ body::before {
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 3px 10px rgba(34, 68, 22, 0.32);
 }
+.nav.has-nav-pill .nav-item.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+.nav-item.is-active:hover { background: transparent; }
 
 /* ===== 页面 / 模块 ===== */
 .page {
@@ -455,10 +482,92 @@ body::before {
   flex: 1 1 auto;
   min-width: 0;
 }
-.module { animation: fadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
 .module[hidden] { display: none; }
+.module.is-entering .module-head {
+  animation: stageInDown 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.module.is-entering .toolbar {
+  animation: stageInDown 0.25s cubic-bezier(0.22, 1, 0.36, 1) 0.025s both;
+}
+.module.is-entering .module-body > :not(.toolbar) {
+  animation: stageInDown 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+html[data-nav-dir="up"] .module.is-entering .module-head,
+html[data-nav-dir="up"] .module.is-entering .toolbar,
+html[data-nav-dir="up"] .module.is-entering .module-body > :not(.toolbar) {
+  animation-name: stageInUp;
+}
+/* 筛选/视图切换轻量入场（如 卡片视图 ↔ 图鉴墙、切换标签） */
+.module-body > .grid,
+.module-body > .list,
+.module-body > .collection-wall,
+.module-body > .cal-wrap {
+  animation: contentGlide 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 正在输入页内过滤词或执行整页 View Transition 时不叠放子容器入场，杜绝连打闪烁与双重位移 */
+.module:has(.page-filter-input:focus) .module-body > .grid,
+.module:has(.page-filter-input:focus) .module-body > .list,
+.module:has(.page-filter-input:focus) .module-body > .collection-wall,
+html.is-page-vt .module-body > .grid,
+html.is-page-vt .module-body > .list,
+html.is-page-vt .module-body > .collection-wall,
+html.is-page-vt .module-body > .cal-wrap {
+  animation: none;
+}
+/* 原生 View Transitions API：仅对主内容舞台做方向感知交叉淡滑，顶栏与木质侧栏全程零闪烁 */
+html.is-page-vt { view-transition-name: none; }
+html.is-page-vt .page { view-transition-name: main-stage; }
+::view-transition-group(main-stage) {
+  animation-duration: 0.24s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(main-stage) {
+  animation: vtOutDown 0.17s cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(main-stage) {
+  animation: vtInDown 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-nav-dir="up"]::view-transition-old(main-stage) { animation-name: vtOutUp; }
+html[data-nav-dir="up"]::view-transition-new(main-stage) { animation-name: vtInUp; }
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stageInDown {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stageInUp {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes contentGlide {
+  from { opacity: 0.35; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes vtOutDown {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-7px); }
+}
+@keyframes vtInDown {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes vtOutUp {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(7px); }
+}
+@keyframes vtInUp {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes maskIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modalSpring {
+  from { opacity: 0; transform: translateY(10px) scale(0.975); }
   to { opacity: 1; transform: none; }
 }
 
@@ -580,6 +689,14 @@ body::before {
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     var(--shadow);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.2s ease;
+}
+.grid .card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 192px;
+}
+.list .list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 112px;
 }
 .card.clickable { cursor: pointer; }
 .card.clickable:hover {
@@ -836,6 +953,7 @@ body::before {
   justify-content: center;
   z-index: 100;
   padding: 20px;
+  animation: maskIn 0.16s ease both;
 }
 .modal-mask[hidden] { display: none; }
 .modal {
@@ -851,7 +969,7 @@ body::before {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     0 28px 80px rgba(32, 22, 12, 0.34);
-  animation: fadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: modalSpring 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .modal.modal-wide {
   max-width: 780px;
@@ -1506,7 +1624,8 @@ body::before {
   /* 导航回到顶部横排：flex 变纵向，nav 排在 .page 之前 */
   .layout { flex-direction: column; align-items: stretch; }
   .nav {
-    position: static;
+    position: relative;
+    top: 0;
     width: auto;
     height: auto;
     flex-direction: row;
@@ -1531,8 +1650,9 @@ body::before {
   /* ⚠️ 必须把名称放回来：上面 ≤1120 的图标条规则把 .nav-label 藏了，
    * 这里只切回横排是不够的——否则手机上是一条"只有图标"的导航（踩过一次） */
   .nav-label { display: inline; }
-  /* 横排是标签页形态，把"轻微上浮"加回来（竖排里它会让选中项压到木板缝上） */
+  /* 横排有滑动指示胶囊时不再单独上浮，保持文字与胶囊严丝合缝 */
   .nav-item.is-active { transform: translateY(-1px); }
+  .nav.has-nav-pill .nav-item.is-active { transform: none; }
 }
 
 @media (max-width: 860px) {
@@ -2692,6 +2812,7 @@ html[data-theme="dark"] .cal-today-banner { background: #2c241d; border-color: #
   align-items: flex-start;
   justify-content: center;
   padding: 10vh 16px 24px;
+  animation: maskIn 0.14s ease both;
 }
 .cmd-mask[hidden] { display: none; }
 .cmd-modal {
@@ -2702,7 +2823,7 @@ html[data-theme="dark"] .cal-today-banner { background: #2c241d; border-color: #
   border-radius: 18px;
   box-shadow: 0 28px 80px rgba(28, 18, 10, 0.42);
   overflow: hidden;
-  animation: fadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: modalSpring 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .cmd-head {
   display: flex;
@@ -2824,5 +2945,23 @@ html[data-theme="dark"] .artcmp-card.is-best { background: linear-gradient(180de
   .cmd-mask { padding: 6vh 10px 16px; }
 }
 @media print {
-  .cmd-mask { display: none !important; }
+  .cmd-mask,
+  .nav-pill { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill,
+  .module.is-entering .module-head,
+  .module.is-entering .toolbar,
+  .module.is-entering .module-body > :not(.toolbar),
+  .module-body > .grid,
+  .module-body > .list,
+  .module-body > .collection-wall,
+  .module-body > .cal-wrap,
+  .modal-mask,
+  .modal,
+  .cmd-mask,
+  .cmd-modal {
+    animation: none !important;
+    transition: none !important;
+  }
 }
