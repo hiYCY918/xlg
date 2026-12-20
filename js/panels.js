@@ -69,6 +69,8 @@ function openPanelModal(html) {
   const content = $("#modalContent");
   const modal = $("#modal");
   if (!content || !modal) return null;
+  const box = $(".modal");
+  if (box && box.classList) box.classList.add("modal-wide");
   content.innerHTML = html;
   modal.hidden = false;
   document.body.style.overflow = "hidden";
@@ -1222,6 +1224,8 @@ function openDetail(moduleId, id) {
   const content = $("#modalContent");
   const modal = $("#modal");
   if (!content || !modal) return;
+  const box = $(".modal");
+  if (box && box.classList) box.classList.remove("modal-wide");
   activeDetailCtx = { moduleId, id };
   recordRecent(moduleId, id);
   const pinned = isPinned(moduleId, id);
