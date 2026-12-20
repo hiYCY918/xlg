@@ -134,7 +134,7 @@ const MUSEUM_REWARDS = [
  * 与收集包、博物馆进度一并纳入 JSON 导出 / 导入（v2，兼容 v1）。
  * ============================================================ */
 const CHECKLIST_KEY = "xlg.checklist.v1";
-const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer", "notes", "wallet", "shipping"];
+const CHECKLIST_CATS = ["fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "slayer", "notes", "wallet", "shipping", "friends"];
 function readChecklist() {
   try {
     const raw = localStorage.getItem(CHECKLIST_KEY);
@@ -177,6 +177,12 @@ function checkedCount(cat) {
   if (cat === "shipping") {
     let n = 0;
     for (let i = 0; i < SHIPPING_ITEMS.length; i++) if (sub[SHIPPING_ITEMS[i].sid] === true) n++;
+    return n;
+  }
+  if (cat === "friends") {
+    const ids = Object.keys(NPC_SCHEDULES);
+    let n = 0;
+    for (let i = 0; i < ids.length; i++) if (sub[ids[i]] === true) n++;
     return n;
   }
   const arr = (SECTION[cat] && SECTION[cat].data) || (cat === "slayer" ? SLAYER_GOALS : (cat === "wallet" ? WALLET_ITEMS : []));
@@ -628,7 +634,7 @@ function parseStardewSaveXml(xmlText) {
   };
 
   /* 2. 图鉴与成就进度（钓鱼 / 料理 / 打造 / 成就 / 书籍 / 金核桃 / 精通 / 公会刷怪 / 秘密纸条 / 星之果实与钱包 / 全出货） */
-  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {}, notes: {}, wallet: {}, shipping: {} };
+  const checklist = { fishing: {}, cooking: {}, crafting: {}, achievements: {}, books: {}, walnuts: {}, mastery: {}, slayer: {}, notes: {}, wallet: {}, shipping: {}, friends: {} };
 
   /* 钓鱼：<fishCaught><item><key><string>(O)163</string></key>（兼容 1.5 <int>163</int>） */
   const fishBlock = xmlBlock(playerXml, "fishCaught");
@@ -819,7 +825,9 @@ function parseStardewSaveXml(xmlText) {
     const pts = friendPts.get(engKey) || 0;
     const needHearts = n.marriageable ? 8 : 10;
     const hearts = Math.floor(pts / 250);
-    if (hearts < needHearts) {
+    if (hearts >= needHearts) {
+      checklist.friends[n.id] = true;
+    } else {
       unmaxedFriends.push({ id: n.id, name: n.name, hearts, needHearts });
     }
   });
@@ -976,6 +984,129 @@ function resetAllProgress() {
   saveProfsFromState();
   saveImportNotice = "";
   return true;
+}
+
+/* ============================================================
+ * 多存档槽位管理（最多 5 档：单人 / 联机 / 1.6 新档随时切换）
+ * 切换时自动保存当前工作态进活跃槽，再完整载入目标槽快照。
+ * ============================================================ */
+const SLOTS_KEY = "xlg.saveSlots.v1";
+const ACTIVE_SLOT_KEY = "xlg.activeSlot.v1";
+const MAX_SAVE_SLOTS = 5;
+
+function readSaveSlots() {
+  try {
+    const raw = localStorage.getItem(SLOTS_KEY);
+    const arr = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((x) => x && typeof x.id === "string" && typeof x.name === "string").slice(0, MAX_SAVE_SLOTS);
+  } catch (err) { return []; }
+}
+function writeSaveSlots(list) {
+  try { localStorage.setItem(SLOTS_KEY, JSON.stringify((list || []).slice(0, MAX_SAVE_SLOTS))); } catch (err) { /* 忽略 */ }
+}
+function getActiveSlotId() {
+  return readSetting(ACTIVE_SLOT_KEY) || "";
+}
+function captureFullSlotData() {
+  return {
+    snapshot: progressSnapshot(),
+    perfection: readPerfectionMeta(),
+  };
+}
+function restoreFullSlotData(data) {
+  resetAllProgress();
+  if (typeof clearPins === "function") clearPins();
+  const snap = data && data.snapshot;
+  if (snap && typeof snap === "object") {
+    const norm = normalizeImported(snap);
+    if (norm.ok) {
+      mergeProgress(norm.bundle, norm.museum, norm.checklist, norm.pins, norm.profs, norm.memo);
+    }
+  }
+  writePerfectionMeta((data && data.perfection) || null);
+}
+function ensureDefaultSlot() {
+  let list = readSaveSlots();
+  let activeId = getActiveSlotId();
+  if (!list.length) {
+    const sv = readPerfectionMeta();
+    const defName = (sv && sv.farmName) ? (sv.farmName + "农场") : "默认存档";
+    const first = { id: "slot-1", name: defName, updatedAt: new Date().toISOString(), data: captureFullSlotData() };
+    list = [first];
+    activeId = first.id;
+    writeSaveSlots(list);
+    writeSetting(ACTIVE_SLOT_KEY, activeId);
+  } else if (!list.some((x) => x.id === activeId)) {
+    activeId = list[0].id;
+    writeSetting(ACTIVE_SLOT_KEY, activeId);
+  }
+  return { list, activeId };
+}
+function syncActiveSlot() {
+  const { list, activeId } = ensureDefaultSlot();
+  const cur = list.find((x) => x.id === activeId);
+  if (cur) {
+    cur.data = captureFullSlotData();
+    cur.updatedAt = new Date().toISOString();
+    writeSaveSlots(list);
+  }
+  return { list, activeId };
+}
+function createSaveSlot(name) {
+  const { list } = syncActiveSlot();
+  if (list.length >= MAX_SAVE_SLOTS) return { ok: false, reason: "最多保存 " + MAX_SAVE_SLOTS + " 个存档槽位" };
+  const cleanName = String(name || "").trim().slice(0, 24) || ("存档 " + (list.length + 1));
+  const id = "slot-" + Date.now() + "-" + (list.length + 1);
+  resetAllProgress();
+  if (typeof clearPins === "function") clearPins();
+  const slot = { id, name: cleanName, updatedAt: new Date().toISOString(), data: captureFullSlotData() };
+  list.push(slot);
+  writeSaveSlots(list);
+  writeSetting(ACTIVE_SLOT_KEY, id);
+  return { ok: true, slot };
+}
+function switchSaveSlot(slotId) {
+  const { list, activeId } = syncActiveSlot();
+  if (slotId === activeId) return { ok: true, changed: false };
+  const target = list.find((x) => x.id === slotId);
+  if (!target) return { ok: false, reason: "未找到该存档槽位" };
+  restoreFullSlotData(target.data);
+  writeSetting(ACTIVE_SLOT_KEY, target.id);
+  return { ok: true, changed: true, slot: target };
+}
+function renameSaveSlot(slotId, newName) {
+  const clean = String(newName || "").trim().slice(0, 24);
+  if (!clean) return false;
+  const { list } = ensureDefaultSlot();
+  const target = list.find((x) => x.id === slotId);
+  if (!target) return false;
+  target.name = clean;
+  writeSaveSlots(list);
+  return true;
+}
+function deleteSaveSlot(slotId) {
+  const { list, activeId } = syncActiveSlot();
+  if (list.length <= 1) return { ok: false, reason: "至少保留 1 个存档槽位" };
+  const next = list.filter((x) => x.id !== slotId);
+  if (next.length === list.length) return { ok: false, reason: "未找到该存档槽位" };
+  writeSaveSlots(next);
+  if (activeId === slotId) {
+    restoreFullSlotData(next[0].data);
+    writeSetting(ACTIVE_SLOT_KEY, next[0].id);
+  }
+  return { ok: true };
+}
+function slotSummaryText(slot) {
+  const snap = slot && slot.data && slot.data.snapshot;
+  if (!snap) return "空白存档";
+  const bSlots = Object.values(snap.bundle || {}).reduce((s, a) => s + (Array.isArray(a) ? a.length : 0), 0);
+  const mus = Object.keys(snap.museum || {}).length;
+  const ck = snap.checklist || {};
+  const ckSum = Object.values(ck).reduce((s, obj) => s + (obj && typeof obj === "object" ? Object.keys(obj).length : 0), 0);
+  const pf = slot.data && slot.data.perfection;
+  const datePart = pf && pf.year && pf.season ? `第${pf.year}年${pf.season}${pf.day || ""}日 · ` : "";
+  return `${datePart}收集包 ${bSlots} 格 · 博物馆 ${mus} 件 · 图鉴 ${ckSum} 项`;
 }
 
 /* 「导出 / 导入 / 重置」控件。收集包与博物馆共用一份（进度本来就是一份文件里的两半），

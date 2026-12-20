@@ -52,7 +52,10 @@ function renderCrops() {
   const opts = currentCropOpts();
   const isCustom = opts.prof !== "none" || opts.fert !== "none" || opts.proc !== "raw";
   const list = sortCrops(
-    CROPS.filter((c) => state.crops === "全部" || c.season.includes(state.crops)),
+    CROPS.filter((c) =>
+      (state.crops === "全部" || c.season.includes(state.crops)) &&
+      matchPageQ(state.cropsQ, [c.name, c.id, c.note].concat(c.season || []))
+    ),
     state.cropSort,
     opts
   );
@@ -66,6 +69,7 @@ function renderCrops() {
     state.crops,
     (v) => { state.crops = v; renderCrops(); }
   ));
+  toolbar.appendChild(controlRow(pageFilterInput("cropsQ", "本页过滤作物名 / 备注…", renderCrops)));
   toolbar.appendChild(controlRow(
     sortSelect(CROP_SORTS, state.cropSort, (v) => {
       state.cropSort = v;
@@ -238,7 +242,8 @@ function renderFishing() {
         const okLoc = state.fishingLoc === "全部" || f.locCat === state.fishingLoc;
         const okSea = state.fishingSeason === "全部" || f.season.includes(state.fishingSeason);
         const okTodo = !state.fishingTodo || !isChecked("fishing", f.id);
-        return okLoc && okSea && okTodo;
+        const okQ = matchPageQ(state.fishingQ, [f.name, f.id, f.location, f.weather, f.time, f.use]);
+        return okLoc && okSea && okTodo && okQ;
       });
   const total = updateModuleCount(SECTION.fishing);
   setShown("fishing", list.length, total);
@@ -272,6 +277,7 @@ function renderFishing() {
         state.fishingSeason,
         (v) => { state.fishingSeason = v; renderFishing(); }
       ),
+      controlRow(pageFilterInput("fishingQ", "本页过滤鱼名 / 水域 / 天气 / 用途…", renderFishing)),
       todoFilterBar("fishing", state.fishingTodo, (v) => { state.fishingTodo = v; renderFishing(); }, "已钓"),
       viewModeToggleBar(renderFishing)
     );
@@ -578,11 +584,17 @@ function renderNpc() {
   const body = $("#body-npc");
   body.innerHTML = "";
   const isMovie = state.npc === "电影院喜好";
-  const list = isMovie ? [] : NPCS.filter((n) =>
-    state.npc === "全部" || (state.npc === "可婚" ? n.marriageable : !n.marriageable)
-  );
+  const list = isMovie ? [] : NPCS.filter((n) => {
+    const okMar = state.npc === "全部" || (state.npc === "可婚" ? n.marriageable : !n.marriageable);
+    const okTodo = !state.npcTodo || (!!NPC_SCHEDULES[n.id] && !isChecked("friends", n.id));
+    const okQ = matchPageQ(state.npcQ, [n.name, n.id, n.location, n.birthday].concat(n.loves || []));
+    return okMar && okTodo && okQ;
+  });
   const total = updateModuleCount(SECTION.npc);
   setShown("npc", isMovie ? MOVIE_GUIDE.movies.length : list.length, total);
+
+  const friendTotal = Object.keys(NPC_SCHEDULES).length;
+  const friendDone = checkedCount("friends");
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
@@ -591,6 +603,17 @@ function renderNpc() {
     state.npc,
     (v) => { state.npc = v; renderNpc(); }
   ));
+  if (!isMovie) {
+    toolbar.appendChild(controlRow(pageFilterInput("npcQ", "本页过滤村民名 / 生日 / 住址 / 最爱礼物…", renderNpc)));
+    toolbar.appendChild(chipBar(
+      [
+        { value: false, label: `全部村民（已满心 ${friendDone}/${friendTotal}）` },
+        { value: true,  label: `只看未满心（${Math.max(0, friendTotal - friendDone)}）` },
+      ],
+      !!state.npcTodo,
+      (v) => { state.npcTodo = v; renderNpc(); }
+    ));
+  }
   body.appendChild(toolbar);
 
   if (isMovie) {
@@ -604,8 +627,11 @@ function renderNpc() {
   grid.className = "grid";
   grid.innerHTML = list.map((n) => {
     const idx = NPCS.indexOf(n);
+    const trackable = !!NPC_SCHEDULES[n.id];
+    const done = trackable && isChecked("friends", n.id);
     return `
-      <div class="card clickable npc-card" data-id="${esc(n.id)}" role="button" tabindex="0">
+      <div class="card clickable npc-card${done ? " is-checked" : ""}" data-id="${esc(n.id)}" role="button" tabindex="0">
+        ${trackable ? checkBtnHtml("friends", n.id, done, "已满心", "标记满心") : ""}
         ${npcIconHtml(n.id, n.name, npcAvatar(idx))}
         <h3>${esc(n.name)}</h3>
         <p class="loc">${label("住址")}${esc(n.location)}</p>
@@ -651,19 +677,31 @@ function calendarSeasonDays(season) {
       festByDay.get(single).push(f);
     }
   });
+  const sv = typeof readPerfectionMeta === "function" ? readPerfectionMeta() : null;
   const days = [];
   for (let d = 1; d <= 28; d++) {
     const wd = (d - 1) % 7;
     const routines = [];
     if (wd === 4 || wd === 6) routines.push("旅行货车");
-    if (wd === 6) routines.push("酱料女皇");
-    else if (wd === 2) routines.push("酱料重播");
+    if (wd === 4) routines.push("科罗布斯·铱洒水器");
+    if (wd === 6) {
+      routines.push("酱料女皇");
+      routines.push("沙漠·翡翠换楼梯");
+    } else if (wd === 2) {
+      routines.push("酱料重播");
+    } else if (wd === 3) {
+      routines.push("沙漠·魔法糖冰棍");
+    }
+    if (s === "春" && d >= 15 && d <= 18) routines.push("树莓季");
+    if (s === "秋" && d >= 8 && d <= 11) routines.push("黑莓季");
+    const isToday = !!(sv && sv.season === s && Number(sv.day) === d);
     days.push({
       day: d,
       weekday: CAL_WEEKDAYS[wd],
       festivals: festByDay.get(d) || [],
       birthdays: bdayByDay.get(d) || [],
       routines: routines,
+      isToday: isToday,
     });
   }
   return days;
@@ -684,11 +722,26 @@ function renderCalendar() {
     (v) => { state.calSeason = v; writeSetting(CAL_SEASON_KEY, v); renderCalendar(); }
   ));
   toolbar.appendChild(chipBar(
-    [{ value: true, label: "显示固定日程（货车/酱料女皇）" }, { value: false, label: "仅看生日与节日" }],
+    [{ value: true, label: "显示固定日程（货车/酱料/铱洒水器/树莓季等）" }, { value: false, label: "仅看生日与节日" }],
     !!state.calRoutine,
     (v) => { state.calRoutine = v; renderCalendar(); }
   ));
   body.appendChild(toolbar);
+
+  const todayItem = days.find((d) => d.isToday);
+  if (todayItem) {
+    const upcoming = days.filter((d) => d.day >= todayItem.day && d.day <= Math.min(28, todayItem.day + 7) && (d.festivals.length || d.birthdays.length));
+    const upText = upcoming.length
+      ? upcoming.map((d) => {
+          const items = d.festivals.map((f) => f.name).concat(d.birthdays.map((n) => n.name + "生日"));
+          return `${s}${d.day}日（${items.join(" / ")}）`;
+        }).join(" · ")
+      : "未来 7 天暂无村民生日或节日";
+    const banner = document.createElement("div");
+    banner.className = "cal-today-banner";
+    banner.innerHTML = `<b>当前存档日期：${esc(s)}季 ${todayItem.day} 日（${esc(todayItem.weekday)}）</b> · 未来 7 天预告：${esc(upText)}`;
+    body.appendChild(banner);
+  }
 
   const wrap = document.createElement("div");
   wrap.className = "cal-wrap";
@@ -707,8 +760,8 @@ function renderCalendar() {
       : "";
     const hasEvent = it.festivals.length > 0 || it.birthdays.length > 0;
     return `
-      <div class="cal-cell${it.festivals.length ? " is-fest" : ""}${hasEvent ? " has-event" : ""}">
-        <div class="cal-day-num">${it.day}</div>
+      <div class="cal-cell${it.festivals.length ? " is-fest" : ""}${hasEvent ? " has-event" : ""}${it.isToday ? " is-today" : ""}">
+        <div class="cal-day-num">${it.day}${it.isToday ? ' <span class="cal-today-tag">今日</span>' : ""}</div>
         <div class="cal-events">${festHtml}${bdayHtml}</div>
         ${routineHtml}
       </div>`;
@@ -956,7 +1009,10 @@ function renderSeeds() {
   const body = $("#body-seeds");
   body.innerHTML = "";
   const list = sortSeeds(
-    SEEDS.filter((s) => state.seeds === "全部" || s.season.indexOf(state.seeds) >= 0),
+    SEEDS.filter((s) =>
+      (state.seeds === "全部" || s.season.indexOf(state.seeds) >= 0) &&
+      matchPageQ(state.seedsQ, [s.name, s.id, s.crop, s.source])
+    ),
     state.seedSort
   );
   const total = updateModuleCount(SECTION.seeds);
@@ -969,6 +1025,7 @@ function renderSeeds() {
     state.seeds,
     (v) => { state.seeds = v; renderSeeds(); }
   ));
+  toolbar.appendChild(controlRow(pageFilterInput("seedsQ", "本页过滤种子名 / 产物 / 商店来源…", renderSeeds)));
   toolbar.appendChild(controlRow(
     sortSelect(SEED_SORTS, state.seedSort, (v) => {
       state.seedSort = v;
@@ -1297,14 +1354,20 @@ function buildingCostText(b) {
 function renderBuildings() {
   const body = $("#body-buildings");
   body.innerHTML = "";
-  const list = BUILDINGS.filter((b) => state.buildings === "全部" || b.type === state.buildings);
+  const list = BUILDINGS.filter((b) =>
+    (state.buildings === "全部" || b.type === state.buildings) &&
+    matchPageQ(state.buildingsQ, [b.name, b.id, b.type, b.address, b.closed].concat(b.occupants || [], (b.materials || []).map((m) => m.name)))
+  );
   const total = updateModuleCount(SECTION.buildings);
   setShown("buildings", list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(BUILDING_FILTERS, state.buildings, (v) => { state.buildings = v; renderBuildings(); }));
-  toolbar.appendChild(controlRow(hintNode("农场建筑在木匠的商店建造；城镇地点标出营业时间与常驻居民")));
+  toolbar.appendChild(controlRow(
+    pageFilterInput("buildingsQ", "本页过滤建筑名 / 居民 / 材料…", renderBuildings),
+    hintNode("农场建筑在木匠的商店建造；城镇地点标出营业时间与常驻居民")
+  ));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -1359,14 +1422,20 @@ function weaponStatText(stats) {
 function renderWeapons() {
   const body = $("#body-weapons");
   body.innerHTML = "";
-  const list = WEAPONS.filter((w) => state.weapons === "全部" || w.type === state.weapons);
+  const list = WEAPONS.filter((w) =>
+    (state.weapons === "全部" || w.type === state.weapons) &&
+    matchPageQ(state.weaponsQ, [w.name, w.id, w.type, w.source].concat((w.stats || []).map((s) => s.name)))
+  );
   const total = updateModuleCount(SECTION.weapons);
   setShown("weapons", list.length, total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(WEAPON_FILTERS, state.weapons, (v) => { state.weapons = v; renderWeapons(); }));
-  toolbar.appendChild(controlRow(hintNode("伤害是「最小-最大」区间；暴击率与附加属性决定实战手感，等级越高越强")));
+  toolbar.appendChild(controlRow(
+    pageFilterInput("weaponsQ", "本页过滤武器名 / 类型 / 来源 / 属性…", renderWeapons),
+    hintNode("伤害是「最小-最大」区间；暴击率与附加属性决定实战手感，等级越高越强")
+  ));
   body.appendChild(toolbar);
 
   const grid = document.createElement("div");
@@ -2329,7 +2398,10 @@ function renderAchievements() {
   const walletList = isWalletTab
     ? WALLET_ITEMS.filter((w) => w.cat === (tab === "stardrops" ? "星之果实" : "钱包物品"))
     : [];
-  const list = isWalletTab ? [] : ACHIEVEMENTS.filter((a) => !state.achievementsTodo || !isChecked("achievements", a.id));
+  const list = isWalletTab ? [] : ACHIEVEMENTS.filter((a) =>
+    (!state.achievementsTodo || !isChecked("achievements", a.id)) &&
+    matchPageQ(state.achievementsQ, [a.name, a.id, a.desc, a.unlock, a.missed])
+  );
   const total = updateModuleCount(SECTION.achievements);
   setShown("achievements", isWalletTab ? walletList.length : list.length, total);
 
@@ -2349,6 +2421,7 @@ function renderAchievements() {
     (v) => { state.achTab = v; renderAchievements(); }
   ));
   if (!isWalletTab) {
+    toolbar.appendChild(controlRow(pageFilterInput("achievementsQ", "本页过滤成就名 / 条件 / 奖励…", renderAchievements)));
     toolbar.appendChild(todoFilterBar("achievements", state.achievementsTodo, (v) => { state.achievementsTodo = v; renderAchievements(); }, "已解锁"));
   }
   body.appendChild(toolbar);

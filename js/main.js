@@ -19,9 +19,9 @@
  * ============================================================ */
 const REGISTRY = [
   {
-    id: "crops", stateKey: ["crops", "cropSort"], spriteFor: "", sprite: "parsnip", icon: "🌾", label: "农作物",
+    id: "crops", stateKey: ["crops", "cropSort", "cropsQ"], spriteFor: "", sprite: "parsnip", icon: "🌾", label: "农作物",
     sub: "各季节作物成熟时间、价格与收益", data: "CROPS", render: renderCrops,
-    resetFilter: (s) => { s.crops = "全部"; s.cropSort = "default"; },
+    resetFilter: (s) => { s.crops = "全部"; s.cropSort = "default"; s.cropsQ = ""; },
     detail: (c) => {
       const opts = currentCropOpts();
       const calc = cropCalc(c, opts);
@@ -80,9 +80,9 @@ const REGISTRY = [
       seededBySection(c.name),
   },
   {
-    id: "fishing", stateKey: ["fishingLoc", "fishingSeason", "fishingTodo", "fishingPondOnly"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
+    id: "fishing", stateKey: ["fishingLoc", "fishingSeason", "fishingTodo", "fishingPondOnly", "fishingQ"], spriteFor: "", sprite: "legend", icon: "🎣", label: "钓鱼",
     sub: "鱼类出现的水域、季节与时间", data: "FISH", render: renderFishing,
-    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; s.fishingPondOnly = false; },
+    resetFilter: (s) => { s.fishingLoc = "全部"; s.fishingSeason = "全部"; s.fishingTodo = false; s.fishingPondOnly = false; s.fishingQ = ""; },
     indexExtra: (f) => [f.use, f.location],
     detail: (f) => {
       const fc = fishSellCalc(f);
@@ -193,14 +193,16 @@ const REGISTRY = [
         : ""),
   },
   {
-    id: "npc", stateKey: ["npc"], spriteFor: "npc-", sprite: "npc-abigail", icon: "👤", label: "NPC",
+    id: "npc", stateKey: ["npc", "npcQ", "npcTodo"], spriteFor: "npc-", sprite: "npc-abigail", icon: "👤", label: "NPC",
     sub: "村民生日、最爱礼物与住址", data: "NPCS", render: renderNpc,
+    resetFilter: (s) => { s.npc = "全部"; s.npcQ = ""; s.npcTodo = false; },
     indexExtra: (n) => n.loves.concat([n.birthday, n.location]),
     detail: (n) => detailHead(
       npcIconHtml(n.id, n.name, npcAvatar(NPCS.indexOf(n))),
       n.name,
       `${label("住址")}${esc(n.location)} · ${n.marriageable ? "可结婚" : "不可结婚"}`
     ) +
+      (NPC_SCHEDULES[n.id] ? detailCheckBar("friends", n.id, "已满心", "标记满心（计入 1.6 完美度）") : "") +
       detailSection("简介", `<p>${esc(n.desc)}</p>`) +
       detailSection("生日", `<p>${esc(n.birthday)}</p>`) +
       npcScheduleSection(n.id) +
@@ -400,9 +402,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "seeds", stateKey: ["seeds", "seedSort"], spriteFor: "", sprite: "parsnip-seeds", icon: "🌱", label: "种子",
+    id: "seeds", stateKey: ["seeds", "seedSort", "seedsQ"], spriteFor: "", sprite: "parsnip-seeds", icon: "🌱", label: "种子",
     sub: "各季节种子的价格、成熟时间与长成的作物", data: "SEEDS", render: renderSeeds,
-    resetFilter: (s) => { s.seeds = "全部"; s.seedSort = "default"; },
+    resetFilter: (s) => { s.seeds = "全部"; s.seedSort = "default"; s.seedsQ = ""; },
     indexExtra: (s) => [s.crop, s.source, s.growthText],
     detail: (s) => detailHead(itemIconHtml(s.id, s.name, GENERIC_ICON), s.name,
       (s.crop ? "成熟后得到 " + s.crop : "成熟结果不固定") + " · " + seedGrowthText(s)) +
@@ -534,9 +536,9 @@ const REGISTRY = [
         : "在对应商店购买后即可使用；畜牧用品放在畜棚 / 鸡舍内生效。")}</p>`),
   },
   {
-    id: "buildings", stateKey: ["buildings"], spriteFor: "", sprite: "coop", icon: "🏠", label: "建筑",
+    id: "buildings", stateKey: ["buildings", "buildingsQ"], spriteFor: "", sprite: "coop", icon: "🏠", label: "建筑",
     sub: "农场建筑与镇上设施的造价、升级与营业信息", data: "BUILDINGS", render: renderBuildings,
-    resetFilter: (s) => { s.buildings = "全部"; },
+    resetFilter: (s) => { s.buildings = "全部"; s.buildingsQ = ""; },
     indexExtra: (b) => [b.eng, b.address, b.openHours, b.closed, b.size]
       .concat(b.occupants || [])
       .concat((b.materials || []).map((m) => m.name))
@@ -577,9 +579,9 @@ const REGISTRY = [
     },
   },
   {
-    id: "weapons", stateKey: ["weapons"], spriteFor: "", sprite: "galaxy-sword", icon: "⚔️", label: "武器",
+    id: "weapons", stateKey: ["weapons", "weaponsQ"], spriteFor: "", sprite: "galaxy-sword", icon: "⚔️", label: "武器",
     sub: "剑 / 匕首 / 棍棒 / 弹弓的伤害、暴击与附加属性", data: "WEAPONS", render: renderWeapons,
-    resetFilter: (s) => { s.weapons = "全部"; },
+    resetFilter: (s) => { s.weapons = "全部"; s.weaponsQ = ""; },
     indexExtra: (w) => [w.type, w.damage, w.recipe].concat((w.stats || []).map((x) => x.name)),
     detail: (w) => detailHead(itemIconHtml(w.id, w.name, GENERIC_ICON), w.name,
       (w.type || "武器") + (w.level != null ? " · 等级 " + w.level : "")) +
@@ -666,9 +668,9 @@ const REGISTRY = [
         : ""),
   },
   {
-    id: "achievements", stateKey: ["achievementsTodo"], spriteFor: "", sprite: "perfection", icon: "🏆", label: "成就",
+    id: "achievements", stateKey: ["achievementsTodo", "achievementsQ"], spriteFor: "", sprite: "perfection", icon: "🏆", label: "成就",
     sub: "成就的解锁条件、奖励物品，以及错过之后怎么补", data: "ACHIEVEMENTS", render: renderAchievements,
-    resetFilter: (s) => { s.achievementsTodo = false; },
+    resetFilter: (s) => { s.achievementsTodo = false; s.achievementsQ = ""; },
     /* 解锁条件与「补法」都进搜索索引：玩家常按「赚取」「结婚」这类**条件**找成就 */
     indexExtra: (a) => [a.desc, a.unlock, a.missed],
     detail: (a) => detailHead(itemIconHtml(a.id, a.name, "🏆", "icon-md"), a.name,
@@ -1250,6 +1252,39 @@ function indexTerms(item) {
     .concat(item.loves || [])
     .filter(Boolean);
 }
+function buildMatchHints(item) {
+  const hints = [];
+  if (!item) return hints;
+  if (Array.isArray(item.aka) && item.aka.length) hints.push({ label: "别名", vals: item.aka });
+  if (Array.isArray(item.loves) && item.loves.length) hints.push({ label: "最爱礼物", vals: item.loves });
+  if (Array.isArray(item.drops) && item.drops.length) hints.push({ label: "掉落物", vals: item.drops });
+  if (Array.isArray(item.ingredients) && item.ingredients.length) hints.push({ label: "材料", vals: item.ingredients.map((i) => i.name) });
+  if (Array.isArray(item.occupants) && item.occupants.length) hints.push({ label: "居民", vals: item.occupants });
+  if (item.room) hints.push({ label: "房间", vals: [item.room] });
+  if (item.location) hints.push({ label: "地点", vals: [item.location] });
+  if (item.crop) hints.push({ label: "产物", vals: [item.crop] });
+  if (item.birthday) hints.push({ label: "生日", vals: [item.birthday] });
+  if (item.use) hints.push({ label: "用途", vals: [item.use] });
+  if (item.npc) hints.push({ label: "相关NPC", vals: [item.npc] });
+  return hints;
+}
+function matchReasonFor(entry, q) {
+  if (!entry || !q || entry.nameLower.includes(q)) return "";
+  if (entry.idLower.includes(q) || entry.idSpace.includes(q)) return "英文：" + entry.id;
+  const hints = entry.hints || [];
+  for (let i = 0; i < hints.length; i++) {
+    const h = hints[i];
+    const vals = h.vals || [];
+    for (let j = 0; j < vals.length; j++) {
+      const v = String(vals[j] || "");
+      if (v.toLowerCase().includes(q)) {
+        const shortV = v.length > 14 ? v.slice(0, 14) + "…" : v;
+        return h.label + "：" + shortV;
+      }
+    }
+  }
+  return "相关词命中";
+}
 function buildIndex() {
   const out = [];
   const pushExtra = (module, id, name, extraTerms, action, tagLabel) => {
@@ -1260,6 +1295,7 @@ function buildIndex() {
       idSpace: idLower.replace(/-/g, " "),
       action: action || "",
       tagLabel: tagLabel || "",
+      hints: [{ label: tagLabel || "专题", vals: (extraTerms || []).filter(Boolean) }],
       kw: [name, id, idLower.replace(/-/g, " ")].concat(extraTerms || []).filter(Boolean).join(" ").toLowerCase(),
     });
   };
@@ -1274,6 +1310,7 @@ function buildIndex() {
         nameLower: nameLower,
         idLower: idLower,
         idSpace: idLower.replace(/-/g, " "),
+        hints: buildMatchHints(item),
         kw: indexTerms(item).concat(sec.indexExtra(item) || []).filter(Boolean).join(" ").toLowerCase(),
       });
     });
@@ -1313,7 +1350,7 @@ function searchIndexEntries(index, kw) {
     scored.push({ entry: e, score: score, order: i });
   }
   scored.sort((a, b) => (b.score - a.score) || (a.order - b.order));
-  return scored.map((x) => x.entry);
+  return scored.map((x) => Object.assign({}, x.entry, { reason: matchReasonFor(x.entry, q) }));
 }
 const MODULE_LABEL = Object.fromEntries(REGISTRY.map((s) => [s.id, s.label]));
 
@@ -1373,13 +1410,14 @@ function initGlobalSearch() {
         <div class="search-item${i === activeIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="${esc(h.action || "")}" data-idx="${i}">
           <span class="mod-tag">${esc(h.tagLabel || MODULE_LABEL[h.module])}</span>
           <span class="name">${highlightMatchHtml(h.name, q)}</span>
-          <span class="search-id">${esc(h.id)}</span>
+          ${h.reason ? `<span class="search-reason">${esc(h.reason)}</span>` : `<span class="search-id">${esc(h.id)}</span>`}
+          ${!h.action ? `<button type="button" class="search-detail-btn" data-search-detail="1" title="直接展开详情（Shift+Enter）">详情</button>` : ""}
         </div>`).join("");
     }
     drop.hidden = false;
   }
 
-  function pickHit(hit) {
+  function pickHit(hit, openNow) {
     if (!hit) return;
     const act = hit.action || "";
     if (act === "remix-bundle") {
@@ -1418,6 +1456,10 @@ function initGlobalSearch() {
       renderFarmMaps();
     } else {
       gotoItem(hit.module, hit.id);
+      if (openNow) {
+        openDetail(hit.module, hit.id);
+        setRouteHash(hit.module, hit.id, "push");
+      }
     }
     curHits = [];
     activeIdx = 0;
@@ -1446,13 +1488,13 @@ function initGlobalSearch() {
       renderDrop(input.value);
       return;
     }
-    /* 回车直达当前高亮结果（默认第一条）：搜索后不必再用鼠标去点下拉项 */
+    /* 回车直达当前高亮结果（Shift+Enter 直接展开详情弹窗） */
     if (e.key === "Enter") {
       const hits = curHits.length ? curHits : searchHits(input.value);
       const hit = hits[activeIdx] || hits[0];
       if (!hit) return;
       if (e.preventDefault) e.preventDefault();
-      pickHit(hit);
+      pickHit(hit, !!e.shiftKey);
     }
   });
 
@@ -1460,7 +1502,8 @@ function initGlobalSearch() {
     const item = e.target.closest(".search-item");
     if (!item) return;
     e.preventDefault();
-    pickHit({ module: item.dataset.module, id: item.dataset.id, action: item.dataset.action || "" });
+    const openNow = !!e.target.closest("[data-search-detail]");
+    pickHit({ module: item.dataset.module, id: item.dataset.id, action: item.dataset.action || "" }, openNow);
   });
 
   document.addEventListener("click", (e) => {
@@ -1544,6 +1587,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (SECTION[cat]) SECTION[cat].render();
         else if (cat === "slayer") renderCombat();
         else if (cat === "wallet") renderAchievements();
+        else if (cat === "friends") renderNpc();
       }
       return;
     }
@@ -1743,13 +1787,51 @@ document.addEventListener("DOMContentLoaded", () => {
       openPinsModal();
       return;
     }
+    const slotSw = e.target.closest("[data-slot-switch]");
+    if (slotSw) {
+      const res = switchSaveSlot(slotSw.dataset.slotSwitch);
+      slotUiNotice = res.ok ? `已切换至「${res.slot ? res.slot.name : "目标存档"}」` : (res.reason || "切换失败");
+      refreshAllAfterSaveImport(activePanelKind === "settings" ? openSettingsModal : openProgressDashboard);
+      return;
+    }
+    if (e.target.closest("[data-slot-create]")) {
+      const nameEl = content.querySelector("#newSlotName");
+      const res = createSaveSlot(nameEl ? nameEl.value : "");
+      slotUiNotice = res.ok ? `已新建空白档「${res.slot.name}」并切换过去` : (res.reason || "新建失败");
+      refreshAllAfterSaveImport(activePanelKind === "settings" ? openSettingsModal : openProgressDashboard);
+      return;
+    }
+    const slotRen = e.target.closest("[data-slot-rename]");
+    if (slotRen) {
+      const sid = slotRen.dataset.slotRename;
+      const curSlot = readSaveSlots().find((x) => x.id === sid);
+      const nextName = typeof window.prompt === "function" ? window.prompt("输入新的存档名称（最多 24 字）：", curSlot ? curSlot.name : "") : "";
+      if (nextName && renameSaveSlot(sid, nextName)) {
+        slotUiNotice = `已更名为「${nextName.trim().slice(0, 24)}」`;
+        if (activePanelKind === "settings") openSettingsModal();
+        else openProgressDashboard();
+      }
+      return;
+    }
+    const slotDel = e.target.closest("[data-slot-del]");
+    if (slotDel) {
+      const res = deleteSaveSlot(slotDel.dataset.slotDel);
+      slotUiNotice = res.ok ? "已删除该存档槽位" : (res.reason || "删除失败");
+      refreshAllAfterSaveImport(activePanelKind === "settings" ? openSettingsModal : openProgressDashboard);
+      return;
+    }
     const dchk = e.target.closest("[data-detail-check-cat]");
     if (dchk) {
       const cat = dchk.dataset.detailCheckCat;
       const id = dchk.dataset.detailCheckId;
-      if (toggleChecked(cat, id) && SECTION[cat]) {
-        SECTION[cat].render();
-        openDetail(cat, id);
+      if (toggleChecked(cat, id)) {
+        if (SECTION[cat]) {
+          SECTION[cat].render();
+          openDetail(cat, id);
+        } else if (cat === "friends") {
+          renderNpc();
+          openDetail("npc", id);
+        }
       }
       return;
     }
@@ -1865,7 +1947,21 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   document.addEventListener("keydown", (e) => {
     const modal = $("#modal");
-    if (!modal || modal.hidden) return;
+    if (!modal || modal.hidden) {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".is-highlight").forEach((n) => n.classList.remove("is-highlight"));
+        return;
+      }
+      if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const ae = document.activeElement;
+        const tag = ae && ae.tagName ? String(ae.tagName).toUpperCase() : "";
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          if (e.preventDefault) e.preventDefault();
+          openShortcutsModal();
+        }
+      }
+      return;
+    }
     if (e.key === "Escape") { closeModal(); return; }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && activeDetailCtx) {
       const ae = document.activeElement;

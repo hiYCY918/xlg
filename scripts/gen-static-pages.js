@@ -27,8 +27,8 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "static");
 const SITE = "https://hiycy918.github.io/xlg/";
-/* 预渲染核心模块：钓鱼 / 农作物 / NPC / 收集包 / 料理（5 大高搜索量长尾入口）。 */
-const PILOT_MODULES = ["fishing", "crops", "npc", "bundles", "cooking"];
+/* 预渲染高频搜索模块：钓鱼 / 农作物 / NPC / 收集包 / 料理 / 打造 / 古物 / 武器 / 书籍 / 金核桃（10 大模块）。 */
+const PILOT_MODULES = ["fishing", "crops", "npc", "bundles", "cooking", "crafting", "artifacts", "weapons", "books", "walnuts"];
 const CHECK_ONLY = process.argv.indexOf("--check") >= 0;
 
 /* ---------- 最小 DOM 模拟 ----------

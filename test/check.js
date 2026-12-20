@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -2676,8 +2676,8 @@ console.log("\n=== 3. 渲染冒烟 ===");
   /* 31.4 全站进度总览 + 本季行动清单仪表盘 */
   const ov = data.progressOverviewData();
   const ovHtml = data.buildProgressDashboardHtml();
-  log(ov.rows.length === 9 && ovHtml.includes("9 大收集系统总览") && ovHtml.includes("dashProgressIo"),
-    "全站进度总览聚合 9 大系统并正常渲染");
+  log(ov.rows.length === 10 && ovHtml.includes("10 大收集系统总览") && ovHtml.includes("dashProgressIo"),
+    "全站进度总览聚合 10 大系统（含村民满心）并正常渲染");
   const springDash = data.seasonDashboardData("春", "雨天");
   const springHtml = data.buildSeasonDashboardHtml("春", "雨天");
   log(springDash.bundleTodos.length > 0 && springDash.fish.length > 0 && springDash.birthdays.length > 0 &&
@@ -3256,6 +3256,56 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(idxV113.includes('id="mobileDock"') && idxV113.includes('id="compareTray"') && !idxV113.includes('id="seasonFx"') &&
     mainV113.includes("touchstart") && mainV113.includes("touchend"),
     "移动端底部单手快捷 Dock、PK 对比浮条与详情弹窗左右滑动手势完整挂载");
+
+  /* 31.23 搜索命中原因 / 7 类页内过滤 / 快捷键表 / 多存档槽位 / 村民满心手动勾选 / 日历高频日程与今日高亮 / 触摸态 */
+  const sIdx119 = data.buildIndex();
+  const strawHits = data.searchIndexEntries(sIdx119, "草莓");
+  const demHit = strawHits.find((h) => h.module === "npc" && h.id === "demetrius");
+  const engHit = data.searchIndexEntries(sIdx119, "parsnip").find((h) => h.id === "parsnip");
+  log(demHit && demHit.reason && demHit.reason.includes("最爱礼物") && engHit && engHit.reason === "英文：parsnip",
+    "全局搜索下拉自动输出命中原因（如最爱礼物：草莓 / 英文：parsnip）");
+
+  const sevenQMods = ["crops", "fishing", "npc", "seeds", "buildings", "weapons", "achievements"];
+  const allSevenHaveQ = sevenQMods.every((m) => data.REGISTRY.find((s) => s.id === m).stateKey.includes(m + "Q"));
+  const scHtml = data.buildShortcutsSectionHtml();
+  log(allSevenHaveQ && scHtml.includes("Shift + Enter") && scHtml.includes("Esc"),
+    "农作物/钓鱼/NPC/种子/建筑/武器/成就 7 大模块补齐页内过滤，并内置全站快捷键速查表");
+
+  store.clear();
+  data.writeMemo("单人档备忘");
+  data.toggleChecked("fishing", "legend");
+  const defSlot = data.ensureDefaultSlot();
+  const created = data.createSaveSlot("联机2年秋");
+  const blankInNew = data.readMemo() === "" && !data.isChecked("fishing", "legend");
+  data.writeMemo("联机档备忘");
+  data.renameSaveSlot(created.slot.id, "联机3年冬");
+  data.switchSaveSlot(defSlot.activeId);
+  const backToDef = data.readMemo() === "单人档备忘" && data.isChecked("fishing", "legend");
+  data.deleteSaveSlot(created.slot.id);
+  log(created.ok && blankInNew && backToDef && data.readSaveSlots().length === 1,
+    "多存档槽位支持新建空白档、改名、无损隔离切换与删除保护（最多 5 档）");
+
+  store.clear();
+  data.toggleChecked("friends", "abigail");
+  const pfFriend = data.perfectionTrackerData().items.find((x) => x.key === "friends");
+  const npcAbiHtml = data.DETAIL_RENDERERS.npc("abigail");
+  log(pfFriend && pfFriend.done === 1 && npcAbiHtml.includes('data-detail-check-cat="friends"'),
+    "34 位常驻村民支持手动勾选「已满心」并直接联动 1.6 完美度追踪仪（11% 权重）");
+
+  store.clear();
+  data.applyStardewSaveXml("<SaveGame><player><name>日历农夫</name></player><currentSeason>spring</currentSeason><year>2</year><dayOfMonth>15</dayOfMonth></SaveGame>");
+  const sprCal = data.calendarSeasonDays("春");
+  const fallCal = data.calendarSeasonDays("秋");
+  log(sprCal[14].isToday && sprCal[14].routines.includes("树莓季") &&
+    sprCal[4].routines.includes("科罗布斯·铱洒水器") &&
+    sprCal[6].routines.includes("沙漠·翡翠换楼梯") &&
+    sprCal[3].routines.includes("沙漠·魔法糖冰棍") &&
+    fallCal[7].routines.includes("黑莓季"),
+    "28 天日历补齐科罗布斯铱洒水器/沙漠楼梯/魔法糖冰棍/树莓与黑莓季，并高亮当前存档今日");
+
+  const cssV119 = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
+  log(cssV119.includes("@media (hover: none)") && cssV119.includes(".slot-row") && cssV119.includes(".cal-cell.is-today"),
+    "样式层补齐触屏设备 @media (hover: none) 反馈、多存档槽位与日历今日高亮样式");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

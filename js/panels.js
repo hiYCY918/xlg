@@ -96,6 +96,7 @@ function progressOverviewData() {
       { id: "books",        label: "1.6 书籍",       done: checkedCount("books"),        total: BOOKS.length,        unit: "本" },
       { id: "walnuts",      label: "姜岛金核桃",     done: walnutCollectedCount(),       total: walnutTotalCount(),  unit: "颗" },
       { id: "mastery",      label: "1.6 精通山洞",   done: checkedCount("mastery"),      total: MASTERY.length,      unit: "项" },
+      { id: "npc",          label: "村民满心",       done: checkedCount("friends"),      total: Object.keys(NPC_SCHEDULES).length, unit: "位" },
     ],
   };
 }
@@ -120,9 +121,62 @@ function profControlsHtml() {
 }
 
 function refreshAllAfterSaveImport(reopenFn) {
-  ["bundles", "artifacts", "fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "notes", "combat", "calendar"].forEach(rerenderIfRendered);
+  if (typeof syncActiveSlot === "function") syncActiveSlot();
+  ["bundles", "artifacts", "fishing", "cooking", "crafting", "achievements", "books", "walnuts", "mastery", "notes", "combat", "calendar", "npc"].forEach(rerenderIfRendered);
   rerenderPricedModules();
   if (typeof reopenFn === "function") reopenFn();
+}
+
+let slotUiNotice = "";
+function buildSaveSlotsHtml() {
+  const { list, activeId } = ensureDefaultSlot();
+  const rows = list.map((s) => {
+    const isAct = s.id === activeId;
+    const summary = slotSummaryText(s);
+    return `
+      <div class="slot-row${isAct ? " is-active" : ""}">
+        <div class="slot-main">
+          <div class="slot-title">
+            <b>${esc(s.name)}</b>
+            ${isAct ? '<span class="badge green">当前档</span>' : ""}
+          </div>
+          <div class="muted slot-meta">${esc(summary)}</div>
+        </div>
+        <div class="slot-ops">
+          ${!isAct ? `<button type="button" class="progress-btn" data-slot-switch="${esc(s.id)}">切换</button>` : ""}
+          <button type="button" class="dash-jump-btn" data-slot-rename="${esc(s.id)}">改名</button>
+          ${list.length > 1 ? `<button type="button" class="dash-jump-btn slot-del-btn" data-slot-del="${esc(s.id)}">删除</button>` : ""}
+        </div>
+      </div>`;
+  }).join("");
+  const canAdd = list.length < MAX_SAVE_SLOTS;
+  const addBar = canAdd
+    ? `<div class="slot-add-row"><input id="newSlotName" type="text" class="page-filter-input" maxlength="24" placeholder="输入新档名称（如：联机 2 年秋）…" /><button type="button" class="progress-btn" data-slot-create="1">+ 新建空白档（${list.length}/${MAX_SAVE_SLOTS}）</button></div>`
+    : `<p class="muted">已达上限（${MAX_SAVE_SLOTS}/${MAX_SAVE_SLOTS} 档），可先删除旧档再新建。</p>`;
+  return `<div class="slot-list">${rows}</div>${addBar}${slotUiNotice ? `<p class="progress-status" style="margin-top:6px">${esc(slotUiNotice)}</p>` : ""}`;
+}
+
+function buildShortcutsSectionHtml() {
+  const keys = [
+    ["/ 或 Ctrl+K", "快速聚焦全局搜索框"],
+    ["↑ / ↓", "在搜索下拉列表上下选择"],
+    ["Enter", "定位并高亮目标卡片"],
+    ["Shift + Enter", "定位并直接展开详情弹窗"],
+    ["← / →", "详情弹窗内切换同模块上一条 / 下一条"],
+    ["Esc", "关闭弹窗，或在页面内一键清除「搜索定位」高亮"],
+    ["?", "随时打开本快捷键速查表"],
+  ];
+  return detailSection("键盘快捷键一览",
+    `<div class="shortcut-grid">${keys.map(([k, d]) =>
+      `<div class="shortcut-row"><kbd class="kbd-key">${esc(k)}</kbd><span>${esc(d)}</span></div>`
+    ).join("")}</div>`);
+}
+function openShortcutsModal() {
+  activePanelKind = "shortcuts";
+  openPanelModal(
+    detailHead(itemIconHtml("time-icon", "快捷键速查", GENERIC_ICON), "键盘快捷键速查", "电脑端高效查攻略按键一览") +
+    buildShortcutsSectionHtml()
+  );
 }
 
 function buildSettingsModalHtml() {
@@ -130,15 +184,17 @@ function buildSettingsModalHtml() {
   return detailHead(
     itemIconHtml("furnace", "站点设置", GENERIC_ICON),
     "站点设置",
-    "外观主题与进度备份均保存在本机浏览器"
+    "外观主题、多档槽位与进度备份均保存在本机浏览器"
   ) +
   detailSection("外观主题", `
     <div class="filter-row">
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
     </div>`) +
+  detailSection("多存档槽位（单人 / 联机 / 1.6 新档共存）", buildSaveSlotsHtml()) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="settingsSaveImport"></div>`) +
-  detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`);
+  detailSection("跨设备进度备份 / 恢复", `<div id="settingsProgressIo"></div>`) +
+  buildShortcutsSectionHtml();
 }
 function openSettingsModal() {
   activePanelKind = "settings";
@@ -167,13 +223,14 @@ function perfectionTrackerData() {
   const slayerDone = Math.max(checkedCount("slayer"), sv ? sv.slayerDone : 0);
   const shipDone = Math.min(SHIPPING_ITEMS.length, Math.max(checkedCount("shipping"), sv ? sv.shipped : 0));
   const sdDone = Math.min(7, Math.max(stardropCheckedCount(), sv ? sv.stardrops : 0));
+  const friendsDone = Math.min(34, Math.max(checkedCount("friends"), sv ? sv.greatFriends : 0));
 
   const items = [
     { key: "shipped",      label: "出货收集",     weight: 15, done: shipDone,                 total: SHIPPING_ITEMS.length, fromSave: false, binary: false, jump: "shipping-modal" },
     { key: "obelisks",     label: "农场 4 座尖塔", weight: 4,  done: sv ? sv.obelisks : 0,     total: 4,              fromSave: true,  binary: false, jump: "buildings" },
     { key: "goldenClock",  label: "黄金时钟",     weight: 10, done: sv && sv.goldenClock ? 1 : 0, total: 1,           fromSave: true,  binary: true,  jump: "buildings" },
     { key: "slayer",       label: "怪物清除英雄", weight: 10, done: slayerDone,               total: SLAYER_GOALS.length, fromSave: false, binary: true,  jump: "combat" },
-    { key: "friends",      label: "挚友（满心）", weight: 11, done: sv ? sv.greatFriends : 0, total: 34,             fromSave: true,  binary: false, jump: "npc" },
+    { key: "friends",      label: "挚友（满心）", weight: 11, done: friendsDone,              total: 34,             fromSave: false, binary: false, jump: "npc" },
     { key: "farmerLevel",  label: "农夫等级",     weight: 5,  done: sv ? sv.farmerLevel : 0,  total: 25,             fromSave: true,  binary: false, jump: "skills" },
     { key: "stardrops",    label: "星之果实",     weight: 10, done: sdDone,                   total: 7,              fromSave: false, binary: true,  jump: "stardrops-tab" },
     { key: "cooking",      label: "料理图鉴",     weight: 10, done: cookDone,                 total: COOKING.length, fromSave: false, binary: false, jump: "cooking" },
@@ -322,11 +379,12 @@ function buildProgressDashboardHtml() {
   return detailHead(
     itemIconHtml("perfection", "我的进度", GENERIC_ICON),
     "我的全站进度",
-    "社区中心、博物馆与图鉴进度自动存于本机，支持 PC 存档 XML 一键导入与 JSON 跨设备备份"
+    "支持多存档槽位切换、手动勾选、PC 存档 XML 一键导入与 JSON 跨设备备份"
   ) +
+  detailSection("多存档槽位切换（最多 5 档）", buildSaveSlotsHtml()) +
   detailSection("1.6 齐先生完美度追踪仪（Perfection）", buildPerfectionTrackerHtml()) +
   detailSection("本档体检与下一步行动建议", buildSaveAdvisorHtml()) +
-  detailSection("9 大收集系统总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
+  detailSection("10 大收集系统总览", `<div class="dash-prog-list">${rowsHtml}</div>`) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="dashSaveImport"></div>`) +
   detailSection("我的技能职业（全局联动算价）", profControlsHtml()) +
   detailSection("跨设备备份 / 恢复（含待办与职业）", `<div id="dashProgressIo"></div>`);

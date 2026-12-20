@@ -193,8 +193,8 @@ body::before {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  width: 320px;
-  max-width: 90vw;
+  width: 390px;
+  max-width: 92vw;
   background: var(--card);
   border: 1.5px solid var(--border-strong);
   border-radius: 12px;
@@ -240,6 +240,32 @@ body::before {
   color: var(--muted);
   font-family: monospace;
 }
+.search-reason {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--wood);
+  background: rgba(224, 165, 58, 0.18);
+  border: 1px solid rgba(224, 165, 58, 0.38);
+  padding: 1px 6px;
+  border-radius: 4px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-detail-btn {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--accent-soft);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.search-detail-btn:hover { background: var(--accent); color: #fff; }
 .search-empty { padding: 14px 16px; color: var(--muted); font-size: 13px; }
 
 /* ===== 左侧模块侧栏 =====
@@ -1417,7 +1443,6 @@ body::before {
 }
 
 /* ===== 图鉴进度勾选按钮（钓鱼 / 料理 / 打造 / 成就） ===== */
-.card { position: relative; }
 .card.is-checked {
   border-color: var(--accent);
   background: linear-gradient(180deg, #f3fae8 0%, var(--card) 55%);
@@ -2353,4 +2378,125 @@ html[data-theme="dark"] .compare-table td.cmp-win {
   .mobile-dock {
     display: none !important;
   }
+}
+
+/* ===== 7. 多存档槽位 / 快捷键表 / 日历今日高亮 / 触摸屏交互打磨 ===== */
+.slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  background: var(--parchment);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+.slot-row.is-active {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, #f3fae8 0%, var(--parchment) 100%);
+}
+.slot-main { min-width: 180px; flex: 1 1 auto; }
+.slot-title { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--wood-deep); }
+.slot-meta { font-size: 12px; margin-top: 2px; }
+.slot-ops { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.slot-del-btn { color: var(--danger); border-color: rgba(192, 80, 63, 0.45); }
+.slot-del-btn:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+.slot-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.slot-add-row .page-filter-input { flex: 1 1 200px; max-width: 280px; }
+
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--parchment);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.kbd-key {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--wood-deep);
+  background: var(--parchment-deep);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+
+.cal-cell.is-today {
+  border: 2px solid #e05a1b;
+  box-shadow: 0 0 0 2px rgba(224, 90, 27, 0.22);
+  background: linear-gradient(180deg, #fff4d2 0%, var(--card) 65%);
+}
+.cal-today-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: #e05a1b;
+  margin-left: 2px;
+}
+.cal-today-banner {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--parchment-deep);
+  border: 1.5px solid var(--border-strong);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+html[data-theme="dark"] .search-reason {
+  color: #ffd978;
+  background: rgba(246, 196, 79, 0.16);
+  border-color: rgba(246, 196, 79, 0.35);
+}
+html[data-theme="dark"] .slot-row { background: #26201a; border-color: #4a3d30; }
+html[data-theme="dark"] .slot-row.is-active { background: linear-gradient(180deg, #273720 0%, #241e18 100%); border-color: #6ea844; }
+html[data-theme="dark"] .slot-title { color: var(--text); }
+html[data-theme="dark"] .shortcut-row { background: #26201a; border-color: #46392d; }
+html[data-theme="dark"] .kbd-key { background: #3b3026; color: #f6e7ce; border-color: #635140; box-shadow: 0 1px 0 #1a140f; }
+html[data-theme="dark"] .cal-cell.is-today { border-color: #ff9f43; background: linear-gradient(180deg, #4a3516 0%, var(--card) 65%); }
+html[data-theme="dark"] .cal-today-tag { background: #ff9f43; color: #1c1308; }
+html[data-theme="dark"] .cal-today-banner { background: #2c241d; border-color: #534435; }
+
+/* 触屏设备：避免 hover 悬停态粘滞，改为清晰的按下反馈 */
+@media (hover: none) {
+  .card.clickable:hover,
+  .list-item.clickable:hover,
+  .coll-tile:hover,
+  .back-to-top:hover {
+    transform: none;
+  }
+  .card.clickable:active,
+  .list-item.clickable:active,
+  .coll-tile:active {
+    transform: scale(0.985);
+    border-color: var(--accent);
+  }
+  .chip-link:active { opacity: 0.78; }
 }
