@@ -1334,6 +1334,13 @@ function buildIndex() {
   FARM_LAYOUT_GUIDES.forEach((g) => {
     pushExtra("farmmaps", g.id, g.name, [g.badge, g.summary].concat(g.steps || []), "farm-layout", "布局速查");
   });
+  DUNGEON_GUIDES.forEach((g) => {
+    pushExtra("combat", g.id, g.name, [g.badge, g.summary].concat(g.chests.flat()).concat(g.tips || []), "dungeon-guide", "三副本速查");
+  });
+  MARRIAGE_PERKS.forEach((p) => {
+    pushExtra("npc", p.id, p.name + " · 婚后福利与 14 心奖励", [p.tag, p.gifts, p.room, p.heart14, "结婚", "配偶", "14心"], "marriage-perks", "婚后福利");
+  });
+  pushExtra("artisan", "artisan-compare", "加工路线决策对比器（直卖/小桶/罐头瓶/1.6 烘干机）", ["小桶", "罐头瓶", "烘干机", "果干", "葡萄干", "加工对比", "利润"], "artisan-compare", "决策工具");
   return out;
 }
 function searchIndexEntries(index, kw) {
@@ -1454,6 +1461,17 @@ function initGlobalSearch() {
       state.farmMapsMode = "layouts";
       switchModule("farmmaps");
       renderFarmMaps();
+    } else if (act === "dungeon-guide") {
+      state.combat = "三副本速查";
+      switchModule("combat");
+      renderCombat();
+    } else if (act === "marriage-perks") {
+      state.npc = "婚后福利";
+      switchModule("npc");
+      renderNpc();
+    } else if (act === "artisan-compare") {
+      switchModule("artisan");
+      openArtisanCompareModal("single");
     } else {
       gotoItem(hit.module, hit.id);
       if (openNow) {
@@ -1510,7 +1528,140 @@ function initGlobalSearch() {
     if (!e.target.closest(".topbar-search")) drop.hidden = true;
   });
 
-  /* 全局快捷键：按 / 或 Ctrl+K / Cmd+K 快速聚焦搜索框 */
+  /* Spotlight ⌘K 居中大搜索命令面板（带 24px 像素缩略图、命中原因与直达详情） */
+  const cmdMask = $("#cmdMask");
+  const cmdInput = $("#cmdInput");
+  const cmdList = $("#cmdList");
+  const cmdClose = $("#cmdClose");
+  const openCmdBtn = $("#openCmdPalette");
+  let cmdHits = [];
+  let cmdIdx = 0;
+
+  function cmdSpriteHtml(h) {
+    let src = "";
+    if (h.action === "artisan-compare") src = "item-keg";
+    else if (h.action === "dungeon-guide") src = "item-galaxy-sword";
+    else if (h.action === "marriage-perks") src = "npc-" + h.id;
+    else {
+      const sec = SECTION[h.module];
+      if (!h.action && sec && Object.prototype.hasOwnProperty.call(sec, "spriteFor") && h.id && !NO_SPRITE_IDS.has(h.id)) {
+        src = sec.spriteFor + h.id;
+      } else {
+        const modMeta = MODULES.find((m) => m.id === h.module);
+        if (modMeta && modMeta.sprite) src = modMeta.sprite;
+      }
+    }
+    return src ? `<img class="cmd-sprite" src="img/${esc(src)}.png" alt="" decoding="async" onerror="this.remove()">` : "";
+  }
+
+  function renderCmdList(kw) {
+    if (!cmdList) return;
+    const q = String(kw || "").trim().toLowerCase();
+    if (!q) {
+      cmdHits = recentHits();
+      if (!cmdHits.length) {
+        cmdIdx = 0;
+        cmdList.innerHTML = `<div class="cmd-empty">输入任意物品、NPC、鱼类、收集包、任务、武器或英文 ID 开始检索（例如：草莓 / 魔法糖冰棍 / 烘干机 / 古物）</div>`;
+        return;
+      }
+      if (cmdIdx >= cmdHits.length) cmdIdx = 0;
+      cmdList.innerHTML = `<div class="search-head">最近浏览</div>` + cmdHits.map((h, i) => `
+        <div class="cmd-item${i === cmdIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="" data-idx="${i}">
+          ${cmdSpriteHtml(h)}
+          <span class="mod-tag">${esc(h.tagLabel)}</span>
+          <span class="name">${esc(h.name)}</span>
+          <span class="search-id">${esc(h.id)}</span>
+          <button type="button" class="search-detail-btn" data-search-detail="1" title="直接展开详情（Shift+Enter）">详情</button>
+        </div>`).join("");
+      return;
+    }
+    cmdHits = searchHits(kw).slice(0, 12);
+    if (cmdIdx >= cmdHits.length) cmdIdx = 0;
+    if (!cmdHits.length) {
+      cmdList.innerHTML = `<div class="cmd-empty">没有匹配「${esc(kw)}」的结果</div>`;
+      return;
+    }
+    cmdList.innerHTML = cmdHits.map((h, i) => `
+      <div class="cmd-item${i === cmdIdx ? " is-active" : ""}" data-module="${h.module}" data-id="${esc(h.id)}" data-action="${esc(h.action || "")}" data-idx="${i}">
+        ${cmdSpriteHtml(h)}
+        <span class="mod-tag">${esc(h.tagLabel || MODULE_LABEL[h.module])}</span>
+        <span class="name">${highlightMatchHtml(h.name, kw)}</span>
+        ${h.reason ? `<span class="search-reason">${esc(h.reason)}</span>` : `<span class="search-id">${esc(h.id)}</span>`}
+        ${!h.action ? `<button type="button" class="search-detail-btn" data-search-detail="1" title="直接展开详情（Shift+Enter）">详情</button>` : ""}
+      </div>`).join("");
+  }
+
+  function closeCmdPalette() {
+    if (!cmdMask) return;
+    cmdMask.hidden = true;
+    cmdHits = [];
+    cmdIdx = 0;
+  }
+
+  function openCmdPalette(preset) {
+    if (!cmdMask || !cmdInput) {
+      if (typeof input.focus === "function") input.focus();
+      if (typeof input.select === "function") input.select();
+      return;
+    }
+    drop.hidden = true;
+    cmdMask.hidden = false;
+    cmdIdx = 0;
+    if (typeof preset === "string") cmdInput.value = preset;
+    renderCmdList(cmdInput.value);
+    if (typeof cmdInput.focus === "function") cmdInput.focus();
+    if (typeof cmdInput.select === "function") cmdInput.select();
+  }
+  window.openCmdPalette = openCmdPalette;
+  window.closeCmdPalette = closeCmdPalette;
+
+  if (openCmdBtn) openCmdBtn.addEventListener("click", () => openCmdPalette(input.value || ""));
+  if (cmdClose) cmdClose.addEventListener("click", closeCmdPalette);
+  if (cmdMask) cmdMask.addEventListener("click", (e) => { if (e.target === cmdMask) closeCmdPalette(); });
+  if (cmdInput) {
+    cmdInput.addEventListener("input", () => { cmdIdx = 0; renderCmdList(cmdInput.value); });
+    cmdInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { if (e.preventDefault) e.preventDefault(); closeCmdPalette(); return; }
+      if (e.key === "ArrowDown") {
+        if (!cmdHits.length) cmdHits = searchHits(cmdInput.value).slice(0, 12);
+        if (!cmdHits.length) return;
+        if (e.preventDefault) e.preventDefault();
+        cmdIdx = (cmdIdx + 1) % cmdHits.length;
+        renderCmdList(cmdInput.value);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        if (!cmdHits.length) cmdHits = searchHits(cmdInput.value).slice(0, 12);
+        if (!cmdHits.length) return;
+        if (e.preventDefault) e.preventDefault();
+        cmdIdx = (cmdIdx - 1 + cmdHits.length) % cmdHits.length;
+        renderCmdList(cmdInput.value);
+        return;
+      }
+      if (e.key === "Enter") {
+        const hits = cmdHits.length ? cmdHits : searchHits(cmdInput.value);
+        const hit = hits[cmdIdx] || hits[0];
+        if (!hit) return;
+        if (e.preventDefault) e.preventDefault();
+        closeCmdPalette();
+        cmdInput.value = "";
+        pickHit(hit, !!e.shiftKey);
+      }
+    });
+  }
+  if (cmdList) {
+    cmdList.addEventListener("mousedown", (e) => {
+      const item = e.target.closest(".cmd-item");
+      if (!item) return;
+      e.preventDefault();
+      const openNow = !!e.target.closest("[data-search-detail]");
+      closeCmdPalette();
+      if (cmdInput) cmdInput.value = "";
+      pickHit({ module: item.dataset.module, id: item.dataset.id, action: item.dataset.action || "" }, openNow);
+    });
+  }
+
+  /* 全局快捷键：按 / 或 Ctrl+K / Cmd+K 唤起 Spotlight 命令搜索面板 */
   document.addEventListener("keydown", (e) => {
     const isSlash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
     const isCmdK = (e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey);
@@ -1521,8 +1672,8 @@ function initGlobalSearch() {
     const modal = $("#modal");
     if (isSlash && modal && !modal.hidden) return;
     if (e.preventDefault) e.preventDefault();
-    if (typeof input.focus === "function") input.focus();
-    if (typeof input.select === "function") input.select();
+    if (cmdMask && !cmdMask.hidden && isCmdK) { closeCmdPalette(); return; }
+    openCmdPalette();
   });
 }
 
@@ -1708,6 +1859,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const ptTab = e.target.closest("[data-profit-tab]");
     if (ptTab) {
       openProfitCompareModal(ptTab.dataset.profitTab);
+      return;
+    }
+    const acTab = e.target.closest("[data-artcmp-tab]");
+    if (acTab) {
+      openArtisanCompareModal(acTab.dataset.artcmpTab);
       return;
     }
     const btTiles = e.target.closest("[data-batch-tiles]");
@@ -1936,9 +2092,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!btn) return;
       const act = btn.dataset.dock;
       if (act === "search") {
-        if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
-        const inp = $("#globalSearch");
-        if (inp && typeof inp.focus === "function") inp.focus();
+        if (typeof window.openCmdPalette === "function") window.openCmdPalette("");
+        else {
+          if (typeof window.scrollTo === "function") window.scrollTo({ top: 0, behavior: "smooth" });
+          const inp = $("#globalSearch");
+          if (inp && typeof inp.focus === "function") inp.focus();
+        }
       } else if (act === "season") openSeasonDashboard();
       else if (act === "pins") openPinsModal();
       else if (act === "progress") openProgressDashboard();
@@ -1946,6 +2105,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   document.addEventListener("keydown", (e) => {
+    const cmdM = $("#cmdMask");
+    if (cmdM && !cmdM.hidden) {
+      if (e.key === "Escape" && typeof window.closeCmdPalette === "function") window.closeCmdPalette();
+      return;
+    }
     const modal = $("#modal");
     if (!modal || modal.hidden) {
       if (e.key === "Escape") {

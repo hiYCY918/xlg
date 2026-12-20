@@ -122,7 +122,7 @@ globalThis.localStorage = {
   removeItem: (k) => { store.delete(String(k)); },
   clear: () => store.clear(),
 };
-for (const id of ["nav", "page", "globalSearch", "searchDrop", "modal", "modalClose", "modalContent"]) registry.set("#" + id, new El("div"));
+for (const id of ["nav", "page", "globalSearch", "searchDrop", "modal", "modalClose", "modalContent", "cmdMask", "cmdInput", "cmdList", "cmdClose", "openCmdPalette"]) registry.set("#" + id, new El("div"));
 
 const src =
   ["js/data.js", "js/icons.js"].concat(APP_JS_FILES)
@@ -153,7 +153,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3306,6 +3306,46 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const cssV119 = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
   log(cssV119.includes("@media (hover: none)") && cssV119.includes(".slot-row") && cssV119.includes(".cal-cell.is-today"),
     "样式层补齐触屏设备 @media (hover: none) 反馈、多存档槽位与日历今日高亮样式");
+
+  /* 31.24 左图右文标本卡 / Spotlight ⌘K 命令面板 / 加工路线决策对比器 / 三副本与 12 配偶婚后 14 心速查 */
+  const renderCropFn = data.REGISTRY.find((s) => s.id === "crops").render;
+  const renderNpcFn = data.REGISTRY.find((s) => s.id === "npc").render;
+  const renderArtFn = data.REGISTRY.find((s) => s.id === "artisan").render;
+  data.state.viewMode = "cards";
+  renderCropFn();
+  renderNpcFn();
+  renderArtFn();
+  const hasCardHead = ["#body-crops", "#body-npc", "#body-artisan"].every((sel) =>
+    registry.get(sel).children.some((c) => (c.innerHTML || "").includes("card-head"))
+  );
+  log(hasCardHead && data.cardHeadHtml("<i></i>", "标题", "副标").includes("card-head-text"),
+    "左图右文紧凑标本卡头（cardHeadHtml）已覆盖农作物 / NPC / 工匠等视觉卡片");
+
+  const idxV121 = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const sIdx121 = data.buildIndex();
+  log(idxV121.includes('id="cmdMask"') && idxV121.includes('id="cmdInput"') && idxV121.includes('id="openCmdPalette"') &&
+    sIdx121.some((e) => e.action === "dungeon-guide") &&
+    sIdx121.some((e) => e.action === "marriage-perks") &&
+    sIdx121.some((e) => e.action === "artisan-compare"),
+    "Spotlight ⌘K 居中大搜索命令面板完整挂载，且全局索引覆盖三副本/婚后 14 心/加工决策对比器");
+
+  const prevArtProf = data.state.artisanProf;
+  data.state.artisanProf = true;
+  const afCmp = data.artisanCompareCalc("ancient-fruit");
+  const afKeg = afCmp.routes.find((r) => r.key === "keg");
+  const afDeh = afCmp.routes.find((r) => r.key === "dehydrator");
+  const matrixHtml = data.buildArtisanCompareHtml("matrix");
+  data.state.artisanProf = prevArtProf;
+  log(afKeg && afKeg.unit === 2310 && afDeh && afDeh.batch === 5810 && afDeh.unit === 1162 &&
+    afCmp.bestUnitKey === "keg" && afCmp.bestDayKey === "dehydrator" &&
+    matrixHtml.includes("上古水果") && matrixHtml.includes("杨桃") && matrixHtml.includes("葡萄"),
+    "加工路线决策对比器准确计算直卖/小桶/罐头瓶/1.6 烘干机四路单果收益与单机日产值，并输出 Top 12 决策表");
+
+  const dgHtml = data.dungeonGuideCardsHtml();
+  const mpHtml = data.marriagePerksCardsHtml();
+  log(data.DUNGEON_GUIDES.length === 3 && dgHtml.includes("头骨钥匙") && dgHtml.includes("魔法糖冰棍") && dgHtml.includes("火山晶石") &&
+    data.MARRIAGE_PERKS.length === 12 && mpHtml.includes("魔法靴子") && mpHtml.includes("青蛙玻璃生态缸"),
+    "下矿三副本终局速查（普通矿井/骷髅洞穴/火山锻造）与 12 位配偶婚后福利 & 14 心奖励完整渲染");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

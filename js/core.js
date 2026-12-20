@@ -466,10 +466,15 @@ function renderCollectionWall(list, opts) {
   farmMapsMode: "maps",
   giftNpcs: [],
   batchCropId: "parsnip", batchTiles: 96, batchSprinkler: "iridium",
+  artisanCmpCropId: "ancient-fruit", artisanCmpTab: "single",
 };
 
 /* 卡片统一带上可点击语义（详情弹窗由 #page 上的事件委托处理） */
 function cardAttrs(id, extraClass) {
   return `class="card clickable${extraClass ? " " + extraClass : ""}" data-id="${esc(id)}" role="button" tabindex="0"`;
+}
+/* 左图右文紧凑标本卡头（图标展台在左，标题与主徽章在右，省去竖排冗余留白） */
+function cardHeadHtml(iconHtml, titleHtml, subHtml) {
+  return `<div class="card-head">${iconHtml}<div class="card-head-text"><h3>${titleHtml}</h3>${subHtml ? `<div class="card-head-sub">${subHtml}</div>` : ""}</div></div>`;
 }
 

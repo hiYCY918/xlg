@@ -135,9 +135,7 @@ function renderCrops() {
       : "售价";
     return `
       <div ${cardAttrs(c.id)}>
-        ${itemIconHtml(c.id, c.name, CROP_ICONS[c.id] || GENERIC_ICON)}
-        <h3>${esc(c.name)}</h3>
-        <div>${seasonBadges(c.season)}</div>
+        ${cardHeadHtml(itemIconHtml(c.id, c.name, CROP_ICONS[c.id] || GENERIC_ICON), esc(c.name), seasonBadges(c.season))}
         <div class="meta">${growText}</div>
         <div class="meta">种子 <span class="gold-text">${c.seed}</span> · ${sellLabel} <span class="gold-text">${calc.unitSell}</span></div>
         <div class="foot">
@@ -184,9 +182,7 @@ function renderCollect() {
   grid.className = "grid";
   grid.innerHTML = list.map((c) => `
     <div ${cardAttrs(c.id)}>
-      ${itemIconHtml(c.id, c.name, COLLECT_ICONS[c.id] || GENERIC_ICON)}
-      <h3>${esc(c.name)}</h3>
-      <div>${seasonBadges(c.season)}</div>
+      ${cardHeadHtml(itemIconHtml(c.id, c.name, COLLECT_ICONS[c.id] || GENERIC_ICON), esc(c.name), seasonBadges(c.season))}
       <div class="meta">${label("地点")}${esc(c.location)}</div>
       <div class="foot">售价 <span class="gold-text">${c.sell}</span><br><span class="muted">${esc(c.use)}</span></div>
     </div>`).join("") || emptyState("该季节暂无采集物数据");
@@ -306,9 +302,7 @@ function renderFishing() {
       if (state.fishingPondCracker) tags.push("饼干×2");
       return `
       <div ${cardAttrs(f.id)}>
-        ${itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON)}
-        <h3>${esc(f.name)}</h3>
-        <div><span class="badge blue">容量 ${p.cap} 条</span> <span class="badge brown">繁殖 ${esc(p.breed)}</span>${p.water !== "标准" ? ` <span class="badge green">${esc(p.water)}水</span>` : ""}</div>
+        ${cardHeadHtml(itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON), esc(f.name), `<span class="badge blue">容量 ${p.cap} 条</span> <span class="badge brown">繁殖 ${esc(p.breed)}</span>${p.water !== "标准" ? ` <span class="badge green">${esc(p.water)}水</span>` : ""}`)}
         <div class="meta">陈酿鱼籽：${aged > 0 ? `<b class="gold-text">${aged.toLocaleString("zh-CN")} 金</b>${tags.length ? "（" + tags.join("+") + "）" : ""}` : "不产鱼籽"}</div>
         <div class="meta">特色副产：<span class="chip-list">${p.drops.map(linkChip).join("")}</span></div>
         <div class="foot muted">${esc(p.tip)}</div>
@@ -324,9 +318,7 @@ function renderFishing() {
     return `
     <div ${cardAttrs(f.id, done ? "is-checked" : "")}>
       ${checkBtnHtml("fishing", f.id, done, "已钓", "标记已钓")}
-      ${itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON)}
-      <h3>${esc(f.name)}</h3>
-      <div><span class="badge brown">${esc(f.location)}</span> ${seasonBadges(f.season)}</div>
+      ${cardHeadHtml(itemIconHtml(f.id, f.name, typeof FISH_ICON !== "undefined" ? FISH_ICON : GENERIC_ICON), esc(f.name), `<span class="badge brown">${esc(f.location)}</span> ${seasonBadges(f.season)}`)}
       <div class="meta">${label("时间")}${esc(f.time)} · ${label("天气")}${esc(f.weather)}</div>
       <div class="meta">难度 ${stars(f.difficulty)}</div>
       <div class="foot">售价 <span class="gold-text">${fc.sell}</span>${fc.badge ? ` <span class="badge green">${esc(fc.badge)}</span>` : ""}<br><span class="muted">${esc(f.use)}</span></div>
@@ -402,9 +394,7 @@ function renderMining() {
     const mc = mineralSellCalc(m);
     return `
     <div ${cardAttrs(m.id)}>
-      ${itemIconHtml(m.id, m.name, MINERAL_ICON)}
-      <h3>${esc(m.name)}</h3>
-      <div><span class="badge brown">${esc(m.type)}</span></div>
+      ${cardHeadHtml(itemIconHtml(m.id, m.name, MINERAL_ICON), esc(m.name), `<span class="badge brown">${esc(m.type)}</span>`)}
       <div class="meta">${label("出没")}${esc(m.level)}</div>
       <div class="foot">售价 <span class="gold-text">${mc.sell}</span>${mc.badge ? ` <span class="badge green">${esc(mc.badge)}</span>` : ""}<br><span class="muted">${esc(m.use)}</span></div>
     </div>`;
@@ -415,29 +405,48 @@ function renderMining() {
 /* ---- 战斗 ---- */
 const COMBAT_LOCS = ["全部", "矿井", "沙漠矿洞", "姜岛", "其他"];
 const MAIN_LOCS = ["矿井", "沙漠矿洞", "姜岛"];
+function dungeonGuideCardsHtml() {
+  return `<div class="list">${DUNGEON_GUIDES.map((g) => `
+    <div class="card">
+      <h3>${esc(g.name)} <span class="badge green">${esc(g.badge)}</span></h3>
+      <p class="desc">${esc(g.summary)}</p>
+      <div class="dash-list" style="margin-top:8px">${g.chests.map(([k, v]) => `
+        <div class="dash-item"><span class="badge brown">${esc(k)}</span><span class="dash-sub">${esc(v)}</span></div>`).join("")}</div>
+      <ul class="spot-list" style="margin:10px 0 0;padding-left:18px">${g.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    </div>`).join("")}</div>`;
+}
 function renderCombat() {
   const body = $("#body-combat");
   body.innerHTML = "";
   const isSlayer = state.combat === "公会目标";
+  const isDungeon = state.combat === "三副本速查";
   const slayerDone = checkedCount("slayer");
-  const list = isSlayer ? [] : MONSTERS.filter((m) => {
+  const list = (isSlayer || isDungeon) ? [] : MONSTERS.filter((m) => {
     if (state.combat === "全部") return true;
     if (state.combat === "其他") return !MAIN_LOCS.some((l) => m.location.includes(l));
     return m.location.includes(state.combat);
   });
   const total = updateModuleCount(SECTION.combat);
-  setShown("combat", isSlayer ? SLAYER_GOALS.length : list.length, total);
+  setShown("combat", isSlayer ? SLAYER_GOALS.length : (isDungeon ? DUNGEON_GUIDES.length : list.length), total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   const locChips = COMBAT_LOCS.map((l) => ({ value: l, label: l }));
   locChips.push({ value: "公会目标", label: `公会清除目标（${slayerDone}/${SLAYER_GOALS.length}）` });
+  locChips.push({ value: "三副本速查", label: "三副本终局速查（矿井/骷髅/火山）" });
   toolbar.appendChild(chipBar(
     locChips,
     state.combat,
     (v) => { state.combat = v; renderCombat(); }
   ));
   body.appendChild(toolbar);
+
+  if (isDungeon) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = dungeonGuideCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   if (isSlayer) {
     const grid = document.createElement("div");
@@ -461,9 +470,7 @@ function renderCombat() {
   grid.className = "grid";
   grid.innerHTML = list.map((m) => `
     <div ${cardAttrs(m.id)}>
-      ${itemIconHtml(m.id, m.name, MONSTER_ICON)}
-      <h3>${esc(m.name)}</h3>
-      <div><span class="badge red">${esc(m.type)}</span></div>
+      ${cardHeadHtml(itemIconHtml(m.id, m.name, MONSTER_ICON), esc(m.name), `<span class="badge red">${esc(m.type)}</span>`)}
       <div class="meta">${label("生命")}${monsterStat(m.hp)} · ${label("伤害")}${monsterStat(m.damage)}</div>
       <div class="meta">${label("地点")}${esc(m.location)}</div>
       <div class="foot">掉落：<span class="chip-list">${m.drops.map(linkChip).join("")}</span></div>
@@ -580,18 +587,31 @@ function renderQuests() {
 const NPC_AVATARS = ["💜", "🎨", "📚", "🔬", "✨", "📷", "🎸", "💻", "🏈", "🩺", "🖋️", "🐔", "🪚", "🔨", "🐄", "🏪", "🎣", "🏛️"];
 function npcAvatar(i) { return NPC_AVATARS[i % NPC_AVATARS.length]; }
 
+function marriagePerksCardsHtml() {
+  return `<div class="grid">${MARRIAGE_PERKS.map((p) => {
+    const idx = NPCS.findIndex((x) => x.id === p.id);
+    return `
+      <div class="card clickable npc-card" data-id="${esc(p.id)}" role="button" tabindex="0">
+        ${cardHeadHtml(npcIconHtml(p.id, p.name, npcAvatar(idx >= 0 ? idx : 0)), esc(p.name), `<span class="badge green">${esc(p.tag)}</span>`)}
+        <div class="meta">${label("清晨赠礼")}${esc(p.gifts)}</div>
+        <div class="meta">${label("婚房特色")}${esc(p.room)}</div>
+        <div class="foot"><b class="gold-text">14 心专属：</b><span class="muted">${esc(p.heart14)}</span></div>
+      </div>`;
+  }).join("")}</div>`;
+}
 function renderNpc() {
   const body = $("#body-npc");
   body.innerHTML = "";
   const isMovie = state.npc === "电影院喜好";
-  const list = isMovie ? [] : NPCS.filter((n) => {
+  const isMarriage = state.npc === "婚后福利";
+  const list = (isMovie || isMarriage) ? [] : NPCS.filter((n) => {
     const okMar = state.npc === "全部" || (state.npc === "可婚" ? n.marriageable : !n.marriageable);
     const okTodo = !state.npcTodo || (!!NPC_SCHEDULES[n.id] && !isChecked("friends", n.id));
     const okQ = matchPageQ(state.npcQ, [n.name, n.id, n.location, n.birthday].concat(n.loves || []));
     return okMar && okTodo && okQ;
   });
   const total = updateModuleCount(SECTION.npc);
-  setShown("npc", isMovie ? MOVIE_GUIDE.movies.length : list.length, total);
+  setShown("npc", isMovie ? MOVIE_GUIDE.movies.length : (isMarriage ? MARRIAGE_PERKS.length : list.length), total);
 
   const friendTotal = Object.keys(NPC_SCHEDULES).length;
   const friendDone = checkedCount("friends");
@@ -599,11 +619,17 @@ function renderNpc() {
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部" }, { value: "可婚", label: "可结婚" }, { value: "不可婚", label: "不可结婚" }, { value: "电影院喜好", label: "电影院喜好（8 部）" }],
+    [
+      { value: "全部", label: "全部" },
+      { value: "可婚", label: "可结婚" },
+      { value: "不可婚", label: "不可结婚" },
+      { value: "婚后福利", label: `婚后福利 & 14 心（${MARRIAGE_PERKS.length}）` },
+      { value: "电影院喜好", label: "电影院喜好（8 部）" },
+    ],
     state.npc,
     (v) => { state.npc = v; renderNpc(); }
   ));
-  if (!isMovie) {
+  if (!isMovie && !isMarriage) {
     toolbar.appendChild(controlRow(pageFilterInput("npcQ", "本页过滤村民名 / 生日 / 住址 / 最爱礼物…", renderNpc)));
     toolbar.appendChild(chipBar(
       [
@@ -615,6 +641,13 @@ function renderNpc() {
     ));
   }
   body.appendChild(toolbar);
+
+  if (isMarriage) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = marriagePerksCardsHtml();
+    body.appendChild(wrap);
+    return;
+  }
 
   if (isMovie) {
     const wrap = document.createElement("div");
@@ -632,9 +665,7 @@ function renderNpc() {
     return `
       <div class="card clickable npc-card${done ? " is-checked" : ""}" data-id="${esc(n.id)}" role="button" tabindex="0">
         ${trackable ? checkBtnHtml("friends", n.id, done, "已满心", "标记满心") : ""}
-        ${npcIconHtml(n.id, n.name, npcAvatar(idx))}
-        <h3>${esc(n.name)}</h3>
-        <p class="loc">${label("住址")}${esc(n.location)}</p>
+        ${cardHeadHtml(npcIconHtml(n.id, n.name, npcAvatar(idx)), esc(n.name), `<p class="loc" style="margin:0">${label("住址")}${esc(n.location)}</p>`)}
         <div class="meta">${label("生日")}${esc(n.birthday)} · ${n.marriageable ? '<span class="badge green">可结婚</span>' : '<span class="badge brown">不可结婚</span>'}</div>
         <div class="foot">最爱：${n.loves.map(giftChip).join("")}</div>
       </div>`;
@@ -958,9 +989,7 @@ function renderCooking() {
     return `
     <div ${cardAttrs(c.id, done ? "is-checked" : "")}>
       ${checkBtnHtml("cooking", c.id, done, "已烹", "标记已烹")}
-      ${itemIconHtml(c.id, c.name, GENERIC_ICON)}
-      <h3>${esc(c.name)}</h3>
-      <div class="meta">售价 <span class="gold-text">${c.sell}</span> · 回复体力 ${c.edibility}</div>
+      ${cardHeadHtml(itemIconHtml(c.id, c.name, GENERIC_ICON), esc(c.name), `<span class="meta">售价 <span class="gold-text">${c.sell}</span> · 体力 ${c.edibility}</span>`)}
       ${buffChips(c.buffs)}
       <div class="chip-list">${(c.ingredients || []).map(ingredientChip).join("")}</div>
       <div class="foot"><span class="muted">${c.source ? "菜谱：" + esc(c.source) : "菜谱获取方式见详情"}</span></div>
@@ -1040,9 +1069,7 @@ function renderSeeds() {
   grid.className = "grid";
   grid.innerHTML = list.map((s) => `
     <div ${cardAttrs(s.id)}>
-      ${itemIconHtml(s.id, s.name, GENERIC_ICON)}
-      <h3>${esc(s.name)}</h3>
-      <div class="meta">${esc(seasonLabel(s.season))} · 成熟 ${esc(seedGrowthText(s))}</div>
+      ${cardHeadHtml(itemIconHtml(s.id, s.name, GENERIC_ICON), esc(s.name), `<span class="meta">${esc(seasonLabel(s.season))} · ${esc(seedGrowthText(s))}</span>`)}
       <div class="meta">售价 <span class="gold-text">${esc(seedPriceText(s))}</span>${s.buy != null ? " · 购买 " + s.buy + " 金" : ""}</div>
       <div class="meta">成熟后得到：${s.crop ? linkChip(s.crop) : "不固定"}</div>
       <div class="foot"><span class="muted">${esc(shortSource(s.source))}</span></div>
@@ -1097,9 +1124,7 @@ function renderFruitTrees() {
   grid.className = "grid";
   grid.innerHTML = list.map((t) => `
     <div ${cardAttrs(t.id)}>
-      ${itemIconHtml(t.id, t.fruit, GENERIC_ICON)}
-      <h3>${esc(t.name)}</h3>
-      <div class="meta">${esc(seasonLabel(t.season))}结果 · 成熟 ${t.growth} 天</div>
+      ${cardHeadHtml(itemIconHtml(t.id, t.fruit, GENERIC_ICON), esc(t.name), `<span class="meta">${esc(seasonLabel(t.season))}结果 · ${t.growth} 天</span>`)}
       <div class="meta">果实 <b>${esc(t.fruit)}</b> · 售价 <span class="gold-text">${t.fruitSell} 金</span></div>
       <div class="meta">由 ${saplingChip(t)} 种出</div>
       <div class="foot"><span class="muted">${t.island ? "姜岛上全年结果" : "需 3×3 空地，冬季不结果"}</span></div>
@@ -1139,9 +1164,7 @@ function renderTrees() {
   grid.className = "grid";
   grid.innerHTML = list.map((t) => `
     <div ${cardAttrs(t.id)}>
-      ${itemIconHtml(t.id, t.name, GENERIC_ICON)}
-      <h3>${esc(t.name)}</h3>
-      <div class="meta">成熟 ${esc(t.growth == null ? (t.growthText || "不定") : t.growth + " 天")}</div>
+      ${cardHeadHtml(itemIconHtml(t.id, t.name, GENERIC_ICON), esc(t.name), `<span class="meta">成熟 ${esc(t.growth == null ? (t.growthText || "不定") : t.growth + " 天")}</span>`)}
       <div class="meta">采集器：${t.tapper ? "产出 " + esc(t.tapper) : "不可安装"}</div>
       <div class="meta">${t.seed ? "由 " + seedChip(t.seed) + " 种出" : "野生，无法种植"}</div>
       <div class="foot"><span class="muted">${esc(t.note || "砍倒可得木材，装采集器可稳定产出")}</span></div>
@@ -1199,9 +1222,7 @@ function renderAnimals() {
   grid.className = "grid";
   grid.innerHTML = list.map((a) => `
     <div ${cardAttrs(a.id)}>
-      ${itemIconHtml(a.id, a.name, GENERIC_ICON)}
-      <h3>${esc(a.name)}</h3>
-      <div class="meta"><span class="chip chip-plain">${esc(a.type)}</span></div>
+      ${cardHeadHtml(itemIconHtml(a.id, a.name, GENERIC_ICON), esc(a.name), `<span class="chip chip-plain">${esc(a.type)}</span>`)}
       <div class="meta">所需建筑：${a.building ? esc(a.building) : "无需"}</div>
       <div class="meta">${label("购买价")}${a.buyprice != null ? `<span class="coin">${a.buyprice}</span>` : esc(a.buyText || "不适用")}</div>
       <div class="meta">${label("产出")}${a.produce && a.produce.length ? a.produce.map((p) => nameChip(p)).join(" ") : "无产出"}</div>
@@ -1253,9 +1274,7 @@ function renderProducts() {
     const from = PRODUCT_BY.get(p.name) || [];
     return `
     <div ${cardAttrs(p.id)}>
-      ${itemIconHtml(p.id, p.name, GENERIC_ICON)}
-      <h3>${esc(p.name)}</h3>
-      <div class="meta">${cardSellLine(p)}</div>
+      ${cardHeadHtml(itemIconHtml(p.id, p.name, GENERIC_ICON), esc(p.name), `<span class="meta">${cardSellLine(p)}</span>`)}
       <div class="meta">${label("回复体力")}${p.edibility != null ? p.edibility : "—"}</div>
       <div class="meta">${label("产出")}${from.length ? from.map((a) => nameChip(a.name)).join(" ") : esc(p.source)}</div>
       <div class="foot"><span class="muted">${esc(p.quality ? "有品质分级，品质越高售价越高" : "无品质分级")}</span></div>
@@ -1314,9 +1333,7 @@ function renderTools() {
     const top = t.tiers && t.tiers.length ? t.tiers[t.tiers.length - 1] : null;
     return `
     <div ${cardAttrs(t.id)}>
-      ${itemIconHtml(t.id, t.name, GENERIC_ICON)}
-      <h3>${esc(t.name)}</h3>
-      <div class="meta"><span class="chip chip-plain">${esc(TOOL_CAT_OF.get(t.id) || "其它")}</span></div>
+      ${cardHeadHtml(itemIconHtml(t.id, t.name, GENERIC_ICON), esc(t.name), `<span class="chip chip-plain">${esc(TOOL_CAT_OF.get(t.id) || "其它")}</span>`)}
       <div class="meta">${label("价格")}${esc(toolCostText(t))}</div>
       <div class="meta">${t.soldby ? "购买：" + nameChip(t.soldby) : "来源：" + esc(t.source || "—")}</div>
       <div class="foot"><span class="muted">${esc(t.tiers && t.tiers.length
@@ -1390,9 +1407,7 @@ function renderBuildings() {
         ];
     return `
     <div ${cardAttrs(b.id)}>
-      ${itemIconHtml(b.id, b.name, GENERIC_ICON, "icon-lg")}
-      <h3>${esc(b.name)}</h3>
-      <div class="meta"><span class="chip chip-plain">${esc(b.type)}</span></div>
+      ${cardHeadHtml(itemIconHtml(b.id, b.name, GENERIC_ICON, "icon-lg"), esc(b.name), `<span class="chip chip-plain">${esc(b.type)}</span>`)}
       ${metas.filter(Boolean).map((x) => `<div class="meta">${x}</div>`).join("")}
       <div class="foot"><span class="muted">${esc(b.tiers && b.tiers.length
         ? "可升级：" + b.tiers.map((t) => t.name).join(" → ")
@@ -1442,9 +1457,7 @@ function renderWeapons() {
   grid.className = "grid";
   grid.innerHTML = list.map((w) => `
     <div ${cardAttrs(w.id)}>
-      ${itemIconHtml(w.id, w.name, GENERIC_ICON)}
-      <h3>${esc(w.name)}</h3>
-      <div class="meta"><span class="chip chip-plain">${esc(w.type || "武器")}</span>${w.level != null ? ` <span class="chip chip-plain">Lv ${w.level}</span>` : ""}</div>
+      ${cardHeadHtml(itemIconHtml(w.id, w.name, GENERIC_ICON), esc(w.name), `<span class="chip chip-plain">${esc(w.type || "武器")}</span>${w.level != null ? ` <span class="chip chip-plain">Lv ${w.level}</span>` : ""}`)}
       <div class="meta">${label("伤害")}${esc(w.damage || "—")}</div>
       <div class="meta">暴击：${esc(critText(w.csc))}</div>
       <div class="meta">附加属性：${esc(weaponStatText(w.stats))}</div>
@@ -1474,10 +1487,8 @@ function renderRings() {
   grid.className = "grid";
   grid.innerHTML = list.map((r) => `
     <div ${cardAttrs(r.id)}>
-      ${itemIconHtml(r.id, r.name, GENERIC_ICON)}
-      <h3>${esc(r.name)}</h3>
+      ${cardHeadHtml(itemIconHtml(r.id, r.name, GENERIC_ICON), esc(r.name), `<span class="meta">${label("售价")}${r.gprice != null ? r.gprice + " 金" : esc(r.gpriceText || "不可购买")}</span>`)}
       <div class="meta">效果：${esc(ringEffectText(r))}</div>
-      <div class="meta">${label("售价")}${r.gprice != null ? r.gprice + " 金" : esc(r.gpriceText || "不可购买")}</div>
       <div class="meta">${label("回收价")}${r.value != null ? r.value + " 金" : "—"}</div>
       <div class="foot"><span class="muted">${esc(r.source || "—")}</span></div>
     </div>`).join("") || emptyState("没有戒指");
@@ -1561,8 +1572,7 @@ function renderCrafting() {
     return `
     <div ${cardAttrs(c.id, done ? "is-checked" : "")}>
       ${checkBtnHtml("crafting", c.id, done, "已造", "标记已造")}
-      ${itemIconHtml(c.id, c.name, GENERIC_ICON)}
-      <h3>${esc(c.name)}${craftOut(c)} <span class="badge brown">${esc(c.cat)}</span></h3>
+      ${cardHeadHtml(itemIconHtml(c.id, c.name, GENERIC_ICON), esc(c.name) + craftOut(c), `<span class="badge brown">${esc(c.cat)}</span>`)}
       ${(c.ingredients || []).length
         ? `<div class="chip-list">${c.ingredients.map(craftMaterialChip).join("")}</div>`
         : `<div class="meta">无材料</div>`}
@@ -1685,6 +1695,11 @@ function renderArtisan() {
     saveProfsFromState();
     renderArtisan();
   }));
+  const artCmpBtn = document.createElement("button");
+  artCmpBtn.type = "button";
+  artCmpBtn.className = "progress-btn";
+  artCmpBtn.textContent = "加工路线对比器（直卖/小桶/罐头/烘干机）";
+  artCmpBtn.addEventListener("click", () => openArtisanCompareModal());
   toolbar.appendChild(controlRow(
     profBar,
     sortSelect(ARTISAN_FISH_PROFS, state.artisanFishProf, (v) => {
@@ -1693,6 +1708,7 @@ function renderArtisan() {
       pendingFocus = "artisanFishProf";
       rerenderPricedModules();
     }, "artisanFishProf"),
+    artCmpBtn,
     hintNode((opts.artisan || opts.tapper || opts.fishProf !== "none") ? "已按星露谷 1.6 职业规则实时换算（油/醋/咖啡/树液不吃工匠）" : "")
   ));
   body.appendChild(toolbar);
@@ -1710,9 +1726,7 @@ function renderArtisan() {
       : "";
     return `
     <div ${cardAttrs(a.id)}>
-      ${itemIconHtml(a.id, a.name, GENERIC_ICON)}
-      <h3>${esc(a.name)}</h3>
-      <div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>
+      ${cardHeadHtml(itemIconHtml(a.id, a.name, GENERIC_ICON), esc(a.name), `<div class="chip-list">${(a.machines || []).map(machineChip).join("")}</div>`)}
       <div class="foot">
         ${priceHtml}${badgeHtml}
         ${(a.mats || []).length ? `<br><span class="muted">原料：${esc((a.mats || []).join(" / "))}</span>` : ""}
@@ -1796,11 +1810,7 @@ function renderArtifacts() {
     const on = isDonated(a.name);
     return `
       <div ${cardAttrs(a.id)}>
-        ${itemIconHtml(a.id, a.name, GENERIC_ICON)}
-        <h3>${esc(a.name)}</h3>
-        <button class="bundle-item${on ? " is-done" : ""}" data-donate="${esc(a.name)}" role="checkbox" aria-checked="${on ? "true" : "false"}" title="标记已捐赠">
-          <span class="bundle-box">${on ? "✔" : ""}</span><span class="bundle-item-text">${on ? "已捐赠" : "未捐赠"}</span>
-        </button>
+        ${cardHeadHtml(itemIconHtml(a.id, a.name, GENERIC_ICON), esc(a.name), `<button class="bundle-item${on ? " is-done" : ""}" data-donate="${esc(a.name)}" role="checkbox" aria-checked="${on ? "true" : "false"}" title="标记已捐赠"><span class="bundle-box">${on ? "✔" : ""}</span><span class="bundle-item-text">${on ? "已捐赠" : "未捐赠"}</span></button>`)}
         <div class="foot">售价 <span class="gold-text">${a.sell}</span><br><span class="muted">${label("来源")}${esc(a.from)}</span></div>
       </div>`;
   }).join("") || emptyState(state.artifactsTodo ? "全部古物均已捐赠完毕" : "暂无古物数据");
@@ -1871,9 +1881,7 @@ function renderSkills() {
     const recipes = s.levels.reduce((n, l) => n + l.items.length, 0);
     return `
       <div ${cardAttrs(s.id)}>
-        ${itemIconHtml(s.id, s.name, GENERIC_ICON, "icon-md")}
-        <h3>${esc(s.name)}</h3>
-        <div class="chip-list">${lv5.map((p) => `<span class="chip chip-machine">${esc(p.name)}</span>`).join("")}</div>
+        ${cardHeadHtml(itemIconHtml(s.id, s.name, GENERIC_ICON, "icon-md"), esc(s.name), `<div class="chip-list">${lv5.map((p) => `<span class="chip chip-machine">${esc(p.name)}</span>`).join("")}</div>`)}
         <div class="foot"><span class="muted">${s.levels.length} 档配方 · 解锁 ${recipes} 项 · ${s.professions.length} 个职业</span></div>
       </div>`;
   }).join("") || emptyState("暂无技能数据");
@@ -1956,8 +1964,7 @@ function renderLocations() {
   grid.className = "grid";
   grid.innerHTML = LOCATIONS.map((l) => `
       <div ${cardAttrs(l.id)}>
-        ${itemIconHtml(l.id, l.name, l.icon, "icon-lg")}
-        <h3>${esc(l.name)}</h3>
+        ${cardHeadHtml(itemIconHtml(l.id, l.name, l.icon, "icon-lg"), esc(l.name), l.occupants && l.occupants.length ? `<span class="badge brown">常驻 ${l.occupants.length} 人</span>` : "")}
         <p class="desc">${esc(l.intro)}</p>
         <div class="foot"><span class="muted">${
           (l.occupants && l.occupants.length ? "常驻 " + l.occupants.length + " 人 · " : "") +
@@ -2001,9 +2008,7 @@ function renderNotes() {
     return `
       <div ${cardAttrs(n.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("notes", n.id, done, "已解", "标记已解")}
-        ${itemIconHtml("book-book-of-mysteries", n.name, GENERIC_ICON)}
-        <h3>${esc(n.name)}</h3>
-        <div><span class="badge ${n.cat === "秘密纸条" ? "brown" : "green"}">${esc(n.cat)}</span></div>
+        ${cardHeadHtml(itemIconHtml("book-book-of-mysteries", n.name, GENERIC_ICON), esc(n.name), `<span class="badge ${n.cat === "秘密纸条" ? "brown" : "green"}">${esc(n.cat)}</span>`)}
         <div class="meta">${label("地点")}${esc(n.loc)}</div>
         <div class="foot">奖励：<b class="gold-text">${esc(n.reward)}</b></div>
       </div>`;
@@ -2035,9 +2040,7 @@ function renderBooks() {
     return `
       <div ${cardAttrs(b.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("books", b.id, done, "已读", "标记已读")}
-        ${itemIconHtml(b.id, b.name, GENERIC_ICON)}
-        <h3>${esc(b.name)}</h3>
-        <div><span class="badge green">书籍</span> <span class="badge brown">${esc(b.sub)}</span></div>
+        ${cardHeadHtml(itemIconHtml(b.id, b.name, GENERIC_ICON), esc(b.name), `<span class="badge green">书籍</span> <span class="badge brown">${esc(b.sub)}</span>`)}
         <div class="meta">${label("获取")}${esc(b.source)}</div>
         <div class="foot"><span class="muted">${esc(b.effect)}</span></div>
       </div>`;
@@ -2083,9 +2086,7 @@ function renderWalnuts() {
     return `
       <div ${cardAttrs(w.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("walnuts", w.id, done, "已收", "标记已收")}
-        ${itemIconHtml("golden-walnut", w.name, GENERIC_ICON)}
-        <h3>${esc(w.name)}</h3>
-        <div><span class="badge brown">${esc(w.region)}</span> <span class="badge gold">${w.qty} 颗</span></div>
+        ${cardHeadHtml(itemIconHtml("golden-walnut", w.name, GENERIC_ICON), esc(w.name), `<span class="badge brown">${esc(w.region)}</span> <span class="badge gold">${w.qty} 颗</span>`)}
         <div class="meta">${label("获取")}${esc(w.source)}</div>
         <div class="foot"><span class="muted">${esc(w.effect)}</span></div>
       </div>`;
@@ -2316,9 +2317,7 @@ function renderFarmMaps() {
   grid.className = "grid";
   grid.innerHTML = FARM_MAPS.map((f) => `
     <div ${cardAttrs(f.id)}>
-      ${itemIconHtml(f.id, f.name, GENERIC_ICON, "icon-lg")}
-      <h3>${esc(f.name)}</h3>
-      <div><span class="badge blue">农场地图</span> <span class="badge brown">${esc(f.sub)}</span></div>
+      ${cardHeadHtml(itemIconHtml(f.id, f.name, GENERIC_ICON, "icon-lg"), esc(f.name), `<span class="badge blue">农场地图</span> <span class="badge brown">${esc(f.sub)}</span>`)}
       <div class="meta">${label("特色")}${esc(f.source)}</div>
       <div class="foot"><span class="muted">${esc(f.effect)}</span></div>
     </div>`).join("");
@@ -2348,8 +2347,7 @@ function renderMastery() {
     return `
       <div ${cardAttrs(m.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("mastery", m.id, done, "已精通", "标记精通")}
-        ${itemIconHtml(m.iconId, m.name, GENERIC_ICON, "icon-md")}
-        <h3>${esc(m.name)}</h3>
+        ${cardHeadHtml(itemIconHtml(m.iconId, m.name, GENERIC_ICON, "icon-md"), esc(m.name), "")}
         <div class="chip-list">${m.rewards.map((r) => `<span class="chip chip-buff">${esc(r)}</span>`).join("")}</div>
         <div class="foot"><span class="muted">${esc(m.desc)}</span></div>
       </div>`;
@@ -2381,9 +2379,7 @@ function renderTrinkets() {
   grid.className = "grid";
   grid.innerHTML = list.map((t) => `
     <div ${cardAttrs(t.id)}>
-      ${itemIconHtml(t.sprite, t.name, GENERIC_ICON)}
-      <h3>${esc(t.name)}</h3>
-      <div><span class="badge ${t.cat === "饰品" ? "green" : (t.cat === "附魔" ? "gold" : "blue")}">${esc(t.cat)}</span> <span class="badge brown">${esc(t.target)}</span></div>
+      ${cardHeadHtml(itemIconHtml(t.sprite, t.name, GENERIC_ICON), esc(t.name), `<span class="badge ${t.cat === "饰品" ? "green" : (t.cat === "附魔" ? "gold" : "blue")}">${esc(t.cat)}</span> <span class="badge brown">${esc(t.target)}</span>`)}
       <div class="meta">${label("条件")}${esc(t.sub)}</div>
       <div class="foot"><span class="muted">${esc(t.effect)}</span></div>
     </div>`).join("");
@@ -2434,9 +2430,7 @@ function renderAchievements() {
       return `
         <div class="card${done ? " is-checked" : ""}">
           ${checkBtnHtml("wallet", w.id, done, "已获得", "标记获得")}
-          ${itemIconHtml("perfection", w.name, GENERIC_ICON)}
-          <h3>${esc(w.name)}</h3>
-          <div><span class="badge ${w.cat === "星之果实" ? "gold" : "blue"}">${esc(w.cat)}</span></div>
+          ${cardHeadHtml(itemIconHtml("perfection", w.name, GENERIC_ICON), esc(w.name), `<span class="badge ${w.cat === "星之果实" ? "gold" : "blue"}">${esc(w.cat)}</span>`)}
           <div class="meta">${label("获取")}${esc(w.source)}</div>
           <div class="foot muted">${esc(w.effect)}</div>
         </div>`;
@@ -2450,8 +2444,7 @@ function renderAchievements() {
     return `
       <div ${cardAttrs(a.id, done ? "is-checked" : "")}>
         ${checkBtnHtml("achievements", a.id, done, "已解锁", "标记已解锁")}
-        ${itemIconHtml(a.id, a.name, "🏆", "icon-md")}
-        <h3>${esc(a.name)}${a.hidden ? ' <span class="badge gold">隐藏</span>' : ""}</h3>
+        ${cardHeadHtml(itemIconHtml(a.id, a.name, "🏆", "icon-md"), esc(a.name), a.hidden ? '<span class="badge gold">隐藏成就</span>' : "")}
         <p class="desc">${esc(a.desc)}</p>
         <div class="foot"><span class="muted">${a.unlock ? "解锁 " + esc(a.unlock) : "无解锁奖励"}</span></div>
       </div>`;

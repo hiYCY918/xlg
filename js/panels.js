@@ -1045,6 +1045,222 @@ function openProfitCompareModal(tab) {
 }
 
 /* ============================================================
+ * 加工路线决策对比器（直卖 vs 小桶 vs 罐头瓶 vs 1.6 烘干机）
+ * ============================================================ */
+const ARTISAN_HOT_CROPS = [
+  "ancient-fruit", "starfruit", "pineapple", "pumpkin", "melon", "rhubarb",
+  "strawberry", "blueberry", "cranberry", "hops", "cauliflower", "grape-crop",
+];
+function artisanCompareCalc(cropOrId) {
+  const c = typeof cropOrId === "string" ? CROPS.find((x) => x.id === cropOrId) : cropOrId;
+  const crop = c || CROPS.find((x) => x.id === "ancient-fruit") || CROPS[0];
+  const art = state.artisanProf ? 1.4 : 1;
+  const tiller = state.cropProf === "tiller" ? 1.1 : 1;
+  const isFruit = CROP_FRUIT_IDS.has(crop.id);
+  const noProc = CROP_NO_PROC_IDS.has(crop.id);
+
+  const rawUnit = Math.floor(crop.sell * (crop.id === "sweet-gem-berry" ? 1 : tiller));
+  const rawRoute = {
+    key: "raw",
+    label: "直接出售",
+    product: "普通直卖" + (tiller > 1 && crop.id !== "sweet-gem-berry" ? "（农耕人 +10%）" : ""),
+    available: true,
+    unit: rawUnit,
+    batch: rawUnit,
+    days: 0,
+    perDay: null,
+    delta: 0,
+    note: "无需机器与加工时间，银/金/铱星品质直接按 1.25× / 1.5× / 2× 上浮",
+  };
+
+  let kegRoute;
+  if (noProc) {
+    kegRoute = { key: "keg", label: "小桶", product: "不可放入", available: false, unit: 0, batch: 0, days: 0, perDay: 0, delta: 0, note: "花卉与宝石甜莓不可进入小桶" };
+  } else {
+    let prod = isFruit ? "果酒" : "果汁";
+    let baseUnit = isFruit ? Math.floor(crop.sell * 3) : Math.floor(crop.sell * 2.25);
+    let batchBase = baseUnit;
+    let days = isFruit ? 7 : 4;
+    let note = isFruit ? "耗时 7 天，果酒还可进地窖木桶陈酿至铱星（再翻倍）" : "耗时 4 天，蔬菜默认 2.25×（低于 200 金蔬菜常不如罐头瓶）";
+    if (crop.id === "hops") { prod = "淡啤酒"; baseUnit = 300; batchBase = 300; days = 1.5; note = "高倍数特种路线（12× 增值），每 1.5 天收一轮，极吃手工"; }
+    else if (crop.id === "wheat") { prod = "啤酒"; baseUnit = 200; batchBase = 200; days = 1.75; note = "约 1.75 天出酒，性价比远高于直接卖小麦"; }
+    else if (crop.id === "tea-leaves") { prod = "绿茶"; baseUnit = 100; batchBase = 100; days = 0.25; note = "仅需 3 小时即可出茶，单机周转极快"; }
+    else if (crop.id === "coffee-bean") { prod = "咖啡（5 豆）"; baseUnit = 30; batchBase = 150; days = 0.1; note = "每次耗 5 颗豆、2 小时出炉，3 咖啡可合三倍浓缩咖啡"; }
+    const batchSell = Math.floor(batchBase * art);
+    const unitSell = crop.id === "coffee-bean" ? Math.floor(baseUnit * art) : batchSell;
+    kegRoute = {
+      key: "keg", label: "小桶", product: prod, available: true,
+      unit: unitSell, batch: batchSell, days,
+      perDay: Math.round(batchSell / days),
+      delta: unitSell - rawUnit, note,
+    };
+  }
+
+  let jarRoute;
+  if (noProc || crop.id === "coffee-bean") {
+    jarRoute = { key: "jar", label: "罐头瓶", product: "不可放入", available: false, unit: 0, batch: 0, days: 0, perDay: 0, delta: 0, note: "花卉、宝石甜莓与咖啡豆不可放入罐头瓶" };
+  } else {
+    const base = crop.sell * 2 + 50;
+    const unitSell = Math.floor(base * art);
+    const days = 2.5;
+    jarRoute = {
+      key: "jar", label: "罐头瓶", product: isFruit ? "果酱" : "腌菜", available: true,
+      unit: unitSell, batch: unitSell, days,
+      perDay: Math.round(unitSell / days),
+      delta: unitSell - rawUnit,
+      note: "约 2–3 天（4000 分钟）完工，固定 +50 基底让中低价果蔬反超小桶",
+    };
+  }
+
+  let dehRoute;
+  if (isFruit) {
+    const isGrape = crop.id === "grape-crop";
+    const batchBase = isGrape ? 600 : Math.floor(crop.sell * 7.5 + 25);
+    const batchSell = Math.floor(batchBase * art);
+    const unitSell = Math.round(batchSell / 5);
+    dehRoute = {
+      key: "dehydrator", label: "1.6 烘干机",
+      product: isGrape ? "葡萄干（5 颗）" : "果干（5 颗）",
+      available: true, unit: unitSell, batch: batchSell, days: 1,
+      perDay: batchSell, delta: unitSell - rawUnit,
+      note: isGrape
+        ? "1.6 专属配方：5 颗葡萄 → 葡萄干（放入祝尼魔屋可触发 20% 双倍收获）"
+        : "每次投入 5 颗同品质水果、次日出炉；单果略低但单机日吞吐惊人，适合大批量轻肝消化",
+    };
+  } else {
+    dehRoute = {
+      key: "dehydrator", label: "1.6 烘干机", product: "不可放入", available: false,
+      unit: 0, batch: 0, days: 0, perDay: 0, delta: 0,
+      note: "烘干机仅接受水果与可食用蘑菇（每次 5 个）",
+    };
+  }
+
+  const routes = [rawRoute, kegRoute, jarRoute, dehRoute];
+  const procRoutes = routes.filter((r) => r.key !== "raw" && r.available);
+  let bestUnitKey = "raw";
+  let bestUnitVal = rawRoute.unit;
+  let bestUnitPerDay = 0;
+  routes.forEach((r) => {
+    if (!r.available) return;
+    const pd = r.perDay || 0;
+    if (r.unit > bestUnitVal || (r.unit === bestUnitVal && pd > bestUnitPerDay)) {
+      bestUnitVal = r.unit;
+      bestUnitPerDay = pd;
+      bestUnitKey = r.key;
+    }
+  });
+  let bestDayKey = "";
+  let bestDayVal = -1;
+  procRoutes.forEach((r) => { if (r.perDay > bestDayVal) { bestDayVal = r.perDay; bestDayKey = r.key; } });
+  return { crop, artisanOn: !!state.artisanProf, tillerOn: tiller > 1, routes, bestUnitKey, bestDayKey };
+}
+
+function buildArtisanCompareHtml(tab) {
+  const cur = tab === "matrix" ? "matrix" : "single";
+  const profBadge = state.artisanProf
+    ? "已启用工匠 +40%（与工匠/农作物工具栏实时联动）"
+    : "当前未启用工匠 +40%（可在工具栏或「我的进度」开启）";
+  const tabsHtml = `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${cur === "single" ? " is-active" : ""}" data-artcmp-tab="single">单作物 4 路线深度拆解</button>
+      <button type="button" class="filter-chip${cur === "matrix" ? " is-active" : ""}" data-artcmp-tab="matrix">热门 12 作物加工决策表</button>
+    </div>`;
+
+  let bodyHtml = "";
+  if (cur === "single") {
+    const res = artisanCompareCalc(state.artisanCmpCropId);
+    const cropOpts = CROPS.map((c) =>
+      `<option value="${esc(c.id)}"${c.id === res.crop.id ? " selected" : ""}>${esc(c.name)}（基础 ${c.sell} 金）</option>`
+    ).join("");
+    const cardsHtml = res.routes.map((r) => {
+      const isBestUnit = r.key === res.bestUnitKey && r.available;
+      const isBestDay = r.key === res.bestDayKey && r.available;
+      const tags = (isBestUnit ? `<span class="badge green">单果最赚</span>` : "") +
+        (isBestDay ? `<span class="badge blue">单机日产最高</span>` : "");
+      if (!r.available) {
+        return `
+          <div class="artcmp-card is-disabled">
+            <div class="artcmp-head"><b>${esc(r.label)}</b><span class="badge">${esc(r.product)}</span></div>
+            <div class="artcmp-note muted">${esc(r.note)}</div>
+          </div>`;
+      }
+      const batchLine = r.key === "dehydrator" || (r.key === "keg" && res.crop.id === "coffee-bean")
+        ? `整批 5 颗产出 <b>${r.batch.toLocaleString("zh-CN")} 金</b> · 耗时 ${r.days} 天`
+        : (r.days > 0 ? `单次耗时 <b>${r.days} 天</b> · 较直卖 ${r.delta >= 0 ? "+" : ""}${r.delta} 金/果` : "即刻变现 · 无机器占用");
+      const dayLine = r.perDay != null
+        ? `单机日产值 <b class="gold-text">${r.perDay.toLocaleString("zh-CN")} 金/机/天</b>`
+        : "零设备门槛";
+      return `
+        <div class="artcmp-card${isBestUnit ? " is-best" : ""}">
+          <div class="artcmp-head"><b>${esc(r.label)}</b><span class="badge brown">${esc(r.product)}</span>${tags}</div>
+          <div class="artcmp-num"><b class="gold-text">${r.unit.toLocaleString("zh-CN")} 金</b> <small>/ 单果折算</small></div>
+          <div class="artcmp-sub">${batchLine}</div>
+          <div class="artcmp-sub">${dayLine}</div>
+          <div class="artcmp-note muted">${esc(r.note)}</div>
+        </div>`;
+    }).join("");
+    bodyHtml = `
+      <div class="batch-form">
+        <div class="batch-row">
+          <label class="batch-field"><span>选择农作物</span><select id="artCmpCropSel" class="sort-select">${cropOpts}</select></label>
+        </div>
+      </div>
+      <div class="artcmp-grid">${cardsHtml}</div>
+      <p class="muted" style="margin-top:10px">决策速记：<b>缺原料/温室限量</b>时看「单果最赚」（大果优先小桶）；<b>爆仓/缺机器</b>时看「单机日产最高」（1.6 烘干机 1 天消化 5 颗水果）。点此查看 <span class="chip chip-link" data-goto-module="crops" data-goto-id="${esc(res.crop.id)}" role="button" tabindex="0">${esc(res.crop.name)}</span> 完整种植详情。</p>`;
+  } else {
+    const rows = ARTISAN_HOT_CROPS.map((cid) => {
+      const r = artisanCompareCalc(cid);
+      const byKey = Object.fromEntries(r.routes.map((x) => [x.key, x]));
+      const bestRoute = byKey[r.bestUnitKey];
+      const fmtCell = (x, isBest) => !x || !x.available
+        ? `<td class="muted">—</td>`
+        : `<td class="${isBest ? "cmp-win" : ""}">${x.unit} 金${x.key === "dehydrator" ? `<br><small class="muted">${x.batch}/批</small>` : ""}</td>`;
+      return `
+        <tr>
+          <th scope="row"><span class="chip chip-link" data-goto-module="crops" data-goto-id="${esc(r.crop.id)}" role="button" tabindex="0">${chipMiniIconHtml("crops", r.crop.id)}${esc(r.crop.name)}</span></th>
+          ${fmtCell(byKey.raw, r.bestUnitKey === "raw")}
+          ${fmtCell(byKey.keg, r.bestUnitKey === "keg")}
+          ${fmtCell(byKey.jar, r.bestUnitKey === "jar")}
+          ${fmtCell(byKey.dehydrator, r.bestUnitKey === "dehydrator")}
+          <td><span class="badge green">${esc(bestRoute ? bestRoute.label : "直卖")}</span></td>
+        </tr>`;
+    }).join("");
+    bodyHtml = `
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr><th>作物</th><th>直卖</th><th>小桶</th><th>罐头瓶</th><th>烘干机（单果）</th><th>单果推荐</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:8px">绿底表示单果收益最高路线；烘干机每次投入 5 颗同品质水果且仅需 1 天，小字为整批售价。点击作物名可直达详情。</p>`;
+  }
+
+  return detailHead(
+    itemIconHtml("keg", "加工路线决策对比器", GENERIC_ICON),
+    "加工路线决策对比器",
+    profBadge
+  ) +
+  `<div class="dash-controls">${tabsHtml}</div>` +
+  detailSection(cur === "single" ? "4 路线单果收益与单机日产值对比" : "12 种热门作物加工收益总览", bodyHtml);
+}
+
+function openArtisanCompareModal(tab) {
+  if (tab) state.artisanCmpTab = tab;
+  activePanelKind = "artisan-compare";
+  const content = openPanelModal(buildArtisanCompareHtml(state.artisanCmpTab));
+  if (!content) return;
+  const sel = content.querySelector("#artCmpCropSel");
+  if (sel) {
+    sel.addEventListener("change", () => {
+      state.artisanCmpCropId = sel.value;
+      openArtisanCompareModal("single");
+    });
+  }
+}
+
+/* ============================================================
  * 双物品 PK 对比浮条与对比弹窗
  * ============================================================ */
 const COMPARE_MODS = new Set(["crops", "weapons", "rings", "animals", "products", "fishing", "artisan", "cooking", "tools", "buildings"]);
