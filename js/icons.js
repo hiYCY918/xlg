@@ -225,243 +225,20 @@ const COLLECT_ICONS = {
 };
 
 /* ============================================================
- * 星露谷物语 · 8 大像素艺术游戏场景横幅（纯手绘 crispEdges 像素 SVG）
+ * 星露谷物语 · 8 大真实游戏实机场景横幅（img/scenes/*.jpg）
  * ------------------------------------------------------------
- * - 日间/夜间自动联动 CSS 变量（夜间亮起月亮、繁星、农舍暖窗与灯塔光柱）
- * - 零外部依赖、全矢量 16-bit 像素锐利边缘、叠加真实游戏贴图道具（R23 整数倍）
+ * - 全部取材自星露谷物语官方实机高清画面，裁剪为 1280×224 清晰像素全景横幅
+ * - 按模块懒加载、日夜自动切换柔和黄昏/夜幕光影、前景叠加真实游戏道具贴图（R23 整数倍）
  * ============================================================ */
-const PX_SCENE = (body) =>
-  '<svg class="scene-svg" viewBox="0 0 512 72" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
-  body + "</svg>";
-
-const SCENE_BIOME_SVGS = {
-  /* 1. 阳光农场 · 梯田农舍与木篱笆（512×72 全景像素横幅） */
-  farm: PX_SCENE(
-    '<rect class="px-sky1" x="0" y="0" width="512" height="18"/>' +
-    '<rect class="px-sky2" x="0" y="18" width="512" height="18"/>' +
-    '<rect class="px-sky3" x="0" y="36" width="512" height="14"/>' +
-    /* 日间太阳 & 夜间优雅像素弯月与繁星 */
-    '<g class="px-sun"><rect x="404" y="6" width="12" height="12" fill="#ffe57f"/><rect x="406" y="4" width="8" height="16" fill="#fff4b8"/><rect x="402" y="8" width="16" height="8" fill="#fff4b8"/><rect x="406" y="8" width="8" height="8" fill="#ffd24c"/></g>' +
-    '<g class="px-moon" fill="#fff3b0"><rect x="406" y="4" width="6" height="2"/><rect x="404" y="6" width="4" height="2"/><rect x="402" y="8" width="4" height="6"/><rect x="404" y="14" width="4" height="2"/><rect x="406" y="16" width="6" height="2"/></g>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="28" y="6" width="2" height="2"/><rect x="82" y="12" width="2" height="2"/><rect x="148" y="6" width="2" height="2"/><rect x="214" y="10" width="2" height="2"/><rect x="278" y="5" width="2" height="2"/><rect x="336" y="12" width="2" height="2"/><rect x="392" y="7" width="2" height="2"/><rect x="484" y="10" width="2" height="2"/></g>' +
-    /* 像素白云群 */
-    '<g class="px-cloud"><rect x="42" y="10" width="26" height="6"/><rect x="48" y="6" width="14" height="4"/><rect x="186" y="8" width="32" height="6"/><rect x="194" y="4" width="16" height="4"/><rect x="328" y="12" width="28" height="6"/><rect x="334" y="8" width="16" height="4"/></g>' +
-    /* 远山与松林剪影 */
-    '<path class="px-hill2" d="M0 48V38h24v-4h32v-4h38v4h34v4h54v-6h42v-4h44v4h36v6h56v-4h42v-4h44v6h66v12z"/>' +
-    '<path class="px-hill1" d="M0 54V44h40v-4h52v4h48v4h62v-4h54v-4h52v6h68v-4h60v4h76v8z"/>' +
-    /* 像素松树点缀 */
-    '<g fill="#2e6e36"><rect x="256" y="34" width="4" height="16"/><rect x="252" y="38" width="12" height="6"/><rect x="254" y="32" width="8" height="6"/><rect x="272" y="36" width="4" height="14"/><rect x="268" y="40" width="12" height="6"/><rect x="270" y="35" width="8" height="5"/><rect x="404" y="34" width="4" height="16"/><rect x="400" y="38" width="12" height="6"/><rect x="402" y="32" width="8" height="6"/></g>' +
-    /* 中右星露谷经典红顶农舍 + 烟囱炊烟 + 暖光窗 */
-    '<rect x="364" y="20" width="6" height="14" fill="#8b4528"/>' +
-    '<rect class="px-cloud" x="366" y="13" width="4" height="4"/><rect class="px-cloud" x="370" y="8" width="5" height="4"/>' +
-    '<rect x="328" y="28" width="46" height="4" fill="#bd4233"/><rect x="332" y="24" width="38" height="4" fill="#d95542"/><rect x="338" y="20" width="26" height="4" fill="#eb7059"/>' +
-    '<rect x="334" y="32" width="34" height="18" fill="#dba45c"/><rect x="334" y="32" width="34" height="2" fill="#8a4f26"/>' +
-    '<rect class="px-win" x="339" y="36" width="7" height="6"/><rect class="px-win" x="356" y="36" width="7" height="6"/>' +
-    '<rect x="348" y="40" width="6" height="10" fill="#6b3719"/>' +
-    /* 前景绿草、木篱笆与翻耕农田 */
-    '<rect class="px-ground1" x="0" y="50" width="512" height="8"/>' +
-    '<g fill="#8c5428"><rect x="196" y="44" width="4" height="10"/><rect x="214" y="44" width="4" height="10"/><rect x="232" y="44" width="4" height="10"/><rect x="250" y="44" width="4" height="10"/><rect x="268" y="44" width="4" height="10"/><rect x="286" y="44" width="4" height="10"/><rect x="304" y="44" width="4" height="10"/><rect x="322" y="44" width="4" height="10"/></g>' +
-    '<rect x="194" y="46" width="134" height="2" fill="#bd7d44"/><rect x="194" y="50" width="134" height="2" fill="#9c5e2c"/>' +
-    '<rect class="px-ground2" x="0" y="58" width="512" height="14"/>' +
-    /* 翻耕垄沟与绿色嫩芽 */
-    '<g fill="#5b3419"><rect x="20" y="62" width="44" height="3"/><rect x="78" y="62" width="44" height="3"/><rect x="136" y="62" width="44" height="3"/><rect x="194" y="62" width="44" height="3"/><rect x="252" y="62" width="44" height="3"/><rect x="310" y="62" width="44" height="3"/><rect x="368" y="62" width="44" height="3"/><rect x="426" y="62" width="64" height="3"/></g>' +
-    '<g fill="#7ac74c"><rect x="32" y="59" width="4" height="3"/><rect x="92" y="59" width="4" height="3"/><rect x="150" y="59" width="4" height="3"/><rect x="208" y="59" width="4" height="3"/><rect x="266" y="59" width="4" height="3"/><rect x="324" y="59" width="4" height="3"/><rect x="384" y="59" width="4" height="3"/></g>'
-  ),
-
-  /* 2. 玛妮牧场 · 红顶大畜棚、石筒仓与牧草花坡 */
-  ranch: PX_SCENE(
-    '<rect class="px-sky1" x="0" y="0" width="512" height="18"/>' +
-    '<rect class="px-sky2" x="0" y="18" width="512" height="18"/>' +
-    '<rect class="px-sky3" x="0" y="36" width="512" height="14"/>' +
-    '<g class="px-sun"><rect x="404" y="6" width="12" height="12" fill="#ffe066"/><rect x="406" y="4" width="8" height="16" fill="#fff4b8"/><rect x="402" y="8" width="16" height="8" fill="#fff4b8"/></g>' +
-    '<g class="px-moon" fill="#fff3b0"><rect x="406" y="4" width="6" height="2"/><rect x="404" y="6" width="4" height="2"/><rect x="402" y="8" width="4" height="6"/><rect x="404" y="14" width="4" height="2"/><rect x="406" y="16" width="6" height="2"/></g>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="36" y="8" width="2" height="2"/><rect x="112" y="6" width="2" height="2"/><rect x="204" y="12" width="2" height="2"/><rect x="292" y="6" width="2" height="2"/><rect x="386" y="10" width="2" height="2"/><rect x="488" y="8" width="2" height="2"/></g>' +
-    '<g class="px-cloud"><rect x="64" y="10" width="30" height="6"/><rect x="72" y="6" width="14" height="4"/><rect x="228" y="8" width="28" height="6"/><rect x="234" y="4" width="14" height="4"/></g>' +
-    '<path class="px-hill2" d="M0 48V38h68v-4h82v4h72v4h92v-6h86v4h112v10z"/>' +
-    '<path class="px-hill1" d="M0 54V44h88v-4h102v4h112v-4h104v4h106v10z"/>' +
-    /* 石筒仓 + 星露谷标志性红白大畜棚 */
-    '<rect x="384" y="18" width="16" height="32" fill="#b8673a"/><rect x="382" y="14" width="20" height="4" fill="#708090"/><rect x="386" y="10" width="12" height="4" fill="#92a4b5"/>' +
-    '<rect x="386" y="24" width="12" height="2" fill="#824522"/><rect x="386" y="34" width="12" height="2" fill="#824522"/>' +
-    '<rect x="322" y="28" width="54" height="22" fill="#bd3d32"/><rect x="318" y="24" width="62" height="4" fill="#6b3420"/><rect x="324" y="20" width="50" height="4" fill="#854229"/><rect x="334" y="16" width="30" height="4" fill="#9e5336"/>' +
-    '<rect x="342" y="36" width="16" height="14" fill="#82241d"/><rect x="344" y="38" width="12" height="12" fill="#bd3d32"/>' +
-    '<rect x="344" y="38" width="12" height="2" fill="#f7e7c8"/><rect x="344" y="48" width="12" height="2" fill="#f7e7c8"/><rect x="349" y="40" width="2" height="8" fill="#f7e7c8"/>' +
-    '<rect class="px-win" x="346" y="26" width="8" height="6"/>' +
-    /* 牧场青草坡、浅木围栏、干草垛与野花 */
-    '<rect class="px-ground1" x="0" y="50" width="512" height="10"/>' +
-    '<rect class="px-ground2" x="0" y="60" width="512" height="12"/>' +
-    '<g fill="#c98b49"><rect x="194" y="46" width="4" height="10"/><rect x="218" y="46" width="4" height="10"/><rect x="242" y="46" width="4" height="10"/><rect x="266" y="46" width="4" height="10"/><rect x="290" y="46" width="4" height="10"/><rect x="314" y="46" width="4" height="10"/></g>' +
-    '<rect x="192" y="48" width="128" height="2" fill="#f0d5a3"/><rect x="192" y="52" width="128" height="2" fill="#d9b478"/>' +
-    '<rect x="414" y="48" width="16" height="10" fill="#e5b842"/><rect x="416" y="50" width="12" height="2" fill="#c79124"/><rect x="416" y="54" width="12" height="2" fill="#c79124"/>' +
-    '<g fill="#ffe066"><rect x="220" y="64" width="3" height="3"/><rect x="306" y="62" width="3" height="3"/><rect x="394" y="64" width="3" height="3"/></g>' +
-    '<g fill="#ff8fa3"><rect x="260" y="65" width="3" height="3"/><rect x="352" y="63" width="3" height="3"/><rect x="432" y="65" width="3" height="3"/></g>'
-  ),
-
-  /* 3. 工坊工匠室 · 橡木梁壁、暖炉壁火与田字窗景 */
-  workshop: PX_SCENE(
-    '<rect class="px-wall1" x="0" y="0" width="512" height="54"/>' +
-    '<g class="px-seam"><rect x="0" y="13" width="512" height="2"/><rect x="0" y="26" width="512" height="2"/><rect x="0" y="39" width="512" height="2"/></g>' +
-    '<rect class="px-beam" x="0" y="0" width="512" height="6"/>' +
-    '<rect class="px-beam" x="14" y="6" width="8" height="48"/><rect class="px-beam" x="234" y="6" width="8" height="48"/><rect class="px-beam" x="490" y="6" width="8" height="48"/>' +
-    /* 农舍田字木窗（窗外日夜变色） */
-    '<rect x="356" y="12" width="44" height="30" fill="#5e3218"/>' +
-    '<rect class="px-sky1" x="360" y="16" width="36" height="12"/><rect class="px-sky2" x="360" y="28" width="36" height="10"/>' +
-    '<rect class="px-hill1" x="360" y="34" width="36" height="4"/>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="366" y="18" width="2" height="2"/><rect x="384" y="20" width="2" height="2"/></g>' +
-    '<rect x="377" y="16" width="2" height="22" fill="#5e3218"/><rect x="360" y="26" width="36" height="2" fill="#5e3218"/>' +
-    /* 温馨砖石壁炉与跳动像素炉火 */
-    '<rect x="278" y="14" width="50" height="40" fill="#7a736e"/><rect x="274" y="12" width="58" height="4" fill="#5b3419"/>' +
-    '<rect x="282" y="18" width="14" height="6" fill="#918a84"/><rect x="300" y="18" width="18" height="6" fill="#918a84"/><rect x="286" y="26" width="16" height="5" fill="#68615c"/><rect x="308" y="26" width="14" height="5" fill="#68615c"/>' +
-    '<rect x="290" y="35" width="26" height="19" fill="#2b1812"/>' +
-    '<rect class="px-glow" x="294" y="41" width="18" height="11" fill="#ff7b24"/><rect x="298" y="37" width="10" height="13" fill="#ffb833"/><rect x="301" y="43" width="4" height="8" fill="#fff099"/>' +
-    /* 挂墙瓶罐置物架 */
-    '<rect x="414" y="24" width="62" height="4" fill="#5e3218"/><rect x="420" y="28" width="4" height="6" fill="#45220e"/><rect x="466" y="28" width="4" height="6" fill="#45220e"/>' +
-    '<rect x="422" y="16" width="7" height="8" fill="#c94a38"/><rect x="434" y="14" width="7" height="10" fill="#7cb342"/><rect x="446" y="16" width="9" height="8" fill="#e5a93c"/><rect x="460" y="15" width="7" height="9" fill="#6b9bd2"/>' +
-    /* 温暖橡木地板 */
-    '<rect class="px-ground1" x="0" y="54" width="512" height="18"/>' +
-    '<rect x="0" y="54" width="512" height="2" fill="#4d2912"/><rect x="0" y="62" width="512" height="2" fill="#7a4522"/>'
-  ),
-
-  /* 4. 碧波海岸 · 红白灯塔、闪烁浪花与木栈桥 */
-  water: PX_SCENE(
-    '<rect class="px-sky1" x="0" y="0" width="512" height="16"/>' +
-    '<rect class="px-sky2" x="0" y="16" width="512" height="14"/>' +
-    '<rect class="px-sky3" x="0" y="30" width="512" height="8"/>' +
-    '<g class="px-sun"><rect x="404" y="5" width="12" height="12" fill="#ffe57f"/><rect x="406" y="3" width="8" height="16" fill="#fff6cc"/><rect x="402" y="7" width="16" height="8" fill="#fff6cc"/></g>' +
-    '<g class="px-moon" fill="#fff3b0"><rect x="406" y="4" width="6" height="2"/><rect x="404" y="6" width="4" height="2"/><rect x="402" y="8" width="4" height="6"/><rect x="404" y="14" width="4" height="2"/><rect x="406" y="16" width="6" height="2"/></g>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="42" y="6" width="2" height="2"/><rect x="128" y="10" width="2" height="2"/><rect x="218" y="5" width="2" height="2"/><rect x="308" y="8" width="2" height="2"/><rect x="478" y="8" width="2" height="2"/></g>' +
-    '<g class="px-cloud"><rect x="54" y="8" width="28" height="5"/><rect x="62" y="4" width="14" height="4"/><rect x="228" y="10" width="26" height="5"/><rect x="234" y="6" width="12" height="4"/></g>' +
-    /* 远岸岬角 + 红白灯塔 + 灯塔光柱 */
-    '<path class="px-hill2" d="M316 38V30h34v-4h48v4h62v8z"/>' +
-    '<polygon class="px-win" points="354,10 318,4 318,16" opacity="0.26"/>' +
-    '<rect x="356" y="12" width="12" height="22" fill="#f5f0e6"/>' +
-    '<rect x="356" y="16" width="12" height="4" fill="#d1493f"/><rect x="356" y="24" width="12" height="4" fill="#d1493f"/>' +
-    '<rect x="354" y="10" width="16" height="2" fill="#3a261c"/><rect class="px-win" x="358" y="6" width="8" height="4"/><rect x="356" y="4" width="12" height="2" fill="#d1493f"/>' +
-    /* 3 层碧波海浪与波光 */
-    '<rect class="px-water1" x="0" y="38" width="512" height="10"/>' +
-    '<rect class="px-water2" x="0" y="48" width="512" height="10"/>' +
-    '<rect class="px-water3" x="0" y="58" width="512" height="14"/>' +
-    '<g class="px-wave" fill="#d8f5ff"><rect x="228" y="42" width="16" height="2"/><rect x="298" y="44" width="18" height="2"/><rect x="392" y="42" width="16" height="2"/><rect x="464" y="45" width="20" height="2"/><rect x="256" y="52" width="20" height="2"/><rect x="348" y="53" width="16" height="2"/><rect x="434" y="52" width="18" height="2"/><rect x="310" y="63" width="20" height="2"/><rect x="424" y="65" width="22" height="2"/></g>' +
-    /* 前景木码头栈桥与立桩 */
-    '<rect x="0" y="52" width="278" height="8" fill="#8f582c"/><rect x="0" y="52" width="278" height="2" fill="#bd7d46"/><rect x="0" y="58" width="278" height="2" fill="#5c3416"/>' +
-    '<g fill="#5c3416"><rect x="24" y="48" width="6" height="24"/><rect x="86" y="48" width="6" height="24"/><rect x="148" y="48" width="6" height="24"/><rect x="210" y="48" width="6" height="24"/><rect x="268" y="48" width="6" height="24"/></g>' +
-    '<g fill="#8c5428"><rect x="26" y="48" width="2" height="24"/><rect x="88" y="48" width="2" height="24"/><rect x="150" y="48" width="2" height="24"/><rect x="212" y="48" width="2" height="24"/><rect x="270" y="48" width="2" height="24"/></g>'
-  ),
-
-  /* 5. 幽暗矿井与火山地牢 · 洞顶钟乳石、墙火把、晶簇与矿车铁轨 */
-  cave: PX_SCENE(
-    '<rect x="0" y="0" width="512" height="72" fill="#231d33"/>' +
-    '<rect x="0" y="14" width="512" height="42" fill="#2e2645"/>' +
-    '<g fill="#3a3157"><rect x="16" y="18" width="30" height="10"/><rect x="66" y="22" width="36" height="10"/><rect x="132" y="18" width="32" height="10"/><rect x="218" y="20" width="38" height="10"/><rect x="282" y="26" width="34" height="10"/><rect x="358" y="18" width="38" height="10"/><rect x="438" y="22" width="42" height="10"/><rect x="244" y="38" width="34" height="10"/><rect x="386" y="38" width="38" height="10"/></g>' +
-    /* 洞顶像素钟乳石群 */
-    '<path fill="#171224" d="M0 0h512v10h-18v8h-12v-6h-26v10h-12v-8h-34v12h-12v-10h-36v8h-12v-6h-40v12h-12v-10h-38v8h-12v-6h-36v10h-14v-8h-34v12h-12v-10h-38v8h-12v-6H52v10H40v-8H16v6H0z"/>' +
-    /* 双墙火把与暖金光晕 */
-    '<g><rect x="246" y="22" width="26" height="26" fill="rgba(255,176,59,0.14)"/><rect x="250" y="26" width="18" height="18" fill="rgba(255,176,59,0.24)"/><rect x="257" y="35" width="4" height="11" fill="#6b3e1f"/><rect x="256" y="30" width="6" height="5" fill="#ff7b24"/><rect x="257" y="27" width="4" height="5" fill="#ffd954"/></g>' +
-    '<g><rect x="382" y="22" width="26" height="26" fill="rgba(255,176,59,0.14)"/><rect x="386" y="26" width="18" height="18" fill="rgba(255,176,59,0.24)"/><rect x="393" y="35" width="4" height="11" fill="#6b3e1f"/><rect x="392" y="30" width="6" height="5" fill="#ff7b24"/><rect x="393" y="27" width="4" height="5" fill="#ffd954"/></g>' +
-    /* 紫水晶、海蓝宝与红宝石晶簇 */
-    '<g><rect x="206" y="44" width="6" height="12" fill="#b76df0"/><rect x="212" y="40" width="6" height="16" fill="#d99bff"/><rect x="218" y="46" width="4" height="10" fill="#8f4ac7"/></g>' +
-    '<g><rect x="314" y="44" width="6" height="12" fill="#46c2cb"/><rect x="320" y="38" width="6" height="18" fill="#87eef5"/><rect x="326" y="46" width="5" height="10" fill="#2d949e"/></g>' +
-    '<g><rect x="442" y="42" width="6" height="14" fill="#e6536c"/><rect x="448" y="38" width="6" height="18" fill="#ff8ba0"/></g>' +
-    /* 石板地面与矿车铁轨 */
-    '<rect x="0" y="56" width="512" height="16" fill="#1d182b"/><rect x="0" y="56" width="512" height="2" fill="#473c66"/>' +
-    '<rect x="0" y="63" width="512" height="2" fill="#7c879e"/><rect x="0" y="68" width="512" height="2" fill="#5e677d"/>' +
-    '<g fill="#59351c"><rect x="20" y="62" width="5" height="9"/><rect x="56" y="62" width="5" height="9"/><rect x="92" y="62" width="5" height="9"/><rect x="128" y="62" width="5" height="9"/><rect x="164" y="62" width="5" height="9"/><rect x="200" y="62" width="5" height="9"/><rect x="236" y="62" width="5" height="9"/><rect x="272" y="62" width="5" height="9"/><rect x="308" y="62" width="5" height="9"/><rect x="344" y="62" width="5" height="9"/><rect x="380" y="62" width="5" height="9"/><rect x="416" y="62" width="5" height="9"/><rect x="452" y="62" width="5" height="9"/><rect x="488" y="62" width="5" height="9"/></g>'
-  ),
-
-  /* 6. 姜岛秘境 · 火山熔岩峰、热带椰林与碧海金滩 */
-  island: PX_SCENE(
-    '<rect class="px-sky1" x="0" y="0" width="512" height="16"/>' +
-    '<rect class="px-sky2" x="0" y="16" width="512" height="16"/>' +
-    '<rect class="px-sky3" x="0" y="32" width="512" height="12"/>' +
-    '<g class="px-sun"><rect x="236" y="6" width="12" height="12" fill="#ffe57f"/><rect x="238" y="4" width="8" height="16" fill="#fff6cc"/></g>' +
-    '<g class="px-moon" fill="#fff3b0"><rect x="238" y="4" width="6" height="2"/><rect x="236" y="6" width="4" height="2"/><rect x="234" y="8" width="4" height="6"/><rect x="236" y="14" width="4" height="2"/><rect x="238" y="16" width="6" height="2"/></g>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="48" y="8" width="2" height="2"/><rect x="138" y="6" width="2" height="2"/><rect x="290" y="10" width="2" height="2"/><rect x="466" y="8" width="2" height="2"/></g>' +
-    '<g class="px-cloud"><rect x="66" y="10" width="26" height="5"/><rect x="72" y="6" width="14" height="4"/><rect x="176" y="8" width="24" height="5"/><rect x="182" y="4" width="12" height="4"/></g>' +
-    /* 姜岛雄伟火山峰与熔岩口 + 火山烟柱 */
-    '<path fill="#4a3e54" d="M294 44V36h12v-8h12v-8h12v-8h28v8h12v8h12v8h12v8z"/>' +
-    '<rect x="330" y="12" width="28" height="3" fill="#ff6b2b"/><rect x="334" y="10" width="20" height="2" fill="#ffbf47"/>' +
-    '<rect class="px-cloud" x="340" y="5" width="8" height="4"/><rect class="px-cloud" x="348" y="1" width="10" height="4"/>' +
-    /* 两棵热带像素椰树 */
-    '<g fill="#7a4c28"><rect x="418" y="28" width="4" height="24"/><rect x="420" y="20" width="4" height="10"/><rect x="276" y="32" width="4" height="20"/></g>' +
-    '<g fill="#2e8b47"><rect x="404" y="16" width="16" height="4"/><rect x="422" y="16" width="16" height="4"/><rect x="408" y="12" width="24" height="4"/><rect x="400" y="20" width="8" height="3"/><rect x="434" y="20" width="8" height="3"/><rect x="266" y="26" width="24" height="4"/><rect x="270" y="22" width="16" height="4"/></g>' +
-    /* 碧蓝泻湖与金色沙滩 */
-    '<rect class="px-water1" x="0" y="44" width="512" height="10"/>' +
-    '<g fill="#baf7ff"><rect x="224" y="47" width="16" height="2"/><rect x="312" y="49" width="20" height="2"/><rect x="416" y="47" width="16" height="2"/></g>' +
-    '<rect class="px-sand1" x="0" y="54" width="512" height="8"/>' +
-    '<rect class="px-sand2" x="0" y="62" width="512" height="10"/>' +
-    '<g fill="#ff758f"><rect x="242" y="60" width="4" height="4"/><rect x="356" y="64" width="4" height="3"/></g>' +
-    '<g fill="#ffe9a6"><rect x="294" y="59" width="4" height="3"/><rect x="412" y="61" width="4" height="3"/></g>'
-  ),
-
-  /* 7. 鹈鹕镇广场 · 节日彩旗串、皮埃尔与星之果实餐吧、石砖广场 */
-  town: PX_SCENE(
-    '<rect class="px-sky1" x="0" y="0" width="512" height="18"/>' +
-    '<rect class="px-sky2" x="0" y="18" width="512" height="18"/>' +
-    '<rect class="px-sky3" x="0" y="36" width="512" height="14"/>' +
-    '<g class="px-moon" fill="#fff3b0"><rect x="406" y="10" width="6" height="2"/><rect x="404" y="12" width="4" height="2"/><rect x="402" y="14" width="4" height="6"/><rect x="404" y="20" width="4" height="2"/><rect x="406" y="22" width="6" height="2"/></g>' +
-    '<g class="px-stars" fill="#fff3b0"><rect x="34" y="14" width="2" height="2"/><rect x="134" y="12" width="2" height="2"/><rect x="244" y="14" width="2" height="2"/><rect x="348" y="12" width="2" height="2"/><rect x="428" y="14" width="2" height="2"/></g>' +
-    '<g class="px-cloud"><rect x="208" y="14" width="26" height="5"/><rect x="214" y="10" width="14" height="4"/></g>' +
-    /* 横跨广场上空的彩色像素节日彩旗串 */
-    '<rect x="0" y="4" width="512" height="2" fill="#5e371a"/>' +
-    '<g>' +
-    '<rect x="12" y="6" width="8" height="6" fill="#e05252"/><rect x="14" y="12" width="4" height="2" fill="#e05252"/>' +
-    '<rect x="36" y="6" width="8" height="6" fill="#f4c542"/><rect x="38" y="12" width="4" height="2" fill="#f4c542"/>' +
-    '<rect x="60" y="6" width="8" height="6" fill="#5cb85c"/><rect x="62" y="12" width="4" height="2" fill="#5cb85c"/>' +
-    '<rect x="84" y="6" width="8" height="6" fill="#5bc0de"/><rect x="86" y="12" width="4" height="2" fill="#5bc0de"/>' +
-    '<rect x="108" y="6" width="8" height="6" fill="#e05252"/><rect x="110" y="12" width="4" height="2" fill="#e05252"/>' +
-    '<rect x="132" y="6" width="8" height="6" fill="#f4c542"/><rect x="134" y="12" width="4" height="2" fill="#f4c542"/>' +
-    '<rect x="156" y="6" width="8" height="6" fill="#5cb85c"/><rect x="158" y="12" width="4" height="2" fill="#5cb85c"/>' +
-    '<rect x="180" y="6" width="8" height="6" fill="#5bc0de"/><rect x="182" y="12" width="4" height="2" fill="#5bc0de"/>' +
-    '<rect x="204" y="6" width="8" height="6" fill="#e05252"/><rect x="206" y="12" width="4" height="2" fill="#e05252"/>' +
-    '<rect x="228" y="6" width="8" height="6" fill="#f4c542"/><rect x="230" y="12" width="4" height="2" fill="#f4c542"/>' +
-    '<rect x="252" y="6" width="8" height="6" fill="#5cb85c"/><rect x="254" y="12" width="4" height="2" fill="#5cb85c"/>' +
-    '<rect x="276" y="6" width="8" height="6" fill="#5bc0de"/><rect x="278" y="12" width="4" height="2" fill="#5bc0de"/>' +
-    '<rect x="300" y="6" width="8" height="6" fill="#e05252"/><rect x="302" y="12" width="4" height="2" fill="#e05252"/>' +
-    '<rect x="324" y="6" width="8" height="6" fill="#f4c542"/><rect x="326" y="12" width="4" height="2" fill="#f4c542"/>' +
-    '<rect x="348" y="6" width="8" height="6" fill="#5cb85c"/><rect x="350" y="12" width="4" height="2" fill="#5cb85c"/>' +
-    '<rect x="372" y="6" width="8" height="6" fill="#5bc0de"/><rect x="374" y="12" width="4" height="2" fill="#5bc0de"/>' +
-    '<rect x="396" y="6" width="8" height="6" fill="#e05252"/><rect x="398" y="12" width="4" height="2" fill="#e05252"/>' +
-    '<rect x="420" y="6" width="8" height="6" fill="#f4c542"/><rect x="422" y="12" width="4" height="2" fill="#f4c542"/>' +
-    '<rect x="444" y="6" width="8" height="6" fill="#5cb85c"/><rect x="446" y="12" width="4" height="2" fill="#5cb85c"/>' +
-    '<rect x="468" y="6" width="8" height="6" fill="#5bc0de"/><rect x="470" y="12" width="4" height="2" fill="#5bc0de"/>' +
-    '<rect x="492" y="6" width="8" height="6" fill="#e05252"/><rect x="494" y="12" width="4" height="2" fill="#e05252"/>' +
-    '</g>' +
-    /* 城镇绿树 + 皮埃尔杂货店与星之果实餐吧 */
-    '<path class="px-hill1" d="M0 50V40h66v-4h58v6h126v-6h60v4h202v10z"/>' +
-    '<rect x="282" y="28" width="52" height="22" fill="#edd09d"/><rect x="278" y="24" width="60" height="4" fill="#4f7eb5"/><rect x="284" y="20" width="48" height="4" fill="#6395cf"/>' +
-    '<rect x="286" y="32" width="44" height="4" fill="#d94e45"/><rect x="292" y="32" width="7" height="4" fill="#fff4df"/><rect x="306" y="32" width="7" height="4" fill="#fff4df"/><rect x="320" y="32" width="7" height="4" fill="#fff4df"/>' +
-    '<rect class="px-win" x="290" y="38" width="9" height="6"/><rect class="px-win" x="316" y="38" width="9" height="6"/>' +
-    '<rect x="348" y="24" width="44" height="26" fill="#c7834c"/><rect x="344" y="20" width="52" height="4" fill="#823e2c"/><rect x="350" y="16" width="40" height="4" fill="#a34e38"/>' +
-    '<rect class="px-win" x="355" y="30" width="9" height="7"/><rect class="px-win" x="376" y="30" width="9" height="7"/>' +
-    /* 鹈鹕镇暖色石砖广场 */
-    '<rect class="px-ground1" x="0" y="50" width="512" height="22"/>' +
-    '<rect x="0" y="50" width="512" height="2" fill="#8a6c4e"/>' +
-    '<g fill="rgba(90,62,36,0.18)"><rect x="12" y="55" width="16" height="5"/><rect x="42" y="55" width="16" height="5"/><rect x="72" y="55" width="16" height="5"/><rect x="102" y="55" width="16" height="5"/><rect x="132" y="55" width="16" height="5"/><rect x="162" y="55" width="16" height="5"/><rect x="192" y="55" width="16" height="5"/><rect x="222" y="55" width="16" height="5"/><rect x="252" y="55" width="16" height="5"/><rect x="282" y="55" width="16" height="5"/><rect x="312" y="55" width="16" height="5"/><rect x="342" y="55" width="16" height="5"/><rect x="372" y="55" width="16" height="5"/><rect x="402" y="55" width="16" height="5"/><rect x="432" y="55" width="16" height="5"/><rect x="462" y="55" width="16" height="5"/><rect x="26" y="64" width="16" height="5"/><rect x="56" y="64" width="16" height="5"/><rect x="86" y="64" width="16" height="5"/><rect x="116" y="64" width="16" height="5"/><rect x="146" y="64" width="16" height="5"/><rect x="176" y="64" width="16" height="5"/><rect x="206" y="64" width="16" height="5"/><rect x="236" y="64" width="16" height="5"/><rect x="266" y="64" width="16" height="5"/><rect x="296" y="64" width="16" height="5"/><rect x="326" y="64" width="16" height="5"/><rect x="356" y="64" width="16" height="5"/><rect x="386" y="64" width="16" height="5"/><rect x="416" y="64" width="16" height="5"/><rect x="446" y="64" width="16" height="5"/><rect x="476" y="64" width="16" height="5"/></g>'
-  ),
-
-  /* 8. 社区中心 & 魔法星厅 · 星光拱窗、彩色书架与祝尼魔光尘 */
-  magic: PX_SCENE(
-    '<rect class="px-wall1" x="0" y="0" width="512" height="54"/>' +
-    '<rect class="px-beam" x="0" y="0" width="512" height="6"/>' +
-    '<rect class="px-beam" x="18" y="6" width="8" height="48"/><rect class="px-beam" x="238" y="6" width="8" height="48"/><rect class="px-beam" x="486" y="6" width="8" height="48"/>' +
-    /* 中央哥特星光大拱窗 */
-    '<rect x="274" y="10" width="52" height="40" fill="#5e3a20"/>' +
-    '<rect x="282" y="6" width="36" height="6" fill="#5e3a20"/>' +
-    '<rect x="278" y="12" width="44" height="34" fill="#1e2754"/>' +
-    '<rect x="286" y="8" width="28" height="4" fill="#1e2754"/>' +
-    '<g fill="#ffe26a"><rect x="298" y="16" width="4" height="4"/><rect x="296" y="18" width="8" height="2"/><rect x="299" y="14" width="2" height="8"/></g>' +
-    '<g fill="#9fe870"><rect x="284" y="26" width="3" height="3"/><rect x="312" y="30" width="3" height="3"/><rect x="290" y="36" width="2" height="2"/></g>' +
-    '<rect x="299" y="12" width="2" height="34" fill="#5e3a20"/><rect x="278" y="28" width="44" height="2" fill="#5e3a20"/>' +
-    /* 彩色藏书架与社区中心金色星徽 */
-    '<rect x="344" y="14" width="42" height="40" fill="#6b3b1e"/><rect x="348" y="18" width="34" height="8" fill="#422210"/><rect x="348" y="30" width="34" height="8" fill="#422210"/><rect x="348" y="42" width="34" height="8" fill="#422210"/>' +
-    '<rect x="350" y="20" width="5" height="6" fill="#d94e45"/><rect x="356" y="19" width="5" height="7" fill="#5da642"/><rect x="362" y="20" width="5" height="6" fill="#4f8bc9"/><rect x="369" y="20" width="6" height="6" fill="#e8b83c"/>' +
-    '<rect x="351" y="32" width="6" height="6" fill="#9c68d4"/><rect x="359" y="31" width="5" height="7" fill="#e07a38"/><rect x="366" y="32" width="6" height="6" fill="#4cb5a8"/><rect x="374" y="32" width="5" height="6" fill="#e85d75"/>' +
-    /* 空中漂浮像素金星与祝尼魔翡翠微光 */
-    '<g fill="#ffe57f"><rect x="206" y="14" width="3" height="3"/><rect x="252" y="24" width="3" height="3"/><rect x="404" y="16" width="3" height="3"/><rect x="444" y="26" width="3" height="3"/></g>' +
-    '<g fill="#8ef07a"><rect x="220" y="32" width="3" height="3"/><rect x="334" y="22" width="3" height="3"/><rect x="424" y="34" width="3" height="3"/></g>' +
-    /* 橡木地砖 */
-    '<rect class="px-ground1" x="0" y="54" width="512" height="18"/>' +
-    '<rect x="0" y="54" width="512" height="2" fill="#4d2c16"/><rect x="0" y="62" width="512" height="2" fill="#704425"/>'
-  ),
+const SCENE_BIOME_IMAGES = {
+  farm:     "img/scenes/farm.jpg",
+  ranch:    "img/scenes/ranch.jpg",
+  workshop: "img/scenes/workshop.jpg",
+  water:    "img/scenes/water.jpg",
+  cave:     "img/scenes/cave.jpg",
+  island:   "img/scenes/island.jpg",
+  town:     "img/scenes/town.jpg",
+  magic:    "img/scenes/magic.jpg",
 };
 
 const SCENE_MODULE_META = {
@@ -505,10 +282,14 @@ function sceneMetaFor(moduleId) {
 }
 function sceneBannerHtml(m) {
   const meta = sceneMetaFor(m.id);
-  const svg = SCENE_BIOME_SVGS[meta.biome] || SCENE_BIOME_SVGS.farm;
+  const photo = SCENE_BIOME_IMAGES[meta.biome] || SCENE_BIOME_IMAGES.farm;
   const propsHtml = (meta.props || []).map((p, idx) =>
     `<img class="scene-prop scene-prop-${idx + 1}" src="img/${p}.png" alt="" decoding="async" onerror="this.remove()">`
   ).join("");
-  return `<div class="scene-backdrop biome-${meta.biome}" aria-hidden="true">${svg}<div class="scene-props">${propsHtml}</div></div>` +
+  return `<div class="scene-backdrop biome-${meta.biome}" aria-hidden="true">` +
+    `<img class="scene-photo" src="${photo}" alt="" loading="lazy" decoding="async">` +
+    `<div class="scene-scrim"></div>` +
+    `<div class="scene-props">${propsHtml}</div>` +
+    `</div>` +
     `<div class="scene-plaque-tag"><span class="scene-dot"></span><span>${meta.place}</span></div>`;
 }

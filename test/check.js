@@ -154,7 +154,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml,navigateModuleSmooth,navOrderIndex,moveNavPill,SCENE_BIOME_SVGS,SCENE_MODULE_META,sceneMetaFor,sceneBannerHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml,navigateModuleSmooth,navOrderIndex,moveNavPill,SCENE_BIOME_IMAGES,SCENE_MODULE_META,sceneMetaFor,sceneBannerHtml," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3365,8 +3365,12 @@ console.log("\n=== 3. 渲染冒烟 ===");
     cssV122.includes("prefers-reduced-motion: reduce"),
     "丝滑页面切换完备（方向感知 View Transitions / 侧栏滑动指示胶囊 / 离屏卡片虚拟化 / 减弱动态兼容）");
 
-  /* 31.26 大胆像素艺术 RPG 界面 & 8 大手绘游戏场景系统 */
-  const biomeKeys = Object.keys(data.SCENE_BIOME_SVGS);
+  /* 31.26 大胆像素艺术 RPG 界面 & 8 大真实游戏实机场景系统 */
+  const biomeKeys = Object.keys(data.SCENE_BIOME_IMAGES);
+  const allScenePhotosExist = biomeKeys.every((k) => {
+    const fp = path.join(root, data.SCENE_BIOME_IMAGES[k]);
+    return fs.existsSync(fp) && fs.statSync(fp).size > 20000;
+  });
   const allModsHaveScene = data.MODULES.every((m) => {
     const sm = data.SCENE_MODULE_META[m.id];
     return sm && biomeKeys.includes(sm.biome) && Array.isArray(sm.props) && sm.props.length === 3 &&
@@ -3377,9 +3381,9 @@ console.log("\n=== 3. 渲染冒烟 ===");
   const waterHud = registry.get("#sceneHudText").textContent;
   data.navigateModuleSmooth("mining");
   const caveBiome = document.documentElement.dataset.biome;
-  log(biomeKeys.length === 8 && allModsHaveScene && waterBiome === "water" && caveBiome === "cave" &&
-    waterHud.includes("码头") && cssV122.includes(".scene-backdrop") && cssV122.includes('html[data-biome="cave"]'),
-    "8 大手绘像素游戏场景横幅与道具贴图全覆盖全部 33 个模块，切页实时联动场景配色与顶栏地名铭牌");
+  log(biomeKeys.length === 8 && allScenePhotosExist && allModsHaveScene && waterBiome === "water" && caveBiome === "cave" &&
+    waterHud.includes("码头") && cssV122.includes(".scene-photo") && cssV122.includes('html[data-biome="cave"]'),
+    "8 大真实星露谷游戏实机场景横幅（img/scenes/*.jpg）与道具贴图全覆盖 33 个模块，切页实时联动配色与顶栏地名铭牌");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

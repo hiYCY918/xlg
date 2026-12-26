@@ -3219,116 +3219,31 @@ body::after {
   overflow: hidden;
   pointer-events: none;
 }
-.scene-svg {
+.scene-photo {
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center;
   display: block;
+  filter: saturate(1.06) contrast(1.02);
+  transition: filter 0.35s ease;
 }
-/* 像素场景日间配色 */
-.scene-backdrop .px-moon,
-.scene-backdrop .px-stars { opacity: 0; transition: opacity 0.3s ease; }
-.scene-backdrop .px-sun,
-.scene-backdrop .px-cloud { opacity: 1; transition: opacity 0.3s ease; }
-.scene-backdrop .px-cloud { fill: #ffffff; }
-.scene-backdrop .px-win { fill: #ffe680; }
-
-.biome-farm .px-sky1 { fill: #5eb9f0; }
-.biome-farm .px-sky2 { fill: #9ad8fa; }
-.biome-farm .px-sky3 { fill: #d6f2d8; }
-.biome-farm .px-hill2 { fill: #4a9648; }
-.biome-farm .px-hill1 { fill: #63b546; }
-.biome-farm .px-ground1 { fill: #78c443; }
-.biome-farm .px-ground2 { fill: #7d4a26; }
-
-.biome-ranch .px-sky1 { fill: #6bc2f2; }
-.biome-ranch .px-sky2 { fill: #b0e3fa; }
-.biome-ranch .px-sky3 { fill: #f5f0c4; }
-.biome-ranch .px-hill2 { fill: #65ab4c; }
-.biome-ranch .px-hill1 { fill: #84c454; }
-.biome-ranch .px-ground1 { fill: #95cf59; }
-.biome-ranch .px-ground2 { fill: #6ba83e; }
-
-.biome-workshop .px-wall1 { fill: #a6693a; }
-.biome-workshop .px-seam { fill: #824e27; }
-.biome-workshop .px-beam { fill: #5c3216; }
-.biome-workshop .px-sky1 { fill: #6ec4f5; }
-.biome-workshop .px-sky2 { fill: #b8e6fc; }
-.biome-workshop .px-hill1 { fill: #6ab545; }
-.biome-workshop .px-ground1 { fill: #8c5328; }
-
-.biome-water .px-sky1 { fill: #4caee8; }
-.biome-water .px-sky2 { fill: #8ad3f7; }
-.biome-water .px-sky3 { fill: #cceffd; }
-.biome-water .px-hill2 { fill: #4b8f5e; }
-.biome-water .px-water1 { fill: #2fa2cc; }
-.biome-water .px-water2 { fill: #2388b5; }
-.biome-water .px-water3 { fill: #1a6d96; }
-
-.biome-island .px-sky1 { fill: #35b9d4; }
-.biome-island .px-sky2 { fill: #7ce2eb; }
-.biome-island .px-sky3 { fill: #cdf7eb; }
-.biome-island .px-water1 { fill: #20b8b0; }
-.biome-island .px-sand1 { fill: #f2d085; }
-.biome-island .px-sand2 { fill: #e0b45e; }
-
-.biome-town .px-sky1 { fill: #64bdf2; }
-.biome-town .px-sky2 { fill: #a6defa; }
-.biome-town .px-sky3 { fill: #f5eccb; }
-.biome-town .px-hill1 { fill: #5da647; }
-.biome-town .px-ground1 { fill: #d6b687; }
-
-.biome-magic .px-wall1 { fill: #4a355e; }
-.biome-magic .px-beam { fill: #332045; }
-.biome-magic .px-ground1 { fill: #704929; }
-
-/* 像素场景夜间星空变身 */
-html[data-theme="dark"] .scene-backdrop .px-sun,
-html[data-theme="dark"] .scene-backdrop .px-cloud { opacity: 0; }
-html[data-theme="dark"] .scene-backdrop .px-moon,
-html[data-theme="dark"] .scene-backdrop .px-stars { opacity: 1; }
-html[data-theme="dark"] .scene-backdrop .px-win { fill: #ffdf5e; }
-html[data-theme="dark"] .biome-farm .px-sky1,
-html[data-theme="dark"] .biome-ranch .px-sky1,
-html[data-theme="dark"] .biome-town .px-sky1,
-html[data-theme="dark"] .biome-workshop .px-sky1 { fill: #141d3d; }
-html[data-theme="dark"] .biome-farm .px-sky2,
-html[data-theme="dark"] .biome-ranch .px-sky2,
-html[data-theme="dark"] .biome-town .px-sky2,
-html[data-theme="dark"] .biome-workshop .px-sky2 { fill: #1f2d59; }
-html[data-theme="dark"] .biome-farm .px-sky3,
-html[data-theme="dark"] .biome-ranch .px-sky3,
-html[data-theme="dark"] .biome-town .px-sky3 { fill: #2a3a66; }
-html[data-theme="dark"] .biome-farm .px-hill2,
-html[data-theme="dark"] .biome-ranch .px-hill2 { fill: #1e4234; }
-html[data-theme="dark"] .biome-farm .px-hill1,
-html[data-theme="dark"] .biome-ranch .px-hill1,
-html[data-theme="dark"] .biome-town .px-hill1,
-html[data-theme="dark"] .biome-workshop .px-hill1 { fill: #28573c; }
-html[data-theme="dark"] .biome-farm .px-ground1,
-html[data-theme="dark"] .biome-ranch .px-ground1 { fill: #32663c; }
-html[data-theme="dark"] .biome-farm .px-ground2 { fill: #4a2d18; }
-html[data-theme="dark"] .biome-ranch .px-ground2 { fill: #264d2d; }
-html[data-theme="dark"] .biome-workshop .px-wall1 { fill: #5e391e; }
-html[data-theme="dark"] .biome-workshop .px-seam { fill: #452813; }
-html[data-theme="dark"] .biome-workshop .px-beam { fill: #331c0d; }
-html[data-theme="dark"] .biome-workshop .px-ground1 { fill: #4d2c15; }
-html[data-theme="dark"] .biome-water .px-sky1 { fill: #101b3b; }
-html[data-theme="dark"] .biome-water .px-sky2 { fill: #182b54; }
-html[data-theme="dark"] .biome-water .px-sky3 { fill: #213a69; }
-html[data-theme="dark"] .biome-water .px-hill2 { fill: #193b36; }
-html[data-theme="dark"] .biome-water .px-water1 { fill: #164b6e; }
-html[data-theme="dark"] .biome-water .px-water2 { fill: #113a59; }
-html[data-theme="dark"] .biome-water .px-water3 { fill: #0c2c45; }
-html[data-theme="dark"] .biome-island .px-sky1 { fill: #0f2238; }
-html[data-theme="dark"] .biome-island .px-sky2 { fill: #173452; }
-html[data-theme="dark"] .biome-island .px-sky3 { fill: #214969; }
-html[data-theme="dark"] .biome-island .px-water1 { fill: #155c63; }
-html[data-theme="dark"] .biome-island .px-sand1 { fill: #8c7548; }
-html[data-theme="dark"] .biome-island .px-sand2 { fill: #6e5a36; }
-html[data-theme="dark"] .biome-town .px-ground1 { fill: #6e5940; }
-html[data-theme="dark"] .biome-magic .px-wall1 { fill: #2a1d3b; }
-html[data-theme="dark"] .biome-magic .px-beam { fill: #1c1229; }
-html[data-theme="dark"] .biome-magic .px-ground1 { fill: #452b18; }
+.scene-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(28, 15, 6, 0.24) 0%, rgba(28, 15, 6, 0.04) 44%, rgba(28, 15, 6, 0.04) 74%, rgba(28, 15, 6, 0.32) 100%),
+    linear-gradient(180deg, rgba(28, 15, 6, 0.06) 0%, transparent 45%, rgba(28, 15, 6, 0.26) 100%);
+}
+html[data-theme="dark"] .scene-photo {
+  filter: brightness(0.68) contrast(1.08) saturate(0.92);
+}
+html[data-theme="dark"] .scene-scrim {
+  background:
+    linear-gradient(90deg, rgba(12, 16, 36, 0.42) 0%, rgba(12, 16, 36, 0.16) 50%, rgba(12, 16, 36, 0.44) 100%),
+    linear-gradient(180deg, rgba(12, 18, 42, 0.34) 0%, rgba(16, 12, 10, 0.38) 100%);
+}
 
 /* 场景前景真实星露谷道具精灵（严格 48px 整数倍像素渲染） */
 .scene-props {
@@ -3345,7 +3260,7 @@ html[data-theme="dark"] .biome-magic .px-ground1 { fill: #452b18; }
   height: 48px;
   object-fit: contain;
   image-rendering: pixelated;
-  filter: drop-shadow(0 2px 0 rgba(36, 16, 6, 0.58));
+  filter: drop-shadow(0 2px 0 #261206) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
 }
 .scene-prop-2 {
   animation: scenePixelBob 2.8s steps(2) infinite;
