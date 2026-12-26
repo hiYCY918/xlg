@@ -2960,8 +2960,806 @@ html[data-theme="dark"] .artcmp-card.is-best { background: linear-gradient(180de
   .modal-mask,
   .modal,
   .cmd-mask,
-  .cmd-modal {
+  .cmd-modal,
+  .scene-prop-2 {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ============================================================
+ * 9. 星露谷物语 · 大胆像素艺术 RPG 界面 & 8 大游戏场景系统（v124）
+ * ------------------------------------------------------------
+ * - 保留全部既定护栏（.nav 44px 木板缝周期 / body::before 洗白系数 / R23 整数倍像素图标 / 弹窗无 backdrop-filter）
+ * - 用大胆的星露谷雕刻木框、斜角像素阴影、内凹物品栏格子与 8 大手绘像素场景横幅，
+ *   让每个板块像真实踏入星露谷游戏场景，同时维持整站一贯的高可读性与单页流畅体验。
+ * ============================================================ */
+:root {
+  --head-h: 68px;
+  --ink: #381e0e;
+  --oak: #9e5d2c;
+  --oak-dark: #6b3a17;
+  --oak-hi: #f8d896;
+  --oak-mid: #c88444;
+  --parchment: #fff6df;
+  --parchment-deep: #f4dfae;
+  --card: #fff6df;
+  --panel: #faecc8;
+  --slot: #e3c188;
+  --frame: #6b3d1c;
+  --border: rgba(107, 61, 28, 0.24);
+  --border-strong: rgba(107, 61, 28, 0.48);
+  --radius: 6px;
+  --radius-sm: 4px;
+  --shadow-sm: 0 2px 0 rgba(56, 30, 14, 0.22);
+  --shadow: 0 3px 0 rgba(56, 30, 14, 0.26), 0 6px 14px rgba(56, 30, 14, 0.10);
+  --shadow-hover: 0 5px 0 rgba(56, 30, 14, 0.34), 0 10px 22px rgba(56, 30, 14, 0.16);
+  --biome-accent: #4c9a32;
+  --biome-accent-hi: #6dc44e;
+  --biome-accent-deep: #2e661c;
+  --biome-wash: radial-gradient(920px 440px at 85% 0%, rgba(112, 197, 245, 0.14), transparent 62%),
+                radial-gradient(820px 420px at 15% 100%, rgba(122, 199, 76, 0.14), transparent 60%);
+}
+
+/* 8 大游戏生态场景配色变量（随当前模块动态切换 html[data-biome]） */
+html[data-biome="farm"] {
+  --biome-accent: #4c9a32;
+  --biome-accent-hi: #6ec44f;
+  --biome-accent-deep: #2e661c;
+  --biome-wash: radial-gradient(920px 440px at 85% 0%, rgba(112, 197, 245, 0.15), transparent 62%),
+                radial-gradient(820px 420px at 15% 100%, rgba(122, 199, 76, 0.15), transparent 60%);
+}
+html[data-biome="ranch"] {
+  --biome-accent: #c44a35;
+  --biome-accent-hi: #e06851;
+  --biome-accent-deep: #872b1c;
+  --biome-wash: radial-gradient(920px 440px at 82% 0%, rgba(245, 196, 81, 0.17), transparent 62%),
+                radial-gradient(780px 420px at 12% 100%, rgba(154, 199, 84, 0.14), transparent 60%);
+}
+html[data-biome="workshop"] {
+  --biome-accent: #c77020;
+  --biome-accent-hi: #e5933c;
+  --biome-accent-deep: #8a460f;
+  --biome-wash: radial-gradient(920px 440px at 80% 0%, rgba(255, 166, 61, 0.17), transparent 62%),
+                radial-gradient(800px 440px at 15% 100%, rgba(176, 108, 48, 0.14), transparent 60%);
+}
+html[data-biome="water"] {
+  --biome-accent: #227ea6;
+  --biome-accent-hi: #3aa3cf;
+  --biome-accent-deep: #15536e;
+  --biome-wash: radial-gradient(960px 460px at 82% 0%, rgba(64, 184, 224, 0.19), transparent 62%),
+                radial-gradient(780px 420px at 15% 100%, rgba(34, 126, 166, 0.14), transparent 60%);
+}
+html[data-biome="cave"] {
+  --biome-accent: #7a4fb8;
+  --biome-accent-hi: #9d72db;
+  --biome-accent-deep: #4c2b7a;
+  --biome-wash: radial-gradient(920px 460px at 82% 0%, rgba(138, 86, 214, 0.16), transparent 62%),
+                radial-gradient(820px 420px at 18% 100%, rgba(255, 152, 56, 0.13), transparent 60%);
+}
+html[data-biome="island"] {
+  --biome-accent: #1a9486;
+  --biome-accent-hi: #34baa9;
+  --biome-accent-deep: #0f635a;
+  --biome-wash: radial-gradient(940px 460px at 85% 0%, rgba(52, 204, 188, 0.19), transparent 62%),
+                radial-gradient(780px 420px at 15% 100%, rgba(245, 179, 66, 0.16), transparent 60%);
+}
+html[data-biome="town"] {
+  --biome-accent: #c7841c;
+  --biome-accent-hi: #e8a738;
+  --biome-accent-deep: #87550a;
+  --biome-wash: radial-gradient(940px 460px at 80% 0%, rgba(244, 197, 66, 0.17), transparent 62%),
+                radial-gradient(780px 420px at 15% 100%, rgba(224, 98, 82, 0.12), transparent 60%);
+}
+html[data-biome="magic"] {
+  --biome-accent: #559136;
+  --biome-accent-hi: #77ba52;
+  --biome-accent-deep: #366120;
+  --biome-wash: radial-gradient(920px 460px at 80% 0%, rgba(154, 112, 224, 0.15), transparent 62%),
+                radial-gradient(780px 420px at 15% 100%, rgba(245, 206, 82, 0.17), transparent 60%);
+}
+
+/* 全页柔和生态氛围层（独立于 body::before，保持背景图与对比度断言完好） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--biome-wash);
+}
+
+/* ===== 顶部星露谷雕刻木梁 HUD 栏 ===== */
+.site-head {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 225, 168, 0.04) 0 48px, rgba(0, 0, 0, 0.06) 48px 50px),
+    linear-gradient(180deg, #7a4927 0%, #5c3318 100%);
+  border-bottom: 3px solid #2b150a;
+  box-shadow:
+    inset 0 2px 0 rgba(250, 214, 146, 0.28),
+    inset 0 -2px 0 rgba(30, 14, 6, 0.35),
+    0 4px 0 rgba(42, 22, 10, 0.20);
+}
+.topbar-inner {
+  padding: 10px 20px;
+  min-height: 65px;
+}
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #f8e2b2, #dfb877);
+  border: 2px solid #2b150a;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, 0.85), 0 2px 0 rgba(24, 10, 4, 0.45);
+  filter: none;
+}
+.brand-name {
+  color: #fff6df;
+  font-size: 19px;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 #2b150a;
+}
+.brand-name small {
+  color: #3a1f10;
+  background: linear-gradient(180deg, #ffe285, #e6b23e);
+  border: 2px solid #2b150a;
+  border-radius: 4px;
+  padding: 1px 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.8), 0 1px 0 rgba(24, 10, 4, 0.4);
+  text-shadow: none;
+}
+.scene-hud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  background: rgba(36, 18, 9, 0.62);
+  border: 2px solid #c98a3c;
+  border-radius: 4px;
+  color: #ffe8a8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 156, 0.22), 0 2px 0 rgba(24, 10, 4, 0.45);
+}
+.scene-dot {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  flex: 0 0 auto;
+  background: var(--biome-accent-hi);
+  border: 1px solid #2b150a;
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px var(--biome-accent-hi);
+}
+@media (max-width: 1180px) {
+  .scene-hud-badge { display: none; }
+}
+.topbar-btn {
+  background: linear-gradient(180deg, #fff6de 0%, #efd49d 100%);
+  border: 2px solid #2b150a;
+  color: #3a1f10;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 5px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 248, 0.88), 0 2px 0 #2b150a;
+}
+.topbar-btn:hover {
+  background: linear-gradient(180deg, #fffbe8 0%, #f8e0aa 100%);
+  border-color: #2b150a;
+  color: var(--biome-accent-deep);
+  transform: translateY(-1px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 250, 0.95), 0 3px 0 #2b150a;
+}
+.topbar-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(138, 86, 40, 0.25), 0 0 0 #2b150a;
+}
+.topbar-search input {
+  background: #fff7e3;
+  border: 2px solid #2b150a;
+  border-radius: 5px;
+  padding: 7px 48px 7px 12px;
+  box-shadow: inset 2px 2px 0 rgba(107, 61, 28, 0.16), 0 2px 0 rgba(255, 224, 162, 0.18);
+}
+.topbar-search input:focus {
+  background: #fffdf5;
+  border-color: #f4c542;
+  box-shadow: inset 2px 2px 0 rgba(107, 61, 28, 0.12), 0 0 0 2px rgba(244, 197, 66, 0.45);
+}
+.cmd-trigger-btn {
+  border-radius: 4px;
+  border: 2px solid #6b3a17;
+  background: linear-gradient(180deg, #f8e2b2, #e4be7b);
+  color: #3a1f10;
+  box-shadow: 0 1px 0 #3a1f10;
+}
+
+/* 左侧滑动高亮指示胶囊升级为星露谷金边木牌 */
+.nav-pill {
+  border-radius: 5px;
+  border: 2px solid #261208;
+  background: linear-gradient(180deg, var(--biome-accent-hi), var(--biome-accent));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 220, 0.36),
+    inset 0 -2px 0 rgba(20, 36, 12, 0.34),
+    0 2px 0 rgba(20, 10, 4, 0.46);
+}
+.nav-item.is-active {
+  border-radius: 5px;
+  background: linear-gradient(180deg, var(--biome-accent-hi), var(--biome-accent));
+}
+
+/* ===== 8 大像素艺术游戏场景横幅（.module-head） ===== */
+.module-head {
+  position: relative;
+  overflow: hidden;
+  min-height: 162px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  margin-bottom: 16px;
+  padding: 20px 20px 16px;
+  background: #3a2314;
+  border: 3px solid var(--oak-dark);
+  outline: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 232, 174, 0.65),
+    0 4px 0 rgba(56, 30, 14, 0.34);
+}
+.scene-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* 像素场景日间配色 */
+.scene-backdrop .px-moon,
+.scene-backdrop .px-stars { opacity: 0; transition: opacity 0.3s ease; }
+.scene-backdrop .px-sun,
+.scene-backdrop .px-cloud { opacity: 1; transition: opacity 0.3s ease; }
+.scene-backdrop .px-cloud { fill: #ffffff; }
+.scene-backdrop .px-win { fill: #ffe680; }
+
+.biome-farm .px-sky1 { fill: #5eb9f0; }
+.biome-farm .px-sky2 { fill: #9ad8fa; }
+.biome-farm .px-sky3 { fill: #d6f2d8; }
+.biome-farm .px-hill2 { fill: #4a9648; }
+.biome-farm .px-hill1 { fill: #63b546; }
+.biome-farm .px-ground1 { fill: #78c443; }
+.biome-farm .px-ground2 { fill: #7d4a26; }
+
+.biome-ranch .px-sky1 { fill: #6bc2f2; }
+.biome-ranch .px-sky2 { fill: #b0e3fa; }
+.biome-ranch .px-sky3 { fill: #f5f0c4; }
+.biome-ranch .px-hill2 { fill: #65ab4c; }
+.biome-ranch .px-hill1 { fill: #84c454; }
+.biome-ranch .px-ground1 { fill: #95cf59; }
+.biome-ranch .px-ground2 { fill: #6ba83e; }
+
+.biome-workshop .px-wall1 { fill: #a6693a; }
+.biome-workshop .px-seam { fill: #824e27; }
+.biome-workshop .px-beam { fill: #5c3216; }
+.biome-workshop .px-sky1 { fill: #6ec4f5; }
+.biome-workshop .px-sky2 { fill: #b8e6fc; }
+.biome-workshop .px-hill1 { fill: #6ab545; }
+.biome-workshop .px-ground1 { fill: #8c5328; }
+
+.biome-water .px-sky1 { fill: #4caee8; }
+.biome-water .px-sky2 { fill: #8ad3f7; }
+.biome-water .px-sky3 { fill: #cceffd; }
+.biome-water .px-hill2 { fill: #4b8f5e; }
+.biome-water .px-water1 { fill: #2fa2cc; }
+.biome-water .px-water2 { fill: #2388b5; }
+.biome-water .px-water3 { fill: #1a6d96; }
+
+.biome-island .px-sky1 { fill: #35b9d4; }
+.biome-island .px-sky2 { fill: #7ce2eb; }
+.biome-island .px-sky3 { fill: #cdf7eb; }
+.biome-island .px-water1 { fill: #20b8b0; }
+.biome-island .px-sand1 { fill: #f2d085; }
+.biome-island .px-sand2 { fill: #e0b45e; }
+
+.biome-town .px-sky1 { fill: #64bdf2; }
+.biome-town .px-sky2 { fill: #a6defa; }
+.biome-town .px-sky3 { fill: #f5eccb; }
+.biome-town .px-hill1 { fill: #5da647; }
+.biome-town .px-ground1 { fill: #d6b687; }
+
+.biome-magic .px-wall1 { fill: #4a355e; }
+.biome-magic .px-beam { fill: #332045; }
+.biome-magic .px-ground1 { fill: #704929; }
+
+/* 像素场景夜间星空变身 */
+html[data-theme="dark"] .scene-backdrop .px-sun,
+html[data-theme="dark"] .scene-backdrop .px-cloud { opacity: 0; }
+html[data-theme="dark"] .scene-backdrop .px-moon,
+html[data-theme="dark"] .scene-backdrop .px-stars { opacity: 1; }
+html[data-theme="dark"] .scene-backdrop .px-win { fill: #ffdf5e; }
+html[data-theme="dark"] .biome-farm .px-sky1,
+html[data-theme="dark"] .biome-ranch .px-sky1,
+html[data-theme="dark"] .biome-town .px-sky1,
+html[data-theme="dark"] .biome-workshop .px-sky1 { fill: #141d3d; }
+html[data-theme="dark"] .biome-farm .px-sky2,
+html[data-theme="dark"] .biome-ranch .px-sky2,
+html[data-theme="dark"] .biome-town .px-sky2,
+html[data-theme="dark"] .biome-workshop .px-sky2 { fill: #1f2d59; }
+html[data-theme="dark"] .biome-farm .px-sky3,
+html[data-theme="dark"] .biome-ranch .px-sky3,
+html[data-theme="dark"] .biome-town .px-sky3 { fill: #2a3a66; }
+html[data-theme="dark"] .biome-farm .px-hill2,
+html[data-theme="dark"] .biome-ranch .px-hill2 { fill: #1e4234; }
+html[data-theme="dark"] .biome-farm .px-hill1,
+html[data-theme="dark"] .biome-ranch .px-hill1,
+html[data-theme="dark"] .biome-town .px-hill1,
+html[data-theme="dark"] .biome-workshop .px-hill1 { fill: #28573c; }
+html[data-theme="dark"] .biome-farm .px-ground1,
+html[data-theme="dark"] .biome-ranch .px-ground1 { fill: #32663c; }
+html[data-theme="dark"] .biome-farm .px-ground2 { fill: #4a2d18; }
+html[data-theme="dark"] .biome-ranch .px-ground2 { fill: #264d2d; }
+html[data-theme="dark"] .biome-workshop .px-wall1 { fill: #5e391e; }
+html[data-theme="dark"] .biome-workshop .px-seam { fill: #452813; }
+html[data-theme="dark"] .biome-workshop .px-beam { fill: #331c0d; }
+html[data-theme="dark"] .biome-workshop .px-ground1 { fill: #4d2c15; }
+html[data-theme="dark"] .biome-water .px-sky1 { fill: #101b3b; }
+html[data-theme="dark"] .biome-water .px-sky2 { fill: #182b54; }
+html[data-theme="dark"] .biome-water .px-sky3 { fill: #213a69; }
+html[data-theme="dark"] .biome-water .px-hill2 { fill: #193b36; }
+html[data-theme="dark"] .biome-water .px-water1 { fill: #164b6e; }
+html[data-theme="dark"] .biome-water .px-water2 { fill: #113a59; }
+html[data-theme="dark"] .biome-water .px-water3 { fill: #0c2c45; }
+html[data-theme="dark"] .biome-island .px-sky1 { fill: #0f2238; }
+html[data-theme="dark"] .biome-island .px-sky2 { fill: #173452; }
+html[data-theme="dark"] .biome-island .px-sky3 { fill: #214969; }
+html[data-theme="dark"] .biome-island .px-water1 { fill: #155c63; }
+html[data-theme="dark"] .biome-island .px-sand1 { fill: #8c7548; }
+html[data-theme="dark"] .biome-island .px-sand2 { fill: #6e5a36; }
+html[data-theme="dark"] .biome-town .px-ground1 { fill: #6e5940; }
+html[data-theme="dark"] .biome-magic .px-wall1 { fill: #2a1d3b; }
+html[data-theme="dark"] .biome-magic .px-beam { fill: #1c1229; }
+html[data-theme="dark"] .biome-magic .px-ground1 { fill: #452b18; }
+
+/* 场景前景真实星露谷道具精灵（严格 48px 整数倍像素渲染） */
+.scene-props {
+  position: absolute;
+  right: 22px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 1;
+}
+.scene-prop {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(36, 16, 6, 0.58));
+}
+.scene-prop-2 {
+  animation: scenePixelBob 2.8s steps(2) infinite;
+}
+@keyframes scenePixelBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* 右上角木雕地名铭牌 */
+.scene-plaque-tag {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  background: rgba(46, 23, 10, 0.88);
+  border: 2px solid #dfa347;
+  border-radius: 4px;
+  color: #fff0c2;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  box-shadow: 2px 2px 0 rgba(22, 10, 4, 0.52);
+}
+
+/* 左侧星露谷羊皮纸标题木牌（压在场景上仍保证极高对比度与可读性） */
+.module-head-content {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  max-width: min(560px, 66%);
+  padding: 11px 16px 10px;
+  background: linear-gradient(180deg, rgba(255, 248, 228, 0.95), rgba(246, 227, 184, 0.93));
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 248, 0.92),
+    inset 0 -2px 0 rgba(154, 102, 48, 0.24),
+    3px 3px 0 rgba(36, 16, 6, 0.42);
+}
+.module-head h2 {
+  margin: 0 0 4px;
+  font-family: var(--font);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+  gap: 12px;
+}
+.module-head h2 .mod-icon {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #d8b57c, #efd4a2);
+  border: 2px solid var(--oak-dark);
+  box-shadow: inset 2px 2px 0 rgba(74, 40, 14, 0.22), inset -2px -2px 0 rgba(255, 248, 226, 0.82);
+}
+.module-head .sub {
+  margin: 0 0 0 56px;
+  font-size: 13px;
+  color: #5e432a;
+  font-weight: 600;
+}
+
+/* ===== 雕刻木架控制栏（.toolbar）与 RPG 斜角按钮 ===== */
+.toolbar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(180deg, #fff5dc 0%, #f3dea9 100%);
+  border: 2px solid var(--oak-dark);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 253, 245, 0.92),
+    inset 0 -2px 0 rgba(145, 92, 40, 0.22),
+    0 3px 0 rgba(56, 30, 14, 0.24);
+}
+.filter-chip,
+.progress-btn,
+.bundle-reset,
+.sort-select,
+.dash-jump-btn {
+  border-radius: 5px;
+  border: 2px solid #8a5528;
+  background: linear-gradient(180deg, #fffaf0 0%, #f4dfae 100%);
+  color: #3a1f10;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 248, 0.9), 0 2px 0 rgba(56, 30, 14, 0.22);
+}
+.filter-chip:hover,
+.progress-btn:hover,
+.dash-jump-btn:hover {
+  background: linear-gradient(180deg, #fffdf6 0%, #fae9be 100%);
+  border-color: var(--biome-accent);
+  color: var(--biome-accent-deep);
+}
+.filter-chip:active,
+.progress-btn:active,
+.dash-jump-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.filter-chip.is-active {
+  background: linear-gradient(180deg, var(--biome-accent-hi), var(--biome-accent));
+  border-color: var(--ink);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(24, 10, 4, 0.35);
+  box-shadow: inset 0 2px 0 rgba(255, 252, 232, 0.35), 0 2px 0 var(--ink);
+}
+.toolbar input[type="text"],
+.toolbar input[type="search"],
+.page-filter-input {
+  background: #fffaf0;
+  border: 2px solid #8a5528;
+  border-radius: 5px;
+  box-shadow: inset 2px 2px 0 rgba(107, 61, 28, 0.12);
+}
+.toolbar input:focus,
+.page-filter-input:focus {
+  border-color: var(--biome-accent);
+  box-shadow: inset 2px 2px 0 rgba(107, 61, 28, 0.10), 0 0 0 2px rgba(76, 154, 50, 0.22);
+}
+
+/* ===== 星露谷羊皮纸木框标本卡片与内凹物品格 ===== */
+.card,
+.list-item {
+  border-radius: 6px;
+  border: 2px solid #754621;
+  border-top: 3px solid var(--biome-accent);
+  background: linear-gradient(180deg, #fff8e6 0%, #f5e2b7 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 253, 245, 0.94),
+    inset 0 -2px 0 rgba(154, 102, 48, 0.22),
+    0 3px 0 rgba(56, 30, 14, 0.24);
+}
+.card.clickable:hover,
+.list-item.clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--ink);
+  border-top-color: var(--biome-accent-hi);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 254, 248, 0.98),
+    inset 0 -2px 0 rgba(154, 102, 48, 0.20),
+    0 5px 0 rgba(56, 30, 14, 0.32);
+}
+.card.clickable:active,
+.list-item.clickable:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 rgba(154, 102, 48, 0.18),
+    0 1px 0 rgba(56, 30, 14, 0.24);
+}
+.card .foot {
+  border-top: 2px dashed rgba(122, 74, 34, 0.24);
+}
+/* 真实星露谷内凹物品栏格子（严格保持 48/64/96 整数倍像素网格） */
+.item-icon {
+  border-radius: 4px;
+  border: 2px solid #8a5528;
+  background: linear-gradient(145deg, #d8b57c, #eed4a2);
+  box-shadow:
+    inset 2px 2px 0 rgba(74, 40, 14, 0.24),
+    inset -2px -2px 0 rgba(255, 248, 224, 0.85);
+}
+.coll-tile {
+  border-radius: 5px;
+  border: 2px solid #7d4c24;
+  background: linear-gradient(180deg, #fff7e2, #f1dbb0);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 244, 0.88), 0 2px 0 rgba(56, 30, 14, 0.24);
+}
+.coll-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--biome-accent);
+  box-shadow: 0 4px 0 rgba(56, 30, 14, 0.28);
+}
+.badge {
+  border-radius: 4px;
+  border-width: 1.5px;
+  font-weight: 700;
+}
+.chip {
+  border-radius: 4px;
+  border-width: 1.5px;
+}
+.check-toggle {
+  border-radius: 4px;
+  border: 2px solid #8a5528;
+  box-shadow: 0 1px 0 rgba(56, 30, 14, 0.2);
+}
+.card:has(.check-toggle) .card-head-text {
+  padding-right: 76px;
+}
+
+/* ===== 星露谷三层木框 RPG 对话弹窗 & ⌘K 命令面板 ===== */
+.modal,
+.cmd-modal {
+  border: 4px solid #8c4d23;
+  outline: 2px solid #2e170a;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fff7e2 0%, #f5e2b8 100%);
+  box-shadow:
+    inset 0 0 0 2px #f6ca7b,
+    inset 0 0 0 4px #6b3b18,
+    0 10px 0 rgba(36, 18, 8, 0.36),
+    0 24px 58px rgba(20, 10, 4, 0.50);
+}
+.modal-close {
+  border-radius: 5px;
+  border: 2px solid #2e170a;
+  background: linear-gradient(180deg, #fff5dc, #ebd09b);
+  color: #3a1f10;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 245, 0.85), 0 2px 0 #2e170a;
+}
+.modal-close:hover {
+  background: linear-gradient(180deg, #e05c4e, #b83c30);
+  border-color: #2e170a;
+  color: #fff;
+  transform: translateY(-1px);
+}
+.modal-head h3 {
+  font-family: var(--font);
+  color: var(--ink);
+}
+.modal-section h4 {
+  border-left: 4px solid var(--biome-accent);
+  color: var(--ink);
+}
+.cmd-head,
+.cmd-foot {
+  background: linear-gradient(180deg, #f9ebc9, #f0daaa);
+  border-color: rgba(107, 61, 28, 0.28);
+}
+.cmd-item:hover,
+.cmd-item.is-active {
+  background: #f5e1b3;
+  box-shadow: inset 4px 0 0 var(--biome-accent);
+}
+.artcmp-card {
+  border-radius: 6px;
+  border: 2px solid #8a5528;
+  background: rgba(255, 251, 240, 0.88);
+  box-shadow: 0 2px 0 rgba(56, 30, 14, 0.18);
+}
+.artcmp-card.is-best {
+  border-color: var(--biome-accent);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 245, 0.9), 0 3px 0 rgba(46, 102, 28, 0.28);
+}
+
+/* ===== 夜间酒馆 / 矿洞火把主题精修 ===== */
+html[data-theme="dark"] {
+  --ink: #120b07;
+  --oak-dark: #7d4e29;
+  --parchment: #282019;
+  --parchment-deep: #1e1813;
+  --card: #282019;
+  --panel: #221b15;
+  --border: rgba(236, 198, 142, 0.16);
+  --border-strong: rgba(236, 198, 142, 0.34);
+  --biome-wash: radial-gradient(920px 440px at 82% 0%, rgba(124, 92, 196, 0.14), transparent 62%),
+                radial-gradient(780px 420px at 15% 100%, rgba(235, 168, 66, 0.08), transparent 60%);
+}
+html[data-theme="dark"] .site-head {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 214, 150, 0.03) 0 48px, rgba(0, 0, 0, 0.12) 48px 50px),
+    linear-gradient(180deg, #3c2618 0%, #26180f 100%);
+  border-bottom-color: #120905;
+}
+html[data-theme="dark"] .topbar-btn {
+  background: linear-gradient(180deg, #3f3125 0%, #2d231a 100%);
+  border-color: #120905;
+  color: #f6e7cc;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, 0.16), 0 2px 0 #120905;
+}
+html[data-theme="dark"] .topbar-btn:hover {
+  background: linear-gradient(180deg, #4f3d2e 0%, #3a2d22 100%);
+  color: #ffe082;
+}
+html[data-theme="dark"] .topbar-search input {
+  background: #1d1712;
+  border-color: #6b492c;
+  color: #f6ead6;
+}
+html[data-theme="dark"] .cmd-trigger-btn {
+  background: linear-gradient(180deg, #433528, #2f251c);
+  border-color: #6b492c;
+  color: #f2dfc0;
+}
+html[data-theme="dark"] .module-head {
+  border-color: #6e4524;
+  outline-color: #120905;
+  box-shadow: inset 0 0 0 2px rgba(246, 202, 123, 0.22), 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .module-head-content {
+  background: linear-gradient(180deg, rgba(36, 28, 22, 0.94), rgba(26, 20, 16, 0.92));
+  border-color: #8c5c32;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 174, 0.16), 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+html[data-theme="dark"] .module-head h2 { color: #fff4dd; }
+html[data-theme="dark"] .module-head .sub { color: #cbb69a; }
+html[data-theme="dark"] .toolbar {
+  background: linear-gradient(180deg, #2a221b 0%, #201a14 100%);
+  border-color: #634328;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 174, 0.10), 0 3px 0 rgba(0, 0, 0, 0.42);
+}
+html[data-theme="dark"] .filter-chip,
+html[data-theme="dark"] .progress-btn,
+html[data-theme="dark"] .bundle-reset,
+html[data-theme="dark"] .sort-select,
+html[data-theme="dark"] .dash-jump-btn {
+  background: linear-gradient(180deg, #382e25 0%, #2a221b 100%);
+  border-color: #63462c;
+  color: #f2e2c7;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, 0.10), 0 2px 0 rgba(0, 0, 0, 0.42);
+}
+html[data-theme="dark"] .filter-chip.is-active {
+  background: linear-gradient(180deg, var(--biome-accent-hi), var(--biome-accent));
+  border-color: #120905;
+  color: #fff;
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .list-item {
+  background: linear-gradient(180deg, #2b231c 0%, #211b16 100%);
+  border-color: #5c4028;
+  border-top-color: var(--biome-accent-hi);
+  box-shadow: inset 0 1px 0 rgba(255, 234, 192, 0.08), 0 3px 0 rgba(0, 0, 0, 0.44);
+}
+html[data-theme="dark"] .card.clickable:hover,
+html[data-theme="dark"] .list-item.clickable:hover {
+  border-color: #8c6038;
+  border-top-color: var(--biome-accent-hi);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.12), 0 5px 0 rgba(0, 0, 0, 0.52);
+}
+html[data-theme="dark"] .item-icon {
+  border-color: #6b492c;
+  background: linear-gradient(145deg, #3d3024, #2b221a);
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.42), inset -2px -2px 0 rgba(255, 230, 184, 0.08);
+}
+html[data-theme="dark"] .coll-tile {
+  border-color: #5c4028;
+  background: linear-gradient(180deg, #2b231c, #211b16);
+}
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .cmd-modal {
+  border-color: #7d4a23;
+  outline-color: #0e0804;
+  background: linear-gradient(180deg, #2a221b 0%, #1f1914 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(246, 202, 123, 0.28),
+    inset 0 0 0 4px #4d2e17,
+    0 10px 0 rgba(0, 0, 0, 0.52),
+    0 24px 64px rgba(0, 0, 0, 0.68);
+}
+html[data-theme="dark"] .modal-head h3,
+html[data-theme="dark"] .modal-section h4 { color: #fff4de; }
+html[data-theme="dark"] .cmd-head,
+html[data-theme="dark"] .cmd-foot {
+  background: #221b15;
+  border-color: #4d3724;
+}
+html[data-theme="dark"] .cmd-item:hover,
+html[data-theme="dark"] .cmd-item.is-active {
+  background: #352b22;
+}
+html[data-theme="dark"] .modal-close {
+  background: linear-gradient(180deg, #433528, #2f251c);
+  border-color: #120905;
+  color: #f6e7cc;
+}
+html[data-theme="dark"] .artcmp-card {
+  border-color: #63462c;
+  background: rgba(34, 27, 21, 0.90);
+}
+
+/* ===== 移动端窄屏场景适配（≤640px） ===== */
+@media (max-width: 640px) {
+  .card:has(.check-toggle) .card-head-text { padding-right: 0; }
+  .module-head {
+    min-height: 122px;
+    padding: 36px 12px 12px;
+  }
+  .module-head-content {
+    max-width: 100%;
+    width: 100%;
+    padding: 9px 12px;
+  }
+  .module-head h2 { font-size: 20px; gap: 10px; }
+  .module-head h2 .mod-icon { width: 36px; height: 36px; }
+  .module-head .sub { margin-left: 0; margin-top: 4px; font-size: 12px; }
+  .scene-plaque-tag { top: 8px; right: 10px; font-size: 11px; padding: 2px 8px; }
+  .scene-props { display: none; }
+  .topbar-inner { padding: 8px 12px; gap: 8px; }
+  .brand-name { font-size: 17px; }
+  .mobile-dock {
+    background: linear-gradient(180deg, #6b3d1e, #4d2a13);
+    border-top: 3px solid #2b150a;
+  }
+  .dock-btn {
+    background: linear-gradient(180deg, #fff6df, #ecd099);
+    border: 2px solid #2b150a;
+    border-radius: 5px;
+    color: #3a1f10;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 245, 0.85), 0 2px 0 #2b150a;
+  }
+}
+@media print {
+  .scene-backdrop,
+  .scene-plaque-tag,
+  .scene-hud-badge { display: none !important; }
+  .module-head { min-height: auto !important; border: 1px solid #999 !important; outline: none !important; background: #fff !important; }
+  .module-head-content { background: #fff !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
 }

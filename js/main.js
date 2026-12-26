@@ -1083,15 +1083,20 @@ function buildNav() {
 function buildSections() {
   const page = $("#page");
   MODULES.forEach((m) => {
+    const sm = sceneMetaFor(m.id);
     const sec = document.createElement("section");
     sec.className = "module";
     sec.id = "module-" + m.id;
     sec.dataset.module = m.id;
+    sec.dataset.biome = sm.biome;
     sec.hidden = true;
     sec.innerHTML = `
-      <div class="module-head">
-        <h2>${moduleIconHtml(m)}<span class="h2-label">${esc(m.label)}</span></h2>
-        <p class="sub">${m.sub} · 共 <span id="${m.id}Count">0</span>${esc(m.countSuffix === undefined ? " 条" : m.countSuffix)}<span class="shown-count" id="shown-${m.id}"></span></p>
+      <div class="module-head biome-${sm.biome}">
+        ${sceneBannerHtml(m)}
+        <div class="module-head-content">
+          <h2>${moduleIconHtml(m)}<span class="h2-label">${esc(m.label)}</span></h2>
+          <p class="sub">${m.sub} · 共 <span id="${m.id}Count">0</span>${esc(m.countSuffix === undefined ? " 条" : m.countSuffix)}<span class="shown-count" id="shown-${m.id}"></span></p>
+        </div>
       </div>
       <div class="module-body" id="body-${m.id}"></div>`;
     page.appendChild(sec);
@@ -1267,6 +1272,12 @@ let activePageTransition = null;
 function switchModule(id, opts) {
   const o = opts || {};
   const prevId = currentModuleId();
+  const sm = sceneMetaFor(id);
+  if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
+    document.documentElement.dataset.biome = sm.biome;
+  }
+  const hudText = $("#sceneHudText");
+  if (hudText) hudText.textContent = sm.place;
   ensureModuleRendered(id);
   MODULES.forEach((m) => {
     const active = m.id === id;
