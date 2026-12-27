@@ -1318,6 +1318,7 @@ function navigateModuleSmooth(id) {
     return true;
   }
   const dir = navOrderIndex(id) >= navOrderIndex(prevId) ? "down" : "up";
+  playSfx("nav");
   if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
     document.documentElement.dataset.navDir = dir;
   }
@@ -1468,6 +1469,24 @@ function buildIndex() {
     pushExtra("npc", p.id, p.name + " · 婚后福利与 14 心奖励", [p.tag, p.gifts, p.room, p.heart14, "结婚", "配偶", "14心"], "marriage-perks", "婚后福利");
   });
   pushExtra("artisan", "artisan-compare", "加工路线决策对比器（直卖/小桶/罐头瓶/1.6 烘干机）", ["小桶", "罐头瓶", "烘干机", "果干", "葡萄干", "加工对比", "利润"], "artisan-compare", "决策工具");
+  pushExtra("cooking", "ledger-cooking", "全料理未完成材料总账（81 道一键汇总）", ["料理材料", "囤货", "材料总账", "全料理", "完美度"], "ledger:cooking", "材料总账");
+  pushExtra("crafting", "ledger-crafting", "全打造未完成材料总账（138 项一键汇总）", ["打造材料", "囤货", "材料总账", "全打造", "完美度"], "ledger:crafting", "材料总账");
+  pushExtra("bundles", "bundles-year1", "社区中心第一年毕业防错过路线图", ["一年毕业", "第1年", "红叶卷心菜", "防错过", "收集包路线"], "bundles:year1", "一年毕业");
+  if (typeof BOOTS_GUIDE !== "undefined") {
+    BOOTS_GUIDE.forEach((b, i) => {
+      pushExtra("trinkets", "boot-" + i, b.name + "（防+" + b.def + " / 免+" + b.imm + "）", ["鞋靴", "鞋子", "靴子", "缝纫机幻化", b.tier, b.source, b.note], "trinkets:boots", "实用鞋靴");
+    });
+  }
+  if (typeof ENDGAME_BUILDS !== "undefined") {
+    ENDGAME_BUILDS.forEach((bd, i) => {
+      pushExtra("trinkets", "build-" + i, bd.name, ["配装", "双戒合成", "流派", bd.tag, bd.enchant, bd.trinket, bd.boots, bd.tip].concat(bd.weapon || [], bd.rings || [], bd.buffs || []), "trinkets:builds", "终局配装");
+    });
+  }
+  if (typeof FURNITURE_CATALOGUES !== "undefined") {
+    FURNITURE_CATALOGUES.forEach((c, i) => {
+      pushExtra("buildings", "cat-" + i, c.name + "（" + c.price + "）", ["目录", "家具目录", "1.6目录", "隐藏家具", c.seller, c.highlights], "buildings:catalogues", "装修目录");
+    });
+  }
   return out;
 }
 function searchIndexEntries(index, kw) {
@@ -1599,6 +1618,23 @@ function initGlobalSearch() {
     } else if (act === "artisan-compare") {
       switchModule("artisan");
       openArtisanCompareModal("single");
+    } else if (act === "ledger:cooking" || act === "ledger:crafting") {
+      const k = act.split(":")[1];
+      switchModule(k);
+      ledgerCopyNotice = "";
+      openMaterialLedgerModal(k);
+    } else if (act === "bundles:year1") {
+      state.bundleMode = "year1";
+      switchModule("bundles");
+      renderBundles();
+    } else if (act === "trinkets:boots" || act === "trinkets:builds") {
+      state.trinkets = act === "trinkets:boots" ? "鞋靴" : "配装";
+      switchModule("trinkets");
+      renderTrinkets();
+    } else if (act === "buildings:catalogues") {
+      state.buildings = "目录与家具";
+      switchModule("buildings");
+      renderBuildings();
     } else {
       gotoItem(hit.module, hit.id);
       if (openNow) {
@@ -1812,6 +1848,8 @@ document.addEventListener("DOMContentLoaded", () => {
   restoreTheme();
   restoreProfs();
   restoreDashPrefs();
+  restoreGlobalSeason();
+  restoreSfx();
   restoreViewMode();
   buildNav();
   buildSections();
@@ -1865,6 +1903,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (e.stopPropagation) e.stopPropagation();
       const cat = chk.dataset.checkCat;
       if (toggleChecked(cat, chk.dataset.checkId)) {
+        playSfx("check");
         if (SECTION[cat]) SECTION[cat].render();
         else if (cat === "slayer") renderCombat();
         else if (cat === "wallet") renderAchievements();
@@ -1877,7 +1916,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (box) {
       if (e.stopPropagation) e.stopPropagation();
       const b = BUNDLES.find((x) => x.id === box.dataset.bundle) || REMIXED_BUNDLES.find((x) => x.id === box.dataset.bundle);
-      if (b && toggleBundleSlot(b, Number(box.dataset.slot))) renderBundles();
+      if (b && toggleBundleSlot(b, Number(box.dataset.slot))) { playSfx("check"); renderBundles(); }
       return;
     }
     /* 卡片上的可跳转 chip（如 NPC 卡片里的礼物）优先于整卡点击，
@@ -1919,6 +1958,15 @@ document.addEventListener("DOMContentLoaded", () => {
   updatePinBadge();
   const settingsBtn = $("#openSettings");
   if (settingsBtn) settingsBtn.addEventListener("click", openSettingsModal);
+  const globalSeasonBtn = $("#globalSeasonBtn");
+  if (globalSeasonBtn) {
+    globalSeasonBtn.addEventListener("click", () => {
+      const idx = SEASONS.indexOf(state.globalSeason || "春");
+      const next = SEASONS[(idx + 1) % SEASONS.length];
+      applyGlobalSeason(next, true);
+      playSfx("click");
+    });
+  }
 
   /* 弹窗内：设置切换 + 仪表盘切换 + 全局职业开关 + 详情勾选 + 送礼助手 + 收集包勾选 + 交叉跳转 */
   const content = $("#modalContent");
@@ -1928,7 +1976,63 @@ document.addEventListener("DOMContentLoaded", () => {
       const next = st.dataset.setTheme === "dark" ? "dark" : "light";
       applyTheme(next);
       writeSetting(THEME_KEY, next);
+      playSfx("click");
       openSettingsModal();
+      return;
+    }
+    const ss = e.target.closest("[data-set-season]");
+    if (ss) {
+      applyGlobalSeason(ss.dataset.setSeason, true);
+      playSfx("click");
+      openSettingsModal();
+      return;
+    }
+    const sfxBtn = e.target.closest("[data-set-sfx]");
+    if (sfxBtn) {
+      const on = sfxBtn.dataset.setSfx === "1";
+      setSfxEnabled(on);
+      if (on) playSfx("check");
+      openSettingsModal();
+      return;
+    }
+    const lk = e.target.closest("[data-ledger-kind]");
+    if (lk) {
+      ledgerCopyNotice = "";
+      openMaterialLedgerModal(lk.dataset.ledgerKind);
+      return;
+    }
+    const lc = e.target.closest("[data-ledger-copy]");
+    if (lc) {
+      const txt = materialLedgerToPlainText(lc.dataset.ledgerCopy);
+      if (txt && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(txt).then(() => {
+          ledgerCopyNotice = "已复制未完成材料总清单！";
+          openMaterialLedgerModal(lc.dataset.ledgerCopy);
+        }, () => {
+          ledgerCopyNotice = "剪贴板权限受限，复制失败";
+          openMaterialLedgerModal(lc.dataset.ledgerCopy);
+        });
+      } else {
+        ledgerCopyNotice = "当前环境不支持一键复制";
+        openMaterialLedgerModal(lc.dataset.ledgerCopy);
+      }
+      return;
+    }
+    if (e.target.closest("[data-share-card-gen]")) {
+      playSfx("check");
+      handleGenerateShareCard(content.querySelector("#shareCardPreview"));
+      return;
+    }
+    if (e.target.closest("[data-share-card-dl]")) {
+      const cv = content.querySelector("canvas.share-card-canvas");
+      if (cv && typeof cv.toDataURL === "function") {
+        const a = document.createElement("a");
+        a.href = cv.toDataURL("image/png");
+        a.download = "stardew-progress-card.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
       return;
     }
     const pt = e.target.closest("[data-prof-toggle]");

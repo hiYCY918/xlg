@@ -183,15 +183,26 @@ function openShortcutsModal() {
 
 function buildSettingsModalHtml() {
   const isDark = state.theme === "dark";
+  const curSeason = state.globalSeason || "春";
+  const sfxOn = !!state.sfxEnabled;
   return detailHead(
     itemIconHtml("furnace", "站点设置", GENERIC_ICON),
     "站点设置",
-    "外观主题、多档槽位与进度备份均保存在本机浏览器"
+    "外观主题、当前季节、复古音效、多档槽位与进度备份均保存在本机浏览器"
   ) +
   detailSection("外观主题", `
     <div class="filter-row">
       <button type="button" class="filter-chip${!isDark ? " is-active" : ""}" data-set-theme="light">日间 · 暖色羊皮纸</button>
       <button type="button" class="filter-chip${isDark ? " is-active" : ""}" data-set-theme="dark">夜间 · 暖暗木色</button>
+    </div>`) +
+  detailSection("当前游戏季节（全局联动日历 / 本季清单 / 四季色温）", `
+    <div class="filter-row">
+      ${SEASONS.map((s) => `<button type="button" class="filter-chip${curSeason === s ? " is-active" : ""}" data-set-season="${s}">${s}季</button>`).join("")}
+    </div>`) +
+  detailSection("复古 8-bit 像素音效（Web Audio 纯前端合成，默认静音）", `
+    <div class="filter-row">
+      <button type="button" class="filter-chip${!sfxOn ? " is-active" : ""}" data-set-sfx="0">静音（默认）</button>
+      <button type="button" class="filter-chip${sfxOn ? " is-active" : ""}" data-set-sfx="1">开启 8-bit 反馈音</button>
     </div>`) +
   detailSection("多存档槽位（单人 / 联机 / 1.6 新档共存）", buildSaveSlotsHtml()) +
   detailSection("导入 PC 存档（XML 一键同步）", `<div id="settingsSaveImport"></div>`) +
@@ -274,7 +285,9 @@ function buildPerfectionTrackerHtml() {
       <div class="perf-head">
         <span class="perf-score">总完美度 <b>${pf.totalPct.toFixed(1)}%</b></span>
         <div class="dash-bar"><div class="dash-bar-fill" style="width:${barPct}%"></div></div>
+        <button type="button" class="progress-btn" data-share-card-gen="1">生成分享名片 (PNG)</button>
       </div>
+      <div id="shareCardPreview" class="share-card-preview"></div>
       <p class="progress-note">${hint}</p>
       <div class="perf-grid">${rows}</div>
     </div>`;
@@ -1467,6 +1480,7 @@ function openDetail(moduleId, id) {
   content.innerHTML = pinBar + html + navBar;
   modal.hidden = false;
   document.body.style.overflow = "hidden";
+  playSfx("modal");
   if (document.activeElement) lastFocused = document.activeElement;
   const btn = $("#modalClose");
   if (btn && typeof btn.focus === "function") btn.focus();
@@ -1478,6 +1492,201 @@ function closeModal() {
   document.body.style.overflow = "";
   if (lastFocused && typeof lastFocused.focus === "function") lastFocused.focus();
   lastFocused = null;
+}
+
+/* ============================================================
+ * 料理 / 打造「未完成材料一键总账」（冲 1.6 完美度囤货神器）
+ * ============================================================ */
+let ledgerCopyNotice = "";
+function unfinishedMaterialsData(kind) {
+  const isCraft = kind === "crafting";
+  const src = isCraft ? CRAFTING : COOKING;
+  const todo = src.filter((x) => !isChecked(kind, x.id));
+  const map = new Map();
+  let totalUnits = 0;
+  for (let i = 0; i < todo.length; i++) {
+    const item = todo[i];
+    const ings = item.ingredients || [];
+    for (let j = 0; j < ings.length; j++) {
+      const ing = ings[j];
+      const name = ing.name;
+      const qty = Number(ing.qty) || 1;
+      totalUnits += qty;
+      if (!map.has(name)) map.set(name, { name, qty: 0, recipes: [] });
+      const rec = map.get(name);
+      rec.qty += qty;
+      if (rec.recipes.indexOf(item.name) < 0) rec.recipes.push(item.name);
+    }
+  }
+  const materials = Array.from(map.values()).sort((a, b) => (b.qty - a.qty) || a.name.localeCompare(b.name, "zh-CN"));
+  return { kind, isCraft, total: src.length, remain: todo.length, done: src.length - todo.length, materials, totalUnits };
+}
+function materialLedgerToPlainText(kind) {
+  const d = unfinishedMaterialsData(kind);
+  const title = d.isCraft ? "全打造" : "全料理";
+  const lines = [`【星露谷物语 · ${title}未完成材料总账】`, `进度：已完成 ${d.done}/${d.total}，剩余 ${d.remain} 项，共需 ${d.materials.length} 种材料（合计 ${d.totalUnits} 个）`, ""];
+  d.materials.forEach((m, i) => {
+    lines.push(`${i + 1}. ${m.name} ×${m.qty}（用于：${m.recipes.slice(0, 5).join("、")}${m.recipes.length > 5 ? " 等" + m.recipes.length + "项" : ""}）`);
+  });
+  return lines.join("\n");
+}
+function openMaterialLedgerModal(kind) {
+  const k = kind === "crafting" ? "crafting" : "cooking";
+  activePanelKind = "ledger-" + k;
+  const d = unfinishedMaterialsData(k);
+  const title = d.isCraft ? "全打造未完成材料总账" : "全料理未完成材料总账";
+  const sub = `已联动当前存档勾选进度（已完成 ${d.done}/${d.total}，剩余 ${d.remain} 项）`;
+  const switchRow = `<div class="filter-row" style="margin-bottom:10px">` +
+    `<button type="button" class="filter-chip${!d.isCraft ? " is-active" : ""}" data-ledger-kind="cooking">料理总账（剩 ${COOKING.length - checkedCount("cooking")} 道）</button>` +
+    `<button type="button" class="filter-chip${d.isCraft ? " is-active" : ""}" data-ledger-kind="crafting">打造总账（剩 ${CRAFTING.length - checkedCount("crafting")} 项）</button>` +
+    `</div>`;
+  const actionRow = d.remain > 0
+    ? `<div class="control-row" style="margin-bottom:10px">` +
+      `<button type="button" class="progress-btn" data-ledger-copy="${esc(k)}">一键复制材料总清单（纯文本）</button>` +
+      `${ledgerCopyNotice ? `<span class="progress-status">${esc(ledgerCopyNotice)}</span>` : `<span class="toolbar-hint">点击材料胶囊可直接跳详情查来源</span>`}` +
+      `</div>`
+    : "";
+  const bodyHtml = d.remain === 0
+    ? `<div class="empty-state"><p>恭喜！当前存档的${d.isCraft ? "全部打造配方" : "全部料理食谱"}均已标记完成，无需再囤材料。</p></div>`
+    : `<div class="ledger-summary">` +
+      `<div class="kv-cell"><span class="kv-k">剩余未完成</span><span class="kv-v"><b>${d.remain}</b> / ${d.total} ${d.isCraft ? "项" : "道"}</span></div>` +
+      `<div class="kv-cell"><span class="kv-k">涉及材料种类</span><span class="kv-v"><b>${d.materials.length}</b> 种</span></div>` +
+      `<div class="kv-cell"><span class="kv-k">材料总数量</span><span class="kv-v"><b>${d.totalUnits}</b> 个</span></div>` +
+      `</div>` +
+      `<div class="ledger-list">${d.materials.map((m) => `
+        <div class="ledger-row">
+          <div class="ledger-mat">${linkChip(m.name)} <b class="ledger-qty">×${m.qty}</b></div>
+          <div class="ledger-used muted">用于（${m.recipes.length}）：${esc(m.recipes.slice(0, 6).join("、"))}${m.recipes.length > 6 ? ` 等 ${m.recipes.length} 项` : ""}</div>
+        </div>`).join("")}</div>`;
+  openPanelModal(
+    detailHead(itemIconHtml(d.isCraft ? "furnace" : "pink-cake", title, GENERIC_ICON), title, sub) +
+    switchRow + actionRow + bodyHtml,
+    true
+  );
+}
+
+/* ============================================================
+ * 纯前端 Canvas 一键生成「我的星露谷进度分享名片」(PNG)
+ * ============================================================ */
+function drawPerfectionShareCard(canvas) {
+  if (!canvas || typeof canvas.getContext !== "function") return false;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const W = 960, H = 560;
+  canvas.width = W;
+  canvas.height = H;
+
+  const pf = perfectionTrackerData();
+  const dash = progressOverviewData();
+  const farmTitle = pf.hasSave
+    ? `${pf.farmer || "农夫"} · ${pf.farmName || "星露谷"}农场`
+    : "我的星露谷农场 · 进度名片";
+  const seasonTxt = (state.globalSeason || "春") + "季";
+
+  /* 1. 雕刻橡木外框 + 暖色羊皮纸内底 */
+  ctx.fillStyle = "#5c3518";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#8a5228";
+  ctx.fillRect(10, 10, W - 20, H - 20);
+  ctx.fillStyle = "#d9a24c";
+  ctx.fillRect(16, 16, W - 32, H - 32);
+  ctx.fillStyle = "#fbf2de";
+  ctx.fillRect(22, 22, W - 44, H - 44);
+
+  /* 2. 顶部木质横幅 */
+  ctx.fillStyle = "#5e3619";
+  ctx.fillRect(36, 36, W - 72, 84);
+  ctx.strokeStyle = "#d49b4b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(38, 38, W - 76, 80);
+
+  ctx.fillStyle = "#fdf4de";
+  ctx.font = 'bold 28px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.fillText(farmTitle, 58, 76);
+  ctx.fillStyle = "#e6c78d";
+  ctx.font = '15px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.fillText(`星露谷物语 1.6 完美度进度卡片 · 当前季节：${seasonTxt}`, 58, 103);
+
+  /* 右上角总完美度大徽章 */
+  ctx.fillStyle = "#3f220e";
+  ctx.fillRect(W - 252, 48, 200, 60);
+  ctx.strokeStyle = "#f2c15a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(W - 252, 48, 200, 60);
+  ctx.fillStyle = "#ffd966";
+  ctx.font = 'bold 26px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText(`完美度 ${pf.totalPct.toFixed(1)}%`, W - 152, 88);
+  ctx.textAlign = "left";
+
+  /* 3. 总进度条 */
+  const barX = 44, barY = 138, barW = W - 88, barH = 18;
+  ctx.fillStyle = "#e5d3b0";
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = "#4b8b3b";
+  ctx.fillRect(barX, barY, Math.round((barW * Math.min(100, pf.totalPct)) / 100), barH);
+  ctx.strokeStyle = "#7a4c25";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(barX, barY, barW, barH);
+
+  /* 4. 10 大收集系统双列进度条 */
+  ctx.fillStyle = "#4a2c14";
+  ctx.font = 'bold 17px "Microsoft YaHei", "PingFang SC", sans-serif';
+  ctx.fillText("10 大收集系统总览", 44, 186);
+
+  const rows = dash.rows || [];
+  const colW = 424;
+  rows.forEach((r, idx) => {
+    const col = idx < 5 ? 0 : 1;
+    const row = idx % 5;
+    const x = 44 + col * (colW + 24);
+    const y = 204 + row * 56;
+    const pct = r.total > 0 ? Math.min(100, Math.round((r.done / r.total) * 100)) : 0;
+
+    ctx.fillStyle = "#f4e6c8";
+    ctx.fillRect(x, y, colW, 46);
+    ctx.strokeStyle = "#c9a675";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, colW, 46);
+
+    ctx.fillStyle = "#3f2410";
+    ctx.font = 'bold 14px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.fillText(r.label, x + 12, y + 20);
+    ctx.fillStyle = pct >= 100 ? "#2e7d32" : "#7a4c25";
+    ctx.textAlign = "right";
+    ctx.fillText(`${r.done} / ${r.total} ${r.unit}（${pct}%）`, x + colW - 12, y + 20);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#dfcaa0";
+    ctx.fillRect(x + 12, y + 28, colW - 24, 10);
+    ctx.fillStyle = pct >= 100 ? "#3c8c30" : "#c4842d";
+    ctx.fillRect(x + 12, y + 28, Math.round(((colW - 24) * pct) / 100), 10);
+  });
+
+  /* 5. 底部核心里程碑与站点落款 */
+  ctx.fillStyle = "#6c4829";
+  ctx.font = '13px "Microsoft YaHei", "PingFang SC", sans-serif';
+  const weakTxt = pf.weakest ? `当前最大短板：${pf.weakest.label}（尚差 ${pf.weakest.remain.toFixed(1)}%）` : "已达成 100% 完美农场！";
+  ctx.fillText(weakTxt, 44, H - 40);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#8a623c";
+  ctx.fillText("星露谷物语 · 攻略站（hiycy918.github.io/xlg）", W - 44, H - 40);
+  ctx.textAlign = "left";
+  return true;
+}
+
+function handleGenerateShareCard(hostEl) {
+  if (!hostEl) return;
+  let canvas = hostEl.querySelector("canvas.share-card-canvas");
+  if (!canvas) {
+    hostEl.innerHTML = `<canvas class="share-card-canvas" width="960" height="560"></canvas>` +
+      `<div class="share-card-ops"><button type="button" class="progress-btn" data-share-card-dl="1">下载 PNG 图片</button><span class="muted">可右键保存或直接点击下载发给联机好友</span></div>`;
+    canvas = hostEl.querySelector("canvas.share-card-canvas");
+  }
+  const ok = drawPerfectionShareCard(canvas);
+  if (!ok) {
+    hostEl.innerHTML = `<p class="muted">当前环境不支持 Canvas 绘图导出。</p>`;
+  }
 }
 
 /* NPC 的心事件：**数据只有一份**（EVENTS），NPC 详情与事件模块各自从它渲染。

@@ -154,7 +154,7 @@ const src =
   "giftHelperData,buildGiftHelperHtml,restoreDashPrefs,DASH_SEASON_KEY,DASH_WEATHER_KEY,state,AKA_INDEX,artisanCalc,NAV_GROUPS," +
   "fishSellCalc,mineralSellCalc,productSellCalc,qualityPrices,saveProfsFromState,restoreProfs,PROFS_KEY,applyTheme,restoreTheme,THEME_KEY," +
   "CALENDAR,calendarSeasonDays,buildSettingsModalHtml,BOOKS,WALNUTS,FARM_MAPS,MASTERY,TRINKETS,walnutCollectedCount,walnutTotalCount," +
-  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml,navigateModuleSmooth,navOrderIndex,moveNavPill,SCENE_BIOME_IMAGES,SCENE_MODULE_META,sceneMetaFor,sceneBannerHtml," +
+  "parseStardewSaveXml,applyStardewSaveXml,SAVE_FISH_MAP,SAVE_BUNDLE_MAP,SAVE_MUSEUM_MAP,SAVE_COOKING_MAP,SAVE_ACHIEVEMENT_MAP,SAVE_BOOK_MAP,SAVE_MASTERY_MAP,resetAllProgress,perfectionTrackerData,PERFECTION_KEY,SLAYER_GOALS,profitCompareData,buildProfitCompareHtml,batchCropCalc,readPins,togglePin,setPinQty,clearPins,aggregatePinMaterials,buildPinsModalHtml,NPC_SCHEDULES,FISH_PONDS,REMIXED_BUNDLES,SECRET_NOTES,SPECIAL_SHOPS,UNIVERSAL_GIFTS,NPC_GIFT_WARNINGS,WALLET_ITEMS,QI_QUEST_GUIDES,SHIPPING_ITEMS,buildShippingModalHtml,stardropCheckedCount,saveAdvisorData,buildSaveAdvisorHtml,raccoonPrizeCardsHtml,movieGuideCardsHtml,petCrackerCardsHtml,RACCOON_AND_PRIZE,MOVIE_GUIDE,PET_AND_CRACKER,sumTiersCostAndMats,YEAR1_ROADMAP,ensureModuleRendered,renderedModules,pinsToPlainText,matchPageQ,readRecent,recordRecent,readMemo,writeMemo,detailNeighbor,FARM_LAYOUT_GUIDES,farmLayoutCardsHtml,chipMiniIconHtml,renderCollectionWall,buildCropTimelineHtml,parseFishTimeRanges,buildFishTimeBarHtml,buildGreenhouseGridHtml,buildJunimoGridHtml,buildScarecrowDiagramHtml,toggleCompare,clearCompare,buildCompareModalHtml,matchReasonFor,createSaveSlot,switchSaveSlot,renameSaveSlot,deleteSaveSlot,readSaveSlots,ensureDefaultSlot,buildSaveSlotsHtml,buildShortcutsSectionHtml,DUNGEON_GUIDES,MARRIAGE_PERKS,dungeonGuideCardsHtml,marriagePerksCardsHtml,artisanCompareCalc,buildArtisanCompareHtml,cardHeadHtml,navigateModuleSmooth,navOrderIndex,moveNavPill,SCENE_BIOME_IMAGES,SCENE_MODULE_META,sceneMetaFor,sceneBannerHtml,unfinishedMaterialsData,materialLedgerToPlainText,openMaterialLedgerModal,YEAR1_BUNDLE_PLAN,BOOTS_GUIDE,ENDGAME_BUILDS,FURNITURE_CATALOGUES,RARE_FURNITURE_TIPS,drawPerfectionShareCard,applyGlobalSeason,setSfxEnabled,playSfx," +
   "SKILLS,LOCATIONS,COOKING,ACHIEVEMENTS};";
 
 let data;
@@ -3384,6 +3384,58 @@ console.log("\n=== 3. 渲染冒烟 ===");
   log(biomeKeys.length === 8 && allScenePhotosExist && allModsHaveScene && waterBiome === "water" && caveBiome === "cave" &&
     waterHud.includes("码头") && cssV122.includes(".scene-photo") && cssV122.includes('html[data-biome="cave"]'),
     "8 大真实星露谷游戏实机场景横幅（img/scenes/*.jpg）与道具贴图全覆盖 33 个模块，切页实时联动配色与顶栏地名铭牌");
+
+  /* 31.27 v126 四大方向：未完成材料总账 / 一年毕业路线 / 鞋靴配装与七大目录 / 分享名片与播种推演 / 全局季节与 8-bit 音效 */
+  const bodyHtmlOf = (sel) => (registry.get(sel).children || []).map((c) => c.innerHTML || "").join("");
+  const cookLedger = data.unfinishedMaterialsData("cooking");
+  const craftLedger = data.unfinishedMaterialsData("crafting");
+  const ledgerTxt = data.materialLedgerToPlainText("cooking");
+  data.state.bundleMode = "year1";
+  secOf("bundles").render();
+  const year1Html = bodyHtmlOf("#body-bundles");
+  data.state.bundleMode = "standard";
+  log(cookLedger.remain > 0 && cookLedger.materials.length > 30 && craftLedger.remain > 0 && craftLedger.materials.length > 30 &&
+    ledgerTxt.includes("全料理未完成材料总账") && data.YEAR1_BUNDLE_PLAN.length === 4 &&
+    year1Html.includes("红叶卷心菜") && year1Html.includes("本季高危"),
+    "料理/打造未完成材料一键总账与社区中心一年毕业防错过路线完整渲染并联动进度");
+
+  data.state.trinkets = "鞋靴";
+  secOf("trinkets").render();
+  const bootsHtml = bodyHtmlOf("#body-trinkets");
+  data.state.trinkets = "配装";
+  secOf("trinkets").render();
+  const buildsHtml = bodyHtmlOf("#body-trinkets");
+  data.state.trinkets = "全部";
+  data.state.buildings = "目录与家具";
+  secOf("buildings").render();
+  const catHtml = bodyHtmlOf("#body-buildings");
+  data.state.buildings = "全部";
+  const v126Idx = data.buildIndex();
+  log(data.BOOTS_GUIDE.length >= 10 && data.ENDGAME_BUILDS.length >= 5 && data.FURNITURE_CATALOGUES.length === 7 &&
+    bootsHtml.includes("火山灰小丑鞋") && buildsHtml.includes("骷髅洞穴深潜炸矿流") && catHtml.includes("祝尼魔目录") &&
+    v126Idx.some((e) => e.action === "trinkets:builds") && v126Idx.some((e) => e.action === "buildings:catalogues"),
+    "实用鞋靴速查、1.6 终局实战配装推荐器与七大装修目录/隐藏家具专题完整入库并进全局搜索");
+
+  data.state.calSeason = "春";
+  data.state.calPlanCropId = "strawberry";
+  data.state.calPlanDay = 13;
+  data.state.calPlanFert = "none";
+  secOf("calendar").render();
+  const calPlanHtml = bodyHtmlOf("#body-calendar");
+  data.state.calPlanCropId = "";
+  const progDashHtml = data.buildProgressDashboardHtml();
+  data.applyGlobalSeason("秋", true);
+  const fallSeasonDs = document.documentElement.dataset.season;
+  const fallCalV126 = data.state.calSeason;
+  data.setSfxEnabled(true);
+  data.playSfx("check");
+  const sfxOn = data.state.sfxEnabled === true;
+  data.setSfxEnabled(false);
+  data.applyGlobalSeason("春", true);
+  log(calPlanHtml.includes("播种推演 · 草莓") && calPlanHtml.includes("cal-plan-pill is-harvest") &&
+    progDashHtml.includes("data-share-card-gen") && typeof data.drawPerfectionShareCard === "function" &&
+    fallSeasonDs === "fall" && fallCalV126 === "秋" && sfxOn,
+    "日历作物播种/收获/截止日推演、进度分享名片 PNG、全局季节联动与可选 8-bit 音效均已就绪");
 
   /* 清理测试写入的存储，保持干净 */
   store.clear();

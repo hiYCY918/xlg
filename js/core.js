@@ -115,6 +115,9 @@ function cropUnitSell(c, prof, proc) {
  * ============================================================ */
 const PROFS_KEY = "xlg.professions.v1";
 const THEME_KEY = "xlg.theme.v1";
+const GLOBAL_SEASON_KEY = "xlg.globalSeason.v1";
+const SFX_KEY = "xlg.sfx.v1";
+const SEASON_EN = { 春: "spring", 夏: "summer", 秋: "fall", 冬: "winter" };
 const PRODUCT_NO_RANCHER_IDS = new Set(["slime", "slime-ball", "roe"]);
 const CASK_ARTISAN_IDS = new Set(["wine", "cheese", "goat-cheese", "beer", "pale-ale", "mead"]);
 
@@ -210,6 +213,64 @@ function applyTheme(mode) {
 function restoreTheme() {
   const saved = readSetting(THEME_KEY);
   applyTheme(saved === "dark" ? "dark" : "light");
+}
+function applyGlobalSeason(season, syncPanels) {
+  const s = SEASONS.indexOf(season) >= 0 ? season : "春";
+  state.globalSeason = s;
+  if (typeof document !== "undefined" && document.documentElement && document.documentElement.dataset) {
+    document.documentElement.dataset.season = SEASON_EN[s] || "spring";
+  }
+  const btn = $("#globalSeasonBtn");
+  if (btn) btn.textContent = s + "季";
+  if (syncPanels) {
+    state.calSeason = s;
+    state.dashSeason = s;
+    writeSetting(GLOBAL_SEASON_KEY, s);
+    if (typeof CAL_SEASON_KEY !== "undefined") writeSetting(CAL_SEASON_KEY, s);
+    if (typeof DASH_SEASON_KEY !== "undefined") writeSetting(DASH_SEASON_KEY, s);
+    rerenderIfRendered("calendar");
+  }
+}
+function restoreGlobalSeason() {
+  const saved = readSetting(GLOBAL_SEASON_KEY);
+  applyGlobalSeason(SEASONS.indexOf(saved) >= 0 ? saved : (state.calSeason || "春"), false);
+}
+
+/* 可选 Web Audio 复古 8-bit 像素音效（默认静音，零外部音频资源） */
+let sfxAudioCtx = null;
+function setSfxEnabled(on) {
+  state.sfxEnabled = !!on;
+  writeSetting(SFX_KEY, state.sfxEnabled ? "1" : "0");
+}
+function restoreSfx() {
+  state.sfxEnabled = readSetting(SFX_KEY) === "1";
+}
+function playSfx(kind) {
+  if (!state.sfxEnabled) return;
+  try {
+    const AC = typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext);
+    if (!AC) return;
+    if (!sfxAudioCtx) sfxAudioCtx = new AC();
+    if (sfxAudioCtx.state === "suspended" && typeof sfxAudioCtx.resume === "function") sfxAudioCtx.resume();
+    const now = sfxAudioCtx.currentTime;
+    const tone = (freq1, freq2, dur, type, vol, delay) => {
+      const osc = sfxAudioCtx.createOscillator();
+      const gain = sfxAudioCtx.createGain();
+      osc.type = type || "triangle";
+      osc.frequency.setValueAtTime(freq1, now + (delay || 0));
+      if (freq2 && freq2 !== freq1) osc.frequency.exponentialRampToValueAtTime(freq2, now + (delay || 0) + dur);
+      gain.gain.setValueAtTime(vol || 0.05, now + (delay || 0));
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + (delay || 0) + dur);
+      osc.connect(gain);
+      gain.connect(sfxAudioCtx.destination);
+      osc.start(now + (delay || 0));
+      osc.stop(now + (delay || 0) + dur + 0.01);
+    };
+    if (kind === "check") { tone(587, 587, 0.06, "triangle", 0.06, 0); tone(880, 880, 0.09, "triangle", 0.06, 0.055); }
+    else if (kind === "nav") { tone(240, 175, 0.045, "triangle", 0.045, 0); }
+    else if (kind === "modal") { tone(330, 440, 0.06, "triangle", 0.04, 0); }
+    else { tone(420, 480, 0.035, "triangle", 0.035, 0); }
+  } catch (err) { /* 静默兼容无音频环境 */ }
 }
 const renderedModules = new Set();
 function ensureModuleRendered(id) {
@@ -444,6 +505,8 @@ function renderCollectionWall(list, opts) {
   artisan: "全部", artisanProf: false, artisanTapper: false, artisanFishProf: "none",
   profRancher: false, profBlacksmith: false, profGemologist: false,
   theme: "light",
+  globalSeason: "春",
+  sfxEnabled: false,
   viewMode: "cards",
   layoutGhMode: "iridium6",
   compare: [],
@@ -456,7 +519,7 @@ function renderCollectionWall(list, opts) {
   buildings: "全部", buildingsQ: "",
   weapons: "全部", weaponsQ: "",
   dashSeason: "春", dashWeather: "全部",
-  calSeason: "春", calRoutine: true,
+  calSeason: "春", calRoutine: true, calPlanCropId: "", calPlanDay: 1, calPlanFert: "none",
   booksTodo: false,
   walnuts: "全部", walnutsTodo: false,
   masteryTodo: false,

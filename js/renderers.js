@@ -757,7 +757,92 @@ function renderCalendar() {
     !!state.calRoutine,
     (v) => { state.calRoutine = v; renderCalendar(); }
   ));
+
+  /* 交互式作物播种 / 收获 / 最晚补种截止日推演条 */
+  const seasonCrops = CROPS.filter((c) => Array.isArray(c.season) && c.season.includes(s));
+  if (state.calPlanCropId && !seasonCrops.some((c) => c.id === state.calPlanCropId)) {
+    state.calPlanCropId = "";
+  }
+  const cropSel = document.createElement("select");
+  cropSel.className = "sort-select";
+  cropSel.setAttribute("aria-label", "日历播种推演作物");
+  const noneOpt = document.createElement("option");
+  noneOpt.value = "";
+  noneOpt.textContent = "播种推演：关闭（选本季作物标出收获日）";
+  cropSel.appendChild(noneOpt);
+  seasonCrops.forEach((c) => {
+    const opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = `推演：${c.name}（${cropGrowthText(c)}${c.regrow > 0 ? "/复收" + c.regrow + "天" : ""}）`;
+    cropSel.appendChild(opt);
+  });
+  cropSel.value = state.calPlanCropId || "";
+  cropSel.addEventListener("change", () => { state.calPlanCropId = cropSel.value; renderCalendar(); });
+
+  const daySel = document.createElement("select");
+  daySel.className = "sort-select";
+  daySel.setAttribute("aria-label", "播种日期");
+  for (let d = 1; d <= 27; d++) {
+    const opt = document.createElement("option");
+    opt.value = String(d);
+    opt.textContent = `第 ${d} 日播种`;
+    daySel.appendChild(opt);
+  }
+  daySel.value = String(state.calPlanDay || 1);
+  daySel.addEventListener("change", () => { state.calPlanDay = Number(daySel.value) || 1; renderCalendar(); });
+
+  const fertSel = document.createElement("select");
+  fertSel.className = "sort-select";
+  fertSel.setAttribute("aria-label", "推演生长肥料");
+  [
+    { v: "none", l: "无加速肥" },
+    { v: "speed", l: "生长激素 (-10%)" },
+    { v: "deluxe", l: "高级生长激素 (-25%)" },
+    { v: "hyper", l: "顶级生长激素 (-33%)" },
+  ].forEach((f) => {
+    const opt = document.createElement("option");
+    opt.value = f.v;
+    opt.textContent = f.l;
+    fertSel.appendChild(opt);
+  });
+  fertSel.value = state.calPlanFert || "none";
+  fertSel.addEventListener("change", () => { state.calPlanFert = fertSel.value; renderCalendar(); });
+
+  toolbar.appendChild(controlRow(cropSel, state.calPlanCropId ? daySel : null, state.calPlanCropId ? fertSel : null));
   body.appendChild(toolbar);
+
+  /* 计算播种推演标记 */
+  const planCrop = state.calPlanCropId ? seasonCrops.find((c) => c.id === state.calPlanCropId) : null;
+  const planPlantDay = Math.min(27, Math.max(1, Number(state.calPlanDay) || 1));
+  const harvestDays = new Set();
+  let planLastSafe = 0;
+  let planGrowth = 0;
+  if (planCrop) {
+    const rate = CROP_FERT_RATE[state.calPlanFert] || 0;
+    const baseG = cropGrowthDays(planCrop);
+    planGrowth = rate > 0 ? Math.max(1, Math.floor(baseG * (1 - rate))) : baseG;
+    planLastSafe = Math.max(1, SEASON_DAYS - planGrowth);
+    const firstHarvest = planPlantDay + planGrowth;
+    if (firstHarvest <= SEASON_DAYS) {
+      harvestDays.add(firstHarvest);
+      if (planCrop.regrow > 0) {
+        for (let hd = firstHarvest + planCrop.regrow; hd <= SEASON_DAYS; hd += planCrop.regrow) {
+          harvestDays.add(hd);
+        }
+      }
+    }
+    const hList = Array.from(harvestDays).sort((a, b) => a - b);
+    const net = hList.length * planCrop.sell - planCrop.seed;
+    const planBanner = document.createElement("div");
+    planBanner.className = "cal-plan-banner";
+    planBanner.innerHTML =
+      `<b>播种推演 · ${esc(planCrop.name)}</b>：第 ${planPlantDay} 日播（成熟 ${planGrowth} 天）→ ` +
+      (hList.length
+        ? `本季可收 <b>${hList.length} 次</b>（第 ${hList.join("、")} 日），单格季净利 <b class="${net < 0 ? "neg-text" : "gold-text"}">${net >= 0 ? "+" : ""}${net} 金</b>；`
+        : `<b class="neg-text">本季内无法成熟！</b> `) +
+      `最晚须在 <b>第 ${planLastSafe} 日</b> 前种下。`;
+    body.appendChild(planBanner);
+  }
 
   const todayItem = days.find((d) => d.isToday);
   if (todayItem) {
@@ -790,9 +875,14 @@ function renderCalendar() {
       ? `<div class="cal-routines">${it.routines.map((r) => `<span class="cal-routine">${esc(r)}</span>`).join("")}</div>`
       : "";
     const hasEvent = it.festivals.length > 0 || it.birthdays.length > 0;
+    const planTags = planCrop
+      ? (it.day === planPlantDay ? '<span class="cal-plan-pill is-plant" title="播种日">播</span>' : "") +
+        (harvestDays.has(it.day) ? '<span class="cal-plan-pill is-harvest" title="收获日">收</span>' : "") +
+        (it.day === planLastSafe ? '<span class="cal-plan-pill is-deadline" title="本季最晚可成熟播种日">止</span>' : "")
+      : "";
     return `
-      <div class="cal-cell${it.festivals.length ? " is-fest" : ""}${hasEvent ? " has-event" : ""}${it.isToday ? " is-today" : ""}">
-        <div class="cal-day-num">${it.day}${it.isToday ? ' <span class="cal-today-tag">今日</span>' : ""}</div>
+      <div class="cal-cell${it.festivals.length ? " is-fest" : ""}${hasEvent ? " has-event" : ""}${it.isToday ? " is-today" : ""}${harvestDays.has(it.day) ? " is-plan-harvest" : ""}">
+        <div class="cal-day-num">${it.day}${it.isToday ? ' <span class="cal-today-tag">今日</span>' : ""}${planTags}</div>
         <div class="cal-events">${festHtml}${bdayHtml}</div>
         ${routineHtml}
       </div>`;
@@ -832,28 +922,146 @@ function bundleQualityTag(q) {
   return q ? ` <span class="bundle-quality">${esc(BUNDLE_QUALITY_LABEL[q] || q)}</span>` : "";
 }
 
+/* 社区中心「第一年毕业」防错过闯关路线（按季节窗口聚合标准包高危槽位，实时联动勾选进度） */
+const YEAR1_BUNDLE_PLAN = [
+  {
+    season: "春", title: "第 1 年春季 · 开荒窗口",
+    tip: "核心重点：种齐 4 种春作物（防风草尽量用基础肥料凑 5 个金星）、雨天必钓鲶鱼与西鲱、建筒仓并尽早逛猪车找红叶卷心菜。",
+    items: [
+      { bundleId: "spring-crops-bundle", name: "防风草", urgent: true, note: "春作物包 + 顺手凑 5 个金星防风草" },
+      { bundleId: "spring-crops-bundle", name: "青豆", urgent: true, note: "藤架作物，成熟慢（10天）需春中前种下" },
+      { bundleId: "spring-crops-bundle", name: "花椰菜", urgent: true, note: "成熟 12 天，最晚春 16 日种下" },
+      { bundleId: "spring-crops-bundle", name: "土豆", urgent: true, note: "成熟 6 天，可顺带赚第一桶金" },
+      { bundleId: "spring-foraging-bundle", name: "野山葵", urgent: true, note: "春季野外拾取" },
+      { bundleId: "spring-foraging-bundle", name: "黄水仙", urgent: true, note: "春季野外拾取" },
+      { bundleId: "spring-foraging-bundle", name: "韭葱", urgent: true, note: "春季野外拾取" },
+      { bundleId: "spring-foraging-bundle", name: "蒲公英", urgent: true, note: "春季野外拾取" },
+      { bundleId: "river-fish-bundle", name: "太阳鱼", urgent: false, note: "春/夏晴天河流 6:00-19:00" },
+      { bundleId: "river-fish-bundle", name: "鲶鱼", urgent: true, note: "春/秋雨天河流，春雨没钓到就要等秋雨" },
+      { bundleId: "river-fish-bundle", name: "西鲱", urgent: false, note: "春/夏/秋雨天河流 9:00-2:00" },
+      { bundleId: "ocean-fish-bundle", name: "沙丁鱼", urgent: false, note: "春/秋/冬海边 6:00-19:00" },
+    ],
+  },
+  {
+    season: "夏", title: "第 1 年夏季 · 高危抢收窗口",
+    tip: "核心重点：夏 1 日务必种下苹果树与石榴树（否则秋末结不出果！）；晴天海边抢河豚、山湖钓鲟鱼、雨天钓红鲷鱼；继续每周五/周日蹲猪车买红叶卷心菜。",
+    items: [
+      { bundleId: "summer-crops-bundle", name: "蓝莓", urgent: true, note: "成熟 13 天，高收益必种" },
+      { bundleId: "summer-crops-bundle", name: "辣椒", urgent: true, note: "成熟 5 天" },
+      { bundleId: "summer-crops-bundle", name: "甜瓜", urgent: true, note: "成熟 12 天，建议配肥料凑 5 个金星" },
+      { bundleId: "summer-crops-bundle", name: "西红柿", urgent: true, note: "成熟 11 天" },
+      { bundleId: "summer-foraging-bundle", name: "葡萄", urgent: true, note: "夏季野外拾取（秋季也可种葡萄）" },
+      { bundleId: "summer-foraging-bundle", name: "香味浆果", urgent: true, note: "夏季野外拾取" },
+      { bundleId: "summer-foraging-bundle", name: "甜豌豆", urgent: true, note: "夏季野外拾取" },
+      { bundleId: "ocean-fish-bundle", name: "河豚", urgent: true, note: "仅夏晴天海边 12:00-16:00！错过等明年" },
+      { bundleId: "lake-fish-bundle", name: "鲟鱼", urgent: false, note: "夏/冬山湖 6:00-19:00" },
+      { bundleId: "ocean-fish-bundle", name: "红鲷鱼", urgent: false, note: "夏/秋雨天海边 6:00-19:00" },
+      { bundleId: "dye-bundle", name: "红叶卷心菜", urgent: true, note: "第 1 年最易卡关！开档勾「保证第1年完成」每周五/日必逛猪车" },
+      { bundleId: "fodder-bundle", name: "小麦", urgent: false, note: "夏/秋皆可种，共需 10 个" },
+    ],
+  },
+  {
+    season: "秋", title: "第 1 年秋季 · 终局冲刺窗口",
+    tip: "核心重点：秋季 15 日前建好高级畜棚买猪，确保入冬前拱出松露！秋雨夜晚（12:00-2:00）必钓大眼鱼，别忘种下 5 个金星南瓜与 1 株向日葵。",
+    items: [
+      { bundleId: "fall-crops-bundle", name: "玉米", urgent: true, note: "夏/秋可种，顺手凑 5 个金星" },
+      { bundleId: "fall-crops-bundle", name: "茄子", urgent: true, note: "成熟 5 天" },
+      { bundleId: "fall-crops-bundle", name: "南瓜", urgent: true, note: "成熟 13 天，配肥料凑 5 个金星" },
+      { bundleId: "fall-crops-bundle", name: "山药", urgent: true, note: "成熟 10 天" },
+      { bundleId: "fall-foraging-bundle", name: "普通蘑菇", urgent: false, note: "秋季采集 / 农场蘑菇洞" },
+      { bundleId: "fall-foraging-bundle", name: "野梅", urgent: true, note: "秋季野外拾取" },
+      { bundleId: "fall-foraging-bundle", name: "榛子", urgent: true, note: "秋季野外拾取" },
+      { bundleId: "fall-foraging-bundle", name: "黑莓", urgent: true, note: "秋季野外拾取 / 秋 8-11 日灌木季" },
+      { bundleId: "night-fishing-bundle", name: "大眼鱼", urgent: true, note: "仅秋雨天 12:00-2:00！错过直接等明年" },
+      { bundleId: "river-fish-bundle", name: "虎纹鳟鱼", urgent: true, note: "秋/冬河流 6:00-19:00" },
+      { bundleId: "chefs-bundle", name: "松露", urgent: true, note: "猪在冬季不出门！最晚秋 15 日前买猪" },
+      { bundleId: "fodder-bundle", name: "苹果", urgent: true, note: "需 3 个！果树要提前 28 天种，或选蝙蝠洞碰运气" },
+      { bundleId: "enchanters-bundle", name: "石榴", urgent: true, note: "秋季果树 / 蝙蝠洞" },
+    ],
+  },
+  {
+    season: "冬", title: "第 1 年冬季 · 收官验货窗口",
+    tip: "核心重点：冬季海滩必捡鹦鹉螺（海滩冬季专属！）；刨蚯蚓/冬季种子收齐 4 种冬采集，顺手补齐矿井鱼、沙漠鱼与金库 42,500 金。",
+    items: [
+      { bundleId: "winter-foraging-bundle", name: "冬根", urgent: true, note: "冬季锄地/矿井 41-79 层" },
+      { bundleId: "winter-foraging-bundle", name: "水晶果", urgent: true, note: "冬季野外拾取 / 矿井 41-79 层" },
+      { bundleId: "winter-foraging-bundle", name: "雪山药", urgent: true, note: "冬季锄地（海滩/铁路）" },
+      { bundleId: "winter-foraging-bundle", name: "番红花", urgent: true, note: "冬季野外拾取" },
+      { bundleId: "field-research-bundle", name: "鹦鹉螺", urgent: true, note: "冬季海滩拾取（或德米特里厄斯邮寄）" },
+      { bundleId: "specialty-fish-bundle", name: "沙鱼", urgent: false, note: "修好巴士后去沙漠水池 6:00-20:00" },
+    ],
+  },
+];
+
 function renderBundles() {
   const body = $("#body-bundles");
   body.innerHTML = "";
+  const isYear1 = state.bundleMode === "year1";
   const isRemixed = state.bundleMode === "remixed";
   const srcList = isRemixed ? REMIXED_BUNDLES : BUNDLES;
   const list = srcList.filter((b) => state.bundles === "全部" || b.room === state.bundles);
   const total = updateModuleCount(SECTION.bundles);
-  setShown("bundles", list.length, isRemixed ? REMIXED_BUNDLES.length : total);
+  setShown("bundles", isYear1 ? YEAR1_BUNDLE_PLAN.length : list.length, isYear1 ? YEAR1_BUNDLE_PLAN.length : (isRemixed ? REMIXED_BUNDLES.length : total));
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
   toolbar.appendChild(chipBar(
-    [{ value: "standard", label: `标准收集包（${BUNDLES.length}）` }, { value: "remixed", label: `混搭替换包（${REMIXED_BUNDLES.length}）` }],
+    [
+      { value: "standard", label: `标准收集包（${BUNDLES.length}）` },
+      { value: "remixed", label: `混搭替换包（${REMIXED_BUNDLES.length}）` },
+      { value: "year1", label: "一年毕业防错过路线" },
+    ],
     state.bundleMode,
     (v) => { state.bundleMode = v; renderBundles(); }
   ));
-  toolbar.appendChild(chipBar(
-    [{ value: "全部", label: "全部房间" }, ...BUNDLE_ROOMS.map((r) => ({ value: r.name, label: isRemixed ? r.name : (r.name + " " + r.count) }))],
-    state.bundles,
-    (v) => { state.bundles = v; renderBundles(); }
-  ));
+  if (!isYear1) {
+    toolbar.appendChild(chipBar(
+      [{ value: "全部", label: "全部房间" }, ...BUNDLE_ROOMS.map((r) => ({ value: r.name, label: isRemixed ? r.name : (r.name + " " + r.count) }))],
+      state.bundles,
+      (v) => { state.bundles = v; renderBundles(); }
+    ));
+  }
   body.appendChild(toolbar);
+
+  if (isYear1) {
+    const intro = document.createElement("p");
+    intro.className = "bundle-hint";
+    intro.textContent = "按季节窗口重排的标准收集包「第一年防错过」清单：直接联动您的收集包勾选进度，点击左侧方框即可同步打勾，红色「高危」项错过当季就要等明年。";
+    body.appendChild(intro);
+
+    const wrap = document.createElement("div");
+    wrap.className = "year1-wrap";
+    wrap.innerHTML = YEAR1_BUNDLE_PLAN.map((stg) => {
+      let doneCnt = 0;
+      const rowsHtml = stg.items.map((it) => {
+        const b = BUNDLES.find((x) => x.id === it.bundleId);
+        const slotIdx = b && b.items ? b.items.findIndex((bi) => bi.name === it.name) : -1;
+        const checked = b && slotIdx >= 0 ? bundleProgress(b.id).indexOf(slotIdx) >= 0 : false;
+        if (checked) doneCnt++;
+        const boxBtn = b && slotIdx >= 0
+          ? `<button type="button" class="bundle-item year1-check${checked ? " is-done" : ""}" data-bundle="${esc(b.id)}" data-slot="${slotIdx}" role="checkbox" aria-checked="${checked ? "true" : "false"}"><span class="bundle-box">${checked ? "✔" : ""}</span><span class="bundle-item-text">${checked ? "已捐" : "未捐"}</span></button>`
+          : "";
+        return `
+          <div class="year1-row${checked ? " is-done" : ""}${it.urgent && !checked ? " is-urgent" : ""}">
+            ${boxBtn}
+            <div class="year1-item">${bundleItemChip(it.name)}${it.urgent && !checked ? '<span class="badge red">本季高危</span>' : ""}</div>
+            <div class="year1-note muted">${esc(it.note)}${b ? ` · <span class="muted">${esc(b.name)}</span>` : ""}</div>
+          </div>`;
+      }).join("");
+      const pct = Math.round((doneCnt / stg.items.length) * 100);
+      return `
+        <div class="year1-stage">
+          <div class="year1-stage-head">
+            <h3><span class="badge ${seasonClass(stg.season)}">${esc(stg.season)}季</span> ${esc(stg.title)}</h3>
+            <span class="year1-prog">${doneCnt} / ${stg.items.length} 已捐（${pct}%）</span>
+          </div>
+          <p class="year1-tip">${esc(stg.tip)}</p>
+          <div class="year1-list">${rowsHtml}</div>
+        </div>`;
+    }).join("");
+    body.appendChild(wrap);
+    return;
+  }
 
   const hint = document.createElement("p");
   hint.className = "bundle-hint";
@@ -962,12 +1170,19 @@ function renderCooking() {
   ));
   toolbar.appendChild(controlRow(pageFilterInput("cookingQ", "本页过滤料理名 / 原料 / 增益…", renderCooking)));
   toolbar.appendChild(todoFilterBar("cooking", state.cookingTodo, (v) => { state.cookingTodo = v; renderCooking(); }, "已烹"));
+  const cookRemain = COOKING.length - checkedCount("cooking");
+  const cookLedgerBtn = document.createElement("button");
+  cookLedgerBtn.type = "button";
+  cookLedgerBtn.className = "tool-action-btn";
+  cookLedgerBtn.textContent = `未完成材料总账（剩 ${cookRemain} 道）`;
+  cookLedgerBtn.addEventListener("click", () => { ledgerCopyNotice = ""; openMaterialLedgerModal("cooking"); });
   toolbar.appendChild(controlRow(
     sortSelect(COOK_SORTS, state.cookSort, (v) => {
       state.cookSort = v;
       pendingFocus = "cookSort";
       renderCooking();
     }, "cookSort"),
+    cookLedgerBtn,
     hintNode(state.cookSort === "sell" ? "按基础售价排序（不含品质加成）" : "")
   ));
   toolbar.appendChild(viewModeToggleBar(renderCooking));
@@ -1368,24 +1583,73 @@ function buildingCostText(b) {
   if (b.tiers && b.tiers.length && b.tiers[0].cost) return b.tiers[0].cost + " 金";
   return "见说明";
 }
+/* 1.6 七大目录 & 隐藏稀有家具获取速查（归入「建筑」工具栏） */
+const FURNITURE_CATALOGUES = [
+  { name: "家具目录", seller: "木匠的商店（罗宾）", price: "200,000 金", ver: "经典", highlights: "免费无限拿取绝大部分家用床、桌椅、地毯、盆栽、窗帘与室内装潢" },
+  { name: "目录（壁纸与地板）", seller: "皮埃尔的杂货店", price: "30,000 金", ver: "经典", highlights: "免费无限更换所有基础壁纸与地板样式，装修农舍与小屋必买" },
+  { name: "祝尼魔目录", seller: "旅行货车（随机刷出）", price: "70,000 金", ver: "1.6", highlights: "需完成社区中心或 Joja 路线后概率出现；森林系祝尼魔家具、草皮地毯与树屋装饰" },
+  { name: "法师目录", seller: "下水道 · 科罗布斯", price: "150,000 金", ver: "1.6", highlights: "魔法书架、药水架、星象桌、神秘符文与暗紫魔法塔风装潢" },
+  { name: "复古目录", seller: "旅行货车（随机刷出）", price: "110,000 金", ver: "1.6", highlights: "复古电视、木质唱片架、怀旧复古地板壁纸与老派咖啡馆装潢" },
+  { name: "垃圾目录", seller: "翻找城镇垃圾桶（极低概率）", price: "免费（掉落）", ver: "1.6", highlights: "开过 50 次以上垃圾桶后约 0.2% 概率炸出；废土风垃圾装饰与破旧沙发" },
+  { name: "Joja 家具目录", seller: "Joja 超市 / 旅行货车（社区中心完工后）", price: "25,000 / 30,000 金", ver: "1.6", highlights: "Joja 蓝白工业风办公桌椅、货架、灯牌与企业文化壁纸" },
+];
+const RARE_FURNITURE_TIPS = [
+  { source: "特殊水域垂钓隐藏装饰", items: "景景画 / 浮标装饰 / 铱星科罗布斯雕像（煤灰森林最南端河口需钓鱼等级 15+）/ 吊篮 / 金字塔贴花（沙漠水池）" },
+  { source: "电影院抓娃娃机（四季限定）", items: "春/夏/秋/冬专属季节海报、祝尼魔毛绒玩偶、恐龙雕塑与季节限定盆栽" },
+  { source: "秘密纸条 & 隐藏宝箱", items: "刘易斯黄金雕像（纸条 #19）、祝尼魔毛绒玩具（28 日 12:00 摇社区中心上方灌木）、诡异玩偶" },
+  { source: "夜市画商（冬 15-17 日）", items: "3 年轮换共 9 幅限定风景画作，每幅 1,200 金，错过需等 3 年轮回" },
+  { source: "赌场 & 姜岛商人", items: "黄金雕像、热带棕榈盆栽、火山熔岩灯、海盗旗与热带床" },
+  { source: "沙漠节 & 1.6 浣熊商店", items: "卡利科雕像、仙人掌盆栽（免费领随机造型）、森林主题挂饰" },
+];
+
 function renderBuildings() {
   const body = $("#body-buildings");
   body.innerHTML = "";
-  const list = BUILDINGS.filter((b) =>
+  const isCatMode = state.buildings === "目录与家具";
+  const list = isCatMode ? [] : BUILDINGS.filter((b) =>
     (state.buildings === "全部" || b.type === state.buildings) &&
     matchPageQ(state.buildingsQ, [b.name, b.id, b.type, b.address, b.closed].concat(b.occupants || [], (b.materials || []).map((m) => m.name)))
   );
   const total = updateModuleCount(SECTION.buildings);
-  setShown("buildings", list.length, total);
+  setShown("buildings", isCatMode ? FURNITURE_CATALOGUES.length : list.length, isCatMode ? FURNITURE_CATALOGUES.length : total);
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
-  toolbar.appendChild(chipBar(BUILDING_FILTERS, state.buildings, (v) => { state.buildings = v; renderBuildings(); }));
-  toolbar.appendChild(controlRow(
-    pageFilterInput("buildingsQ", "本页过滤建筑名 / 居民 / 材料…", renderBuildings),
-    hintNode("农场建筑在木匠的商店建造；城镇地点标出营业时间与常驻居民")
+  toolbar.appendChild(chipBar(
+    BUILDING_FILTERS.concat([{ value: "目录与家具", label: "1.6 七大目录与隐藏家具" }]),
+    state.buildings,
+    (v) => { state.buildings = v; renderBuildings(); }
   ));
+  if (!isCatMode) {
+    toolbar.appendChild(controlRow(
+      pageFilterInput("buildingsQ", "本页过滤建筑名 / 居民 / 材料…", renderBuildings),
+      hintNode("农场建筑在木匠的商店建造；城镇地点标出营业时间与常驻居民")
+    ));
+  } else {
+    toolbar.appendChild(controlRow(hintNode("1.6 版本新增 5 大主题目录，连同经典 2 大目录共 7 套；下方附热门隐藏家具获取渠道")));
+  }
   body.appendChild(toolbar);
+
+  if (isCatMode) {
+    const wrap = document.createElement("div");
+    wrap.className = "guide-stack";
+    wrap.innerHTML =
+      `<h3 class="guide-sub-h">七大装修目录获取与价格速查（${FURNITURE_CATALOGUES.length} 套）</h3>` +
+      `<div class="grid">${FURNITURE_CATALOGUES.map((c) => `
+        <div class="card">
+          ${cardHeadHtml(itemIconHtml("book-price-catalogue", c.name, GENERIC_ICON), esc(c.name), `<span class="badge ${c.ver === "1.6" ? "green" : "brown"}">${esc(c.ver)}</span> <span class="badge gold">${esc(c.price)}</span>`)}
+          <div class="meta">${label("来源")}${esc(c.seller)}</div>
+          <div class="foot"><span class="muted">${esc(c.highlights)}</span></div>
+        </div>`).join("")}</div>` +
+      `<h3 class="guide-sub-h">隐藏与限定稀有家具获取点</h3>` +
+      `<div class="list">${RARE_FURNITURE_TIPS.map((t) => `
+        <div class="list-item">
+          <h3>${esc(t.source)}</h3>
+          <p class="desc">${esc(t.items)}</p>
+        </div>`).join("")}</div>`;
+    body.appendChild(wrap);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";
@@ -1545,12 +1809,19 @@ function renderCrafting() {
     (v) => { state.crafting = v; renderCrafting(); }
   ));
   toolbar.appendChild(todoFilterBar("crafting", state.craftingTodo, (v) => { state.craftingTodo = v; renderCrafting(); }, "已造"));
+  const craftRemain = CRAFTING.length - checkedCount("crafting");
+  const craftLedgerBtn = document.createElement("button");
+  craftLedgerBtn.type = "button";
+  craftLedgerBtn.className = "tool-action-btn";
+  craftLedgerBtn.textContent = `未完成材料总账（剩 ${craftRemain} 项）`;
+  craftLedgerBtn.addEventListener("click", () => { ledgerCopyNotice = ""; openMaterialLedgerModal("crafting"); });
   toolbar.appendChild(controlRow(
     sortSelect(CRAFT_SORTS, state.craftSort, (v) => {
       state.craftSort = v;
       pendingFocus = "craftSort";
       renderCrafting();
     }, "craftSort"),
+    craftLedgerBtn,
     hintNode(state.craftSort === "sell" ? "按基础售价排序（围栏/地板等无售价者排在后面）" : "")
   ));
   toolbar.appendChild(viewModeToggleBar(renderCrafting));
@@ -2355,14 +2626,94 @@ function renderMastery() {
   body.appendChild(grid);
 }
 
-/* ---- 1.6 战斗饰品 & 火山锻造附魔 / 宝石锻造 ---- */
-const TRINKET_CATS = ["全部", "饰品", "附魔", "宝石锻造"];
+/* ---- 1.6 战斗饰品 & 火山锻造附魔 / 宝石锻造 / 实用鞋靴 / 1.6 终局实战配装 ---- */
+const TRINKET_CATS = ["全部", "饰品", "附魔", "宝石锻造", "鞋靴", "配装"];
+
+const BOOTS_GUIDE = [
+  { name: "皮革靴", def: 1, imm: 1, tier: "前期", source: "矿井 10 层宝箱", note: "开荒第一双鞋，过渡用" },
+  { name: "保暖靴", def: 1, imm: 2, tier: "前期", source: "矿井 50 层宝箱", note: "中层防冰霜史莱姆减速" },
+  { name: "暗黑靴", def: 4, imm: 2, tier: "中期", source: "矿井 80 层宝箱", note: "下矿井 80-110 层性价比最高" },
+  { name: "太空靴", def: 4, imm: 4, tier: "中后期", source: "矿井 110 层宝箱 / 探险家公会 5,000 金", note: "最经典的平民毕业靴，均衡防+免" },
+  { name: "精灵鞋", def: 0, imm: 5, tier: "特化", source: "骷髅洞穴宝箱 / 钓鱼宝箱", note: "纯免疫特化，防 debuff" },
+  { name: "火山灰小丑鞋", def: 6, imm: 5, tier: "终局推荐", source: "火山 5 层矮人商店（100 火山晶石）", note: "综合属性最稳的终局神鞋（防 6 免 5）" },
+  { name: "龙鳞靴", def: 7, imm: 0, tier: "终局物理", source: "火山稀有宝箱", note: "全游戏最高物理防御（+7），缺点是 0 免疫" },
+  { name: "美人鱼靴", def: 5, imm: 8, tier: "终局免疫", source: "火山稀有宝箱", note: "全游戏最高免疫（+8），防虚弱/恶心/史莱姆减速" },
+  { name: "水晶鞋", def: 3, imm: 5, tier: "中后期", source: "骷髅洞穴宝箱 / 怪物掉落", note: "蓝白外观好看，可用缝纫机继承小丑鞋属性" },
+  { name: "艾米丽的魔法靴", def: 4, imm: 4, tier: "彩蛋", source: "艾米丽 14 心事件", note: "属性等同太空靴，可作外观幻化素材" },
+];
+
+const ENDGAME_BUILDS = [
+  {
+    name: "骷髅洞穴深潜炸矿流（冲 200 层+ 刷铱矿）",
+    tag: "高爆发速刷",
+    weapon: ["无限之刃", "无限之锤"],
+    enchant: "十字军（+50% 亡灵伤害且直接击杀木乃伊，省炸弹）",
+    rings: ["铱环", "窃贼戒指", "幸运戒指", "热 Java 戒指"],
+    ringTip: "双戒合成推荐：① 铱环 + 幸运戒指；② 窃贼戒指 + 纳帕姆戒指（或热 Java 戒指）",
+    trinket: "冰杖（冻结木乃伊/飞蛇控场）或 5 级仙女盒（脱手续航）",
+    boots: "火山灰小丑鞋（防 6 免 5）",
+    buffs: ["魔法糖冰棍", "香辣鳗鱼", "三倍浓缩咖啡", "姜汁汽水"],
+    tip: "背包常备 100+ 楼梯（周日沙漠商人翡翠换）+ 200+ 超级炸弹 + 金星奶酪补血，前 80 层无脑铺楼梯直下，80 层后大房间直接炸矿。",
+  },
+  {
+    name: "危险矿井 / 火山地牢无伤生存流",
+    tag: "极致容错",
+    weapon: ["无限之锤"],
+    enchant: "巧匠（右键砸地冷却减半，配合特技专家极速连砸）",
+    rings: ["铱环", "史莱姆克星戒指", "凤凰戒指", "蟹壳戒指"],
+    ringTip: "双戒合成推荐：① 铱环 + 史莱姆克星戒指；② 蟹壳戒指（+5 防）+ 凤凰戒指（满血复活防暴毙）",
+    trinket: "5 级仙女盒（自动高频回血，几乎不用切食物）",
+    boots: "美人鱼靴（防 5 免 8，防危险矿井恶心/黑暗 debuff）",
+    buffs: ["魔法糖冰棍", "螃蟹蛋糕", "姜汁汽水"],
+    tip: "螃蟹蛋糕的 +1 速度与 +1 防御持续整整一天，配合双防戒 + 5 级仙女盒可在危险矿井站撸。",
+  },
+  {
+    name: "刷钱摸宝 & 怪物战利品猎人流",
+    tag: "掉率翻倍",
+    weapon: ["无限之刃"],
+    enchant: "吸血（续航）或 十字军（高伤）",
+    rings: ["铱环", "窃贼戒指", "幸运戒指", "热 Java 戒指"],
+    ringTip: "双戒合成推荐：① 铱环 + 窃贼戒指（掉落判定两次）；② 幸运戒指 + 热 Java 戒指（无限产咖啡/浓缩咖啡）",
+    trinket: "4 级鹦鹉蛋（击杀怪物额外爆金币，刷史莱姆/蝙蝠暴富）",
+    boots: "火山灰小丑鞋",
+    buffs: ["香辣鳗鱼", "三倍浓缩咖啡"],
+    tip: "去普通矿井 40-69 层刷煤球（煤炭+咖啡），或去危险矿井刷放射性矿石与齐钻。",
+  },
+  {
+    name: "1.6 传说鱼 / 全图鉴钓鱼完美流",
+    tag: "拉杆极稳",
+    weapon: ["高级铱金鱼竿"],
+    enchant: "精通（钓鱼等级 +1，配合海泡布丁最高堆到 15+ 级）",
+    rings: ["铱环", "幸运戒指"],
+    ringTip: "双戒合成推荐：双幸运戒指（提升宝箱触发率）+ 铱环照明",
+    trinket: "无硬性要求（日常可带金马刺或仙女盒）",
+    boots: "任意（推荐缝纫机幻化外观）",
+    buffs: ["海泡布丁", "海之菜肴", "姜汁汽水"],
+    tip: "高级铱金鱼竿可同时装 2 个浮标：推荐「双软木塞浮标」（绿条超大）或「软木塞 + 陷阱浮标」（传说鱼逃跑大幅减速），搭配高级鱼饵效率拉满。",
+  },
+  {
+    name: "日常跑图 & 农场收菜极速流",
+    tag: "极限移速",
+    weapon: ["无限之刃"],
+    enchant: "迅捷（收菜/清杂草极快）",
+    rings: ["铱环", "野蛮人戒指", "幸运戒指"],
+    ringTip: "双戒合成推荐：铱环（大范围磁吸+发光）+ 幸运戒指（摇树/翻垃圾桶/炸晶球更好）",
+    trinket: "金马刺（暴击后加速，清怪跑图飞快）",
+    boots: "任意幻化靴",
+    buffs: ["香辣鳗鱼", "三倍浓缩咖啡"],
+    tip: "阅读 1.6 书籍《风之道》两册 + 读《马书》+ 骑马 + 浓缩咖啡 + 香辣鳗鱼，全图横穿不到半分钟。",
+  },
+];
+
 function renderTrinkets() {
   const body = $("#body-trinkets");
   body.innerHTML = "";
-  const list = TRINKETS.filter((t) => state.trinkets === "全部" || t.cat === state.trinkets);
+  const isBoots = state.trinkets === "鞋靴";
+  const isBuilds = state.trinkets === "配装";
+  const list = (isBoots || isBuilds) ? [] : TRINKETS.filter((t) => state.trinkets === "全部" || t.cat === state.trinkets);
   const total = updateModuleCount(SECTION.trinkets);
-  setShown("trinkets", list.length, total);
+  const shown = isBoots ? BOOTS_GUIDE.length : (isBuilds ? ENDGAME_BUILDS.length : list.length);
+  setShown("trinkets", shown, isBoots ? BOOTS_GUIDE.length : (isBuilds ? ENDGAME_BUILDS.length : total));
 
   const toolbar = document.createElement("div");
   toolbar.className = "toolbar";
@@ -2371,9 +2722,53 @@ function renderTrinkets() {
     { value: "饰品", label: "1.6 饰品 (8)" },
     { value: "附魔", label: "火山附魔 (10)" },
     { value: "宝石锻造", label: "宝石锻造 (6)" },
+    { value: "鞋靴", label: `实用鞋靴 (${BOOTS_GUIDE.length})` },
+    { value: "配装", label: `1.6 终局配装 (${ENDGAME_BUILDS.length})` },
   ], state.trinkets, (v) => { state.trinkets = v; renderTrinkets(); }));
-  toolbar.appendChild(controlRow(hintNode("战斗精通解锁饰品槽；火山 10 层锻造台或迷你锻造台可进行附魔与最多 3 次宝石锻造")));
+  toolbar.appendChild(controlRow(hintNode(
+    isBoots
+      ? "小技巧：在艾米丽家缝纫机里，把「高属性靴子」放进布料格、「好看的靴子」放进线轴格，即可无损继承属性与外观（幻化）！"
+      : (isBuilds
+        ? "每套配装均整合武器、火山双戒合成、附魔、1.6 饰品、鞋靴与食物饮料双 Buff；带下划线装备可直接点击看详情。"
+        : "战斗精通解锁饰品槽；火山 10 层锻造台或迷你锻造台可进行附魔与最多 3 次宝石锻造")
+  )));
   body.appendChild(toolbar);
+
+  if (isBoots) {
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    grid.innerHTML = BOOTS_GUIDE.map((b) => `
+      <div class="card">
+        ${cardHeadHtml(itemIconHtml("trinket-golden-spur", b.name, GENERIC_ICON), esc(b.name), `<span class="badge ${b.tier.indexOf("终局") >= 0 ? "gold" : "brown"}">${esc(b.tier)}</span> <span class="badge green">防御 +${b.def}</span> <span class="badge blue">免疫 +${b.imm}</span>`)}
+        <div class="meta">${label("获取")}${esc(b.source)}</div>
+        <div class="foot"><span class="muted">${esc(b.note)}</span></div>
+      </div>`).join("");
+    body.appendChild(grid);
+    return;
+  }
+
+  if (isBuilds) {
+    const wrap = document.createElement("div");
+    wrap.className = "builds-list";
+    wrap.innerHTML = ENDGAME_BUILDS.map((bd) => `
+      <div class="build-card">
+        <div class="build-head">
+          <h3>${esc(bd.name)}</h3>
+          <span class="badge gold">${esc(bd.tag)}</span>
+        </div>
+        <div class="build-grid">
+          <div class="build-row"><span class="meta-label">核心武器/工具：</span><div class="chip-list">${bd.weapon.map(linkChip).join("")}</div></div>
+          <div class="build-row"><span class="meta-label">火山附魔：</span><span>${esc(bd.enchant)}</span></div>
+          <div class="build-row"><span class="meta-label">双戒合成：</span><div class="chip-list">${bd.rings.map(linkChip).join("")}</div><p class="muted build-sub">${esc(bd.ringTip)}</p></div>
+          <div class="build-row"><span class="meta-label">1.6 饰品：</span><span>${esc(bd.trinket)}</span></div>
+          <div class="build-row"><span class="meta-label">推荐鞋靴：</span><span>${esc(bd.boots)}</span></div>
+          <div class="build-row"><span class="meta-label">食物 + 饮料 Buff：</span><div class="chip-list">${bd.buffs.map(linkChip).join("")}</div></div>
+        </div>
+        <p class="build-tip"><b>实战要点：</b>${esc(bd.tip)}</p>
+      </div>`).join("");
+    body.appendChild(wrap);
+    return;
+  }
 
   const grid = document.createElement("div");
   grid.className = "grid";

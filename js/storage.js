@@ -901,6 +901,7 @@ function applyStardewSaveXml(xmlText) {
   if (parsed.meta.season) {
     state.dashSeason = parsed.meta.season;
     state.calSeason = parsed.meta.season;
+    if (typeof applyGlobalSeason === "function") applyGlobalSeason(parsed.meta.season, true);
     writeSetting(DASH_SEASON_KEY, parsed.meta.season);
     writeSetting(CAL_SEASON_KEY, parsed.meta.season);
   }
